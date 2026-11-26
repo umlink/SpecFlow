@@ -1,3 +1,4 @@
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { useProjectAccess } from '@/features/projects';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -233,15 +234,18 @@ function ScopedCreateRequirementDialog({
             </Button>
           }
         />
-        <DialogContent className="max-h-[90dvh] sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent
+          scrollable={false}
+          className="flex h-[85dvh] max-h-[calc(100dvh-2rem)] w-[90vw] max-w-[960px] flex-col gap-0 p-0 sm:max-w-[960px]"
+        >
+          <DialogHeader className="px-4 pt-4 pr-14 pb-3">
             <DialogTitle>新建需求</DialogTitle>
             <DialogDescription>
               需求初始为草案，可先留在未规划；进入实现中前需排入迭代。
             </DialogDescription>
           </DialogHeader>
           <form
-            className="flex flex-col gap-5"
+            className="flex min-h-0 flex-1 flex-col"
             noValidate
             onSubmit={(event) => {
               if (pending) {
@@ -250,10 +254,11 @@ function ScopedCreateRequirementDialog({
               } else void form.handleSubmit(submit)(event);
             }}
           >
-            <FieldGroup>
+            <FieldGroup className="shrink-0 gap-4 px-4 pb-4">
               <Field data-invalid={Boolean(errors.title)}>
                 <FieldLabel htmlFor="requirement-title">标题</FieldLabel>
                 <TitleInput
+                  className="w-full"
                   id="requirement-title"
                   disabled={frozen}
                   placeholder="一句话描述要交付什么"
@@ -289,6 +294,7 @@ function ScopedCreateRequirementDialog({
                 <Field>
                   <FieldLabel>负责人</FieldLabel>
                   <ProjectMemberSearchSelect
+                    className="w-full max-w-none"
                     tenantId={tenantId}
                     projectId={projectId}
                     mode="assign"
@@ -300,6 +306,7 @@ function ScopedCreateRequirementDialog({
                 <Field>
                   <FieldLabel>所属迭代</FieldLabel>
                   <IterationSearchSelect
+                    className="w-full max-w-none"
                     tenantId={tenantId}
                     projectId={projectId}
                     mode="assign"
@@ -309,56 +316,60 @@ function ScopedCreateRequirementDialog({
                   />
                 </Field>
               </div>
-              <Field data-invalid={Boolean(errors.descriptionMd)}>
-                <FieldLabel>描述（Markdown）</FieldLabel>
-                <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                  <MarkdownEditor
-                    document={documents?.descriptionMd}
-                    value={descriptionMd ?? ''}
-                    disabled={frozen}
-                    onChange={(next, document) => {
-                      form.setValue('descriptionMd', next, {
-                        shouldValidate: true,
-                        shouldDirty: true,
-                      });
-                      form.setValue(
-                        'documents',
-                        { ...form.getValues('documents'), descriptionMd: document },
-                        { shouldDirty: true },
-                      );
-                    }}
-                    ariaLabel="需求描述"
-                    placeholder="支持 Markdown，可插入表格、图片、公式与图表"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                  />
-                </WorkItemAttachmentMedia>
-                <FieldError errors={[errors.descriptionMd]} />
-              </Field>
-              <Field data-invalid={Boolean(errors.acceptanceCriteriaMd)}>
-                <FieldLabel>验收标准（Markdown，可选）</FieldLabel>
-                <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                  <MarkdownEditor
-                    document={documents?.acceptanceCriteriaMd}
-                    value={acceptanceCriteriaMd ?? ''}
-                    disabled={frozen}
-                    onChange={(next, document) => {
-                      form.setValue('acceptanceCriteriaMd', next, { shouldValidate: true });
-                      form.setValue(
-                        'documents',
-                        { ...form.getValues('documents'), acceptanceCriteriaMd: document },
-                        { shouldDirty: true },
-                      );
-                    }}
-                    ariaLabel="需求验收标准"
-                    placeholder="描述期望结果、边界条件与可验证的完成条件"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    height={220}
-                  />
-                </WorkItemAttachmentMedia>
-                <FieldError errors={[errors.acceptanceCriteriaMd]} />
-              </Field>
             </FieldGroup>
-            <DialogFooter>
+            <ScrollArea className="min-h-0 flex-1" contentClassName="px-4 pb-4">
+              <FieldGroup className="gap-4">
+                <Field data-invalid={Boolean(errors.descriptionMd)}>
+                  <FieldLabel>需求描述</FieldLabel>
+                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                    <MarkdownEditor
+                      document={documents?.descriptionMd}
+                      value={descriptionMd ?? ''}
+                      disabled={frozen}
+                      onChange={(next, document) => {
+                        form.setValue('descriptionMd', next, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        });
+                        form.setValue(
+                          'documents',
+                          { ...form.getValues('documents'), descriptionMd: document },
+                          { shouldDirty: true },
+                        );
+                      }}
+                      ariaLabel="需求描述"
+                      placeholder="描述需求背景、目标和具体范围"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                    />
+                  </WorkItemAttachmentMedia>
+                  <FieldError errors={[errors.descriptionMd]} />
+                </Field>
+                <Field data-invalid={Boolean(errors.acceptanceCriteriaMd)}>
+                  <FieldLabel>验收标准（可选）</FieldLabel>
+                  <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                    <MarkdownEditor
+                      document={documents?.acceptanceCriteriaMd}
+                      value={acceptanceCriteriaMd ?? ''}
+                      disabled={frozen}
+                      onChange={(next, document) => {
+                        form.setValue('acceptanceCriteriaMd', next, { shouldValidate: true });
+                        form.setValue(
+                          'documents',
+                          { ...form.getValues('documents'), acceptanceCriteriaMd: document },
+                          { shouldDirty: true },
+                        );
+                      }}
+                      ariaLabel="需求验收标准"
+                      placeholder="描述期望结果、边界条件与可验证的完成条件"
+                      uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                      height={220}
+                    />
+                  </WorkItemAttachmentMedia>
+                  <FieldError errors={[errors.acceptanceCriteriaMd]} />
+                </Field>
+              </FieldGroup>
+            </ScrollArea>
+            <DialogFooter className="m-0 shrink-0 rounded-none">
               <Button
                 type="button"
                 variant="secondary"

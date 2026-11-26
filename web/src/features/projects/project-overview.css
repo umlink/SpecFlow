@@ -289,47 +289,11 @@
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-.po-delay-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 0 2px 8px;
+.po-member-bar[data-unavailable='true'] {
+  background: transparent;
 }
-.po-delay-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-}
-.po-delay-heading a {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.po-delay-heading strong {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-.po-delay-track {
-  height: 6px;
-  border-radius: 4px;
-  background: var(--muted);
-  margin: 9px 0;
-  overflow: hidden;
-}
-.po-delay-track span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: color-mix(in oklch, var(--destructive) 75%, var(--background));
-}
-.po-delay-row p {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--muted-foreground);
-  flex-wrap: wrap;
+.po-percent-axis {
+  width: 36px;
 }
 .po-pagination {
   display: flex;

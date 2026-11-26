@@ -1,3 +1,4 @@
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { TruncatedText } from '@/components/common/truncated-text';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -210,47 +211,76 @@ export function OverviewIterationDelays({
         </span>
       }
     >
-      <ScrollArea scrollbarVisibility="scroll" className="po-chart-body po-delay-scroll">
+      <div className="po-chart-body">
         {data.iterations.items.length ? (
-          <div className="po-delay-list">
-            {data.iterations.items.map((item) => (
-              <div className="po-delay-row" key={item.id ?? 'unplanned'}>
-                <div className="po-delay-heading">
-                  <TruncatedText
-                    text={item.name}
-                    render={
-                      <Link
-                        className="po-drill-link"
-
-                        to={
-                          item.id
-                            ? paths.iteration(tenantId, data.projectId, item.id)
-                            : scopedOverviewLink(
-                                paths.tasks(tenantId, data.projectId),
-                                overviewScopeParams(data.scope),
-                                { iteration: 'unplanned' },
-                              )
-                        }
-                      />
-                    }
-                  />
-                  <strong>{item.delayRate === null ? '—' : formatPercent(item.delayRate)}</strong>
-                </div>
-                <div className="po-delay-track" aria-hidden="true">
-                  <span style={{ width: Number(item.delayRate ?? 0) * 100 + '%' }} />
-                </div>
-                <p>
-                  {item.unknown
-                    ? item.unknown + ' 项缺少完成日期，暂无法计算'
-                    : item.due
-                      ? '延期 ' + item.late + ' / 到期 ' + item.due + ' 项'
-                      : '暂无已过截止日的任务'}
-                  <span>
-                    共 {item.taskCount} 项 · 完成 {item.done} 项
-                  </span>
-                </p>
+          <div className="po-member-chart" role="group" aria-label="任务延期率柱状图">
+            <div className="po-member-axis po-percent-axis" aria-hidden="true">
+              <span>100%</span>
+              <span>50%</span>
+              <span>0%</span>
+            </div>
+            <ScrollArea
+              orientation="horizontal"
+              scrollbarVisibility="scroll"
+              className="po-member-bars-scroll"
+            >
+              <div
+                className="po-member-bars"
+                style={{
+                  gridTemplateColumns: `repeat(${data.iterations.items.length}, minmax(96px, 1fr))`,
+                }}
+              >
+                {data.iterations.items.map((item) => (
+                  <Tooltip key={item.id ?? 'unplanned'}>
+                    <TooltipTrigger
+                      render={
+                        <Link
+                          className="po-member-column"
+                          to={
+                            item.id
+                              ? paths.iteration(tenantId, data.projectId, item.id)
+                              : scopedOverviewLink(
+                                  paths.tasks(tenantId, data.projectId),
+                                  overviewScopeParams(data.scope),
+                                  { iteration: 'unplanned' },
+                                )
+                          }
+                          aria-label={`${item.name}：${item.delayRate === null ? '延期率暂无法计算' : '延期率 ' + formatPercent(item.delayRate)}`}
+                        />
+                      }
+                    >
+                      <span className="po-member-plot">
+                        <span
+                          className="po-member-bar"
+                          data-unavailable={item.delayRate === null}
+                          style={{ height: Number(item.delayRate ?? 0) * 100 + '%' }}
+                        >
+                          <strong>
+                            {item.delayRate === null ? '—' : formatPercent(item.delayRate)}
+                          </strong>
+                        </span>
+                      </span>
+                      <span className="po-member-label">{item.name}</span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <div className="flex flex-col gap-1">
+                        <strong>{item.name}</strong>
+                        <div>
+                          {item.unknown
+                            ? item.unknown + ' 项缺少完成日期，暂无法计算'
+                            : item.due
+                              ? '延期 ' + item.late + ' / 到期 ' + item.due + ' 项'
+                              : '暂无已过截止日的任务'}
+                          <span className="block">
+                            共 {item.taskCount} 项 · 完成 {item.done} 项
+                          </span>
+                        </div>
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                ))}
               </div>
-            ))}
+            </ScrollArea>
           </div>
         ) : (
           <DashboardEmpty
@@ -261,7 +291,7 @@ export function OverviewIterationDelays({
             }
           />
         )}
-      </ScrollArea>
+      </div>
       <Pagination page={data.iterations} name="迭代" pageKey="iterationOffset" {...paging} />
     </Panel>
   );

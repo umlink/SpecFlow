@@ -39,7 +39,7 @@ function ProjectCard({ tenantId, project }: { tenantId: string; project: Project
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <CardTitle className="truncate text-[18px] group-data-[size=sm]/card:text-[18px]">
+            <CardTitle className="truncate text-[18px] font-bold group-data-[size=sm]/card:text-[18px]">
               <TruncatedText
                 text={project.name}
                 render={<Link to={to} className="block truncate hover:underline" />}
@@ -120,7 +120,7 @@ export function ProjectListPage() {
     <div className="flex min-w-0 w-full flex-col gap-4">
       <header className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">
+          <h1 className="text-[18px] leading-8 font-bold tracking-tight">
             {projectsRoute.title}
           </h1>
           <p className="text-sm text-muted-foreground">

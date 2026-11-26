@@ -1,7 +1,7 @@
 import { TruncatedText } from '@/components/common/truncated-text';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { listReadFeedback } from '@/lib/api/list-read-feedback';
-import { ProjectError } from '@/features/projects/project-feedback';
+import { ProjectEmpty, ProjectError } from '@/features/projects/project-feedback';
 import { isPriority, priorityValues } from '@/lib/work-item-definitions';
 import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -619,7 +619,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           pending={query.isFetching}
           onRetry={() => void query.refetch()}
         />
-      ) : (
+      ) : query.isPending || cases.length > 0 ? (
         <DataTable
           label="测试用例"
           showHeading={false}
@@ -638,7 +638,11 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           isLoadingMore={query.isFetchingNextPage}
           loadMoreError={nextPageError}
           onLoadMore={() => void query.fetchNextPage()}
-          emptyState="当前范围还没有测试用例。"
+        />
+      ) : (
+        <ProjectEmpty
+          title="当前筛选下没有测试用例"
+          description="可调整筛选条件，或新建测试用例。"
         />
       )}
       <TestCaseDetailSheet

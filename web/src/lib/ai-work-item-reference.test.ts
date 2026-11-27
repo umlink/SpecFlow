@@ -25,7 +25,7 @@ describe('structured AI work item request', () => {
     { type: 'requirement', action: '任务拆解或测试用例生成' },
     { type: 'task', action: '执行此任务' },
     { type: 'defect', action: '复现并修复此缺陷' },
-    { type: 'test_case', action: '读取并执行此用例' },
+    { type: 'test_case', action: '执行正式测试' },
   ] as const)(
     'routes $type by explicit IDs and action without requiring parent metadata',
     ({ type, action }) => {

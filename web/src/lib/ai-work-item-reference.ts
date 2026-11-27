@@ -26,8 +26,8 @@ const instructions: Record<AiWorkItemReference['type'], AiInstruction> = {
   },
   test_case: {
     instruction:
-      '请使用 specflow-test Skill，读取并执行此用例。语义或逻辑不明时停止并确认；按真实执行情况简短回写，不把未执行或阻塞记为通过。',
-    hint: '使用 specflow-test 执行此测试用例。',
+      '请使用 specflow-test Skill，读取此用例并执行正式测试。语义或逻辑不明时停止并确认；按真实证据判定结果，确认后只回写正式测试状态和摘要。',
+    hint: '使用 specflow-test 执行此用例的正式测试。',
   },
 };
 

@@ -511,7 +511,7 @@ function ScopedDetail({
             )}
           </span>
         </SheetTitle>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {query.isSuccess && (
             <>
               <Button
@@ -524,12 +524,19 @@ function ScopedDetail({
                 新建缺陷
               </Button>
               {!readonly && query.data.state === 'active' && (
-                <CopyForAiButton
-                  reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
-                  intent="smoke_test"
-                  label="复制"
-                  successFeedback="button"
-                />
+                <>
+                  <CopyForAiButton
+                    reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
+                    label="复制正式测试"
+                    successFeedback="button"
+                  />
+                  <CopyForAiButton
+                    reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
+                    intent="smoke_test"
+                    label="复制冒烟自测"
+                    successFeedback="button"
+                  />
+                </>
               )}
             </>
           )}

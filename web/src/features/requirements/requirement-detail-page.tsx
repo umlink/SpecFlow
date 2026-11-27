@@ -876,7 +876,7 @@ function RequirementDetailPageBody() {
                 successFeedback="button"
                 showInstructionTooltip
                 intent="plan_tasks"
-                label="AI自动拆解任务"
+                label="复制任务拆解指令"
               />
             )}
           </>

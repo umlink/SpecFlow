@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 9f0e60f6393ff1fc0b8858d54df444c125a2e80e261e16d88153c262ab9570d0
+// Generated from web/openapi.json; SHA-256: b3c34f1fd30686ffc0278f06fc5a8782e7fe937c256b9203932701dde40e1e55
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -11776,6 +11776,32 @@ export interface operations {
                             updatedAt: string;
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            clarifications?: {
+                                /** Format: uuid */
+                                id: string;
+                                question: string;
+                                /** @enum {string} */
+                                source: "development" | "testing";
+                                /** Format: uuid */
+                                raisedBy: string;
+                                /** Format: date-time */
+                                raisedAt: string;
+                                decision: string | null;
+                                /** Format: uuid */
+                                confirmedBy: string | null;
+                                /** Format: date-time */
+                                confirmedAt: string | null;
+                                prdVersion: number | null;
+                            }[];
+                            recentChanges?: {
+                                revision: number;
+                                actor: string;
+                                /** Format: date-time */
+                                at: string;
+                                fields: string[];
+                                sourceName: string | null;
+                                action: string;
+                            }[];
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -11956,6 +11982,32 @@ export interface operations {
                             updatedAt: string;
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            clarifications?: {
+                                /** Format: uuid */
+                                id: string;
+                                question: string;
+                                /** @enum {string} */
+                                source: "development" | "testing";
+                                /** Format: uuid */
+                                raisedBy: string;
+                                /** Format: date-time */
+                                raisedAt: string;
+                                decision: string | null;
+                                /** Format: uuid */
+                                confirmedBy: string | null;
+                                /** Format: date-time */
+                                confirmedAt: string | null;
+                                prdVersion: number | null;
+                            }[];
+                            recentChanges?: {
+                                revision: number;
+                                actor: string;
+                                /** Format: date-time */
+                                at: string;
+                                fields: string[];
+                                sourceName: string | null;
+                                action: string;
+                            }[];
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -12238,6 +12290,20 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    clarification?: {
+                        /** @enum {string} */
+                        action: "raise";
+                        question: string;
+                        /** @enum {string} */
+                        source: "development" | "testing";
+                    } | {
+                        /** @enum {string} */
+                        action: "confirm";
+                        /** Format: uuid */
+                        id: string;
+                        decision: string;
+                        prdVersion: number;
+                    };
                     documents?: {
                         [key: string]: {
                             /** @enum {number} */
@@ -25939,6 +26005,12 @@ export interface operations {
                                 title: string;
                                 descriptionMd: string | null;
                                 acceptanceCriteriaMd: string | null;
+                                confirmedClarifications?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    question: string;
+                                    decision: string;
+                                }[];
                             } | null;
                             sources: {
                                 /** Format: uuid */
@@ -27455,6 +27527,32 @@ export interface operations {
                                 updatedAt: string;
                                 /** @enum {string} */
                                 status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                                clarifications?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    question: string;
+                                    /** @enum {string} */
+                                    source: "development" | "testing";
+                                    /** Format: uuid */
+                                    raisedBy: string;
+                                    /** Format: date-time */
+                                    raisedAt: string;
+                                    decision: string | null;
+                                    /** Format: uuid */
+                                    confirmedBy: string | null;
+                                    /** Format: date-time */
+                                    confirmedAt: string | null;
+                                    prdVersion: number | null;
+                                }[];
+                                recentChanges?: {
+                                    revision: number;
+                                    actor: string;
+                                    /** Format: date-time */
+                                    at: string;
+                                    fields: string[];
+                                    sourceName: string | null;
+                                    action: string;
+                                }[];
                                 documents?: {
                                     [key: string]: {
                                         /** @enum {number} */
@@ -27784,6 +27882,32 @@ export interface operations {
                             updatedAt: string;
                             /** @enum {string} */
                             status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                            clarifications?: {
+                                /** Format: uuid */
+                                id: string;
+                                question: string;
+                                /** @enum {string} */
+                                source: "development" | "testing";
+                                /** Format: uuid */
+                                raisedBy: string;
+                                /** Format: date-time */
+                                raisedAt: string;
+                                decision: string | null;
+                                /** Format: uuid */
+                                confirmedBy: string | null;
+                                /** Format: date-time */
+                                confirmedAt: string | null;
+                                prdVersion: number | null;
+                            }[];
+                            recentChanges?: {
+                                revision: number;
+                                actor: string;
+                                /** Format: date-time */
+                                at: string;
+                                fields: string[];
+                                sourceName: string | null;
+                                action: string;
+                            }[];
                             documents?: {
                                 [key: string]: {
                                     /** @enum {number} */
@@ -27932,6 +28056,20 @@ export interface operations {
                     /** Format: uuid */
                     requirementId: string;
                     expectedVersion: number;
+                    clarification?: {
+                        /** @enum {string} */
+                        action: "raise";
+                        question: string;
+                        /** @enum {string} */
+                        source: "development" | "testing";
+                    } | {
+                        /** @enum {string} */
+                        action: "confirm";
+                        /** Format: uuid */
+                        id: string;
+                        decision: string;
+                        prdVersion: number;
+                    };
                     title?: string;
                     /** @enum {string} */
                     priority?: "P0" | "P1" | "P2" | "P3";
@@ -29007,6 +29145,32 @@ export interface operations {
                                     updatedAt: string;
                                     /** @enum {string} */
                                     status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                                    clarifications?: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        question: string;
+                                        /** @enum {string} */
+                                        source: "development" | "testing";
+                                        /** Format: uuid */
+                                        raisedBy: string;
+                                        /** Format: date-time */
+                                        raisedAt: string;
+                                        decision: string | null;
+                                        /** Format: uuid */
+                                        confirmedBy: string | null;
+                                        /** Format: date-time */
+                                        confirmedAt: string | null;
+                                        prdVersion: number | null;
+                                    }[];
+                                    recentChanges?: {
+                                        revision: number;
+                                        actor: string;
+                                        /** Format: date-time */
+                                        at: string;
+                                        fields: string[];
+                                        sourceName: string | null;
+                                        action: string;
+                                    }[];
                                     documents?: {
                                         [key: string]: {
                                             /** @enum {number} */
@@ -30761,8 +30925,7 @@ export interface operations {
                          * @enum {string}
                          */
                         priority?: "P0" | "P1" | "P2" | "P3";
-                        /** @default null */
-                        estimateHours?: string | null;
+                        estimateHours: string;
                         /**
                          * @default unassigned
                          * @enum {string}

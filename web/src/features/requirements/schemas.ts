@@ -34,7 +34,28 @@ export const requirementListSchema = z.object({
 }) satisfies z.ZodType<
   operations['listRequirements']['responses'][200]['content']['application/json']['data']
 >;
+export const clarification = z.strictObject({
+  id: z.uuid(),
+  question: z.string(),
+  source: z.enum(['development', 'testing']),
+  raisedBy: z.uuid(),
+  raisedAt: z.iso.datetime(),
+  decision: z.string().nullable(),
+  confirmedBy: z.uuid().nullable(),
+  confirmedAt: z.iso.datetime().nullable(),
+  prdVersion: z.number().int().nonnegative().nullable(),
+});
+export const changeEntry = z.strictObject({
+  revision: z.number().int(),
+  actor: z.string(),
+  at: z.iso.datetime(),
+  fields: z.array(z.string()),
+  sourceName: z.string().nullable(),
+  action: z.string(),
+});
 export const requirementDetailSchema = requirementSummarySchema.extend({
+  clarifications: z.array(clarification).optional(),
+  recentChanges: z.array(changeEntry).optional(),
   documents: documentsSchema,
   descriptionMd: z.string().nullable(),
   acceptanceCriteriaMd: z.string().nullable().default(null),

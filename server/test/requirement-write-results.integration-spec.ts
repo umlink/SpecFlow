@@ -117,6 +117,19 @@ it('returns only patched fields and preserves canonical content and the committe
   });
   expect(attachment.statusCode, attachment.body).toBe(200);
   expect(Object.keys(attachment.json<object>()).sort()).toEqual(['id', 'updatedAt', 'version']);
+
+  const sameMarkdown = await f.request(f.member, 'PATCH', `/requirements/${row.id}`, {
+    version: 5,
+    acceptanceCriteriaMd: 'Keep acceptance',
+  });
+  expect(sameMarkdown.statusCode, sameMarkdown.body).toBe(200);
+  expect(requirementUpdateResult.parse(sameMarkdown.json<unknown>()).documents).toEqual({
+    acceptanceCriteriaMd: null,
+  });
+  const detail = await f.request(f.member, 'GET', `/requirements/${row.id}`);
+  expect(detail.statusCode, detail.body).toBe(200);
+  const history = requirementResponse.parse(detail.json<unknown>()).recentChanges;
+  expect(history?.[0]).toMatchObject({ revision: 5, fields: ['acceptanceCriteriaMd'] });
 });
 
 it('returns resource identifiers and versions while reordering all affected siblings atomically', async () => {

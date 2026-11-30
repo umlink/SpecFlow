@@ -2,16 +2,16 @@
 name: specflow-test
 description: 从 SpecFlow 需求生成增量测试用例，确认后保存；也可读取、更新、正式执行或冒烟自测，也可只登记已有正式或冒烟结果，支持停用、恢复、确认后永久删除。可直接使用网页复制的需求或用例引用。
 metadata:
-  version: 5.1.0
+  version: 5.2.0
 ---
 
-版本：`5.1.0`。
+版本：`5.2.0`。
 
 # SpecFlow 测试用例
 
-按 [执行边界](../specflow/references/execution.md#按需读取与复用) 只读当前分支所需说明，已有内容复用。如有语义不明、逻辑不确定、规则冲突或扩散性假设，必须立即停止，列出待确认清单并向用户确认，直到语义与方案明确。未决项不能只标“待确认”后继续生成、执行或写入。
+按 [执行边界](../specflow/references/execution.md#按需读取与复用) 只读当前分支所需说明，已有内容复用。如有语义不明、逻辑不确定、规则冲突或扩散性假设，必须暂停依赖该结论的步骤，列出待确认清单并向用户确认，直到语义与方案明确。未决项不能只标“待确认”后继续生成、执行或写入。
 
-缺认证按 [本地认证](../specflow/references/local-auth.md)；HTTP 仅填 [固定接口模板](../specflow/references/api/index.md)。网页引用的 tenantId 必须与认证组织相符；projectId/id 直接定位，不能覆盖可信 origin。type=requirement 时 id 为 requirementId，type=test_case 时为 caseId。明确从开发任务接续自测时可使用 task 引用定位场景。已有目标直接开始对应分支，缺少目标时才询问。仅分析/生成草稿不授权保存、执行或删除。
+与 prd、task 复用同一已验证身份的开发者短期会话；没有可用会话时先用配置的 PAT 兑换并核对 context，不能将 PAT、网页会话或占位值发送给业务接口。401 按业务码区分过期与认证失败。缺认证按 [本地认证](../specflow/references/local-auth.md)；HTTP 仅填 [固定接口模板](../specflow/references/api/index.md)。网页引用的 tenantId 必须与认证组织相符；projectId/id 直接定位，不能覆盖可信 origin。type=requirement 时 id 为 requirementId，type=test_case 时为 caseId。明确从开发任务接续自测时可使用 task 引用定位场景。已有目标直接开始对应分支，缺少目标时才询问。仅分析/生成草稿不授权保存、执行或删除。
 
 ## 仅分析当前覆盖或需求变更影响
 
@@ -21,9 +21,9 @@ metadata:
 
 ## 从需求生成或补齐用例
 
-1. [读取当前来源快照](../specflow/references/api/get-source-snapshot.md)，记录 `snapshotId`，从清单使用需求正文和验收标准。存在需要采用的 PRD 或交互稿时，按该快照中的文件 ID、修订和 `snapshotId` [读取正文](../specflow/references/api/read-resource-text.md)，只读与场景有关的材料。没有 PRD 时，已确认需求和验收足以判定即可生成。快照不可用、采用资料缺失，或行为、角色、状态、异常及预期不明确时先停下来澄清。
-2. [读取业务模块](../specflow/references/api/list-business-modules.md)，[分页读取同需求全部用例](../specflow/references/api/query-test-cases.md)，含启用、停用，并按需 [读取详情](../specflow/references/api/get-test-case.md) 比较覆盖与步骤。停用项不算有效覆盖，但不能自动恢复或复制同名用例。缺少必要模块时转 specflow-prd 模块分支，展示并确认新增后再继续，不静默保存模块。
-3. 按业务模块生成候选：标题、priority、method、前置条件、步骤 action/expected、本人指派及来源版本。每条新增用例填写 `basisText`（最多 300 字），用一句话写清实际采用的资料位置和决定预期的具体规则。例如「登录 PRD §2.3：连续输错密码 5 次后锁定 15 分钟」。只有「参照 PRD」或没有读过的条款不能作为依据。执行依赖的账号、设备或环境限制写入前置条件。覆盖实际涉及的正常、拒绝、权限、状态及边界场景。每步预期须可观察、可判定。列出新建/更新/保留及去重理由，不自行删除或停用旧用例。
+1. [读取需求详情](../specflow/references/api/get-requirement.md)（`includeRelatedTasks=false`）核对本次场景涉及的待明确项，再[读取当前来源快照](../specflow/references/api/get-source-snapshot.md)。记录 `snapshotId`，使用该快照的正文、验收及已确认说明。待明确项或来源分歧只暂停受影响场景。存在采用的 PRD 或交互稿时，按该快照中的文件 ID、修订和 `snapshotId` [读取正文](../specflow/references/api/read-resource-text.md)。没有 PRD 时，已确认的需求、验收和说明足以判定即可生成。
+2. [读取业务模块](../specflow/references/api/list-business-modules.md)，[分页读取同需求全部用例](../specflow/references/api/query-test-cases.md)，含启用、停用，按需 [读取详情](../specflow/references/api/get-test-case.md) 比较覆盖与步骤。停用项不算有效覆盖，旧用例不能自动恢复或复制。首次生成时从确认的材料按业务能力提取模块，去除名称首尾空格并去重，每项 1～100 字符，最多 100 项。结合已有模块展示默认全选的候选，用户可取消部分项、增补或修改待新增名称。支持多选控件时接受空格切换，否则用编号确认。必须明确确认并选定有效模块才能生成。只对所选的新模块调用[批量保存](../specflow/references/api/add-business-modules.md)并回读，已有模块直接复用；已有用例且来源变更时只确认新增项。模块写入后回读集合和来源版本，快照未变则复用已读正文。
+3. 按业务模块生成候选：标题、priority、method、前置条件、步骤 action/expected、本人指派及来源版本。每条新增用例填写 `basisText`（最多 300 字），写清采用的资料位置或已确认的澄清项，以及决定预期的具体规则。例如「登录 PRD §2.3：连续输错密码 5 次后锁定 15 分钟」。执行依赖的账号、设备或环境限制写入前置条件。覆盖实际涉及的正常、拒绝、权限、状态及边界场景。每步预期须可观察、可判定。列出新建/更新/保留及去重理由，不自行删除或停用旧用例。
 4. 展示具体清单、逐条依据和完整步骤，用户确认后才保存。提交前复核当前 `snapshotId`、三项来源版本及涉及更新的用例版本；已有同一快照的正文可复用。变化时保留草稿、说明差异并重新确认。新增项按 [创建用例](../specflow/references/api/create-test-case.md)，带确认时的 `snapshotId`、`basisText` 和模块查询的 sourceVersion/prdVersion/version。更新项按 [更新用例](../specflow/references/api/update-test-case.md)，使用原 ID、已确认的 version 和实际变更字段，保留原 stepId。逐项顺序提交，每项用独立稳定键，记录已成功 ID，后项失败不重复前项。更新接口原子保护用例版本，来源一致性由提交前复核保障。保存后按 ID 回读并核对。只要求生成时到清单结束，不自动执行。
 
 ## 直接更新、停用或恢复

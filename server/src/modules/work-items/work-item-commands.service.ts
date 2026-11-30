@@ -1,3 +1,4 @@
+import { RequirementChangesService } from '../requirements/requirement-changes.service.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { isProjectManager } from '../access/project-permissions.js';
 import { dbTransaction } from '../../common/utils/db-transaction.js';
@@ -53,6 +54,7 @@ export class WorkItemCommandsService {
     private readonly attachments: AttachmentsService,
     private readonly notifications: NotificationsService,
     private readonly comments: CommentsService,
+    private readonly requirementChanges: RequirementChangesService,
   ) {}
   private async requirement(
     tx: Tx,
@@ -240,6 +242,16 @@ export class WorkItemCommandsService {
             data: { status: target, iterationId, version: { increment: 1 }, updatedAt },
           });
           if (changed.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          await this.requirementChanges.record(
+            tx,
+            actor,
+            { tenantId, projectId, requirementId: id },
+            {
+              sourceKind: 'requirement',
+              action: 'update',
+              changedFields: iterationId !== row.iterationId ? ['状态', '所属迭代'] : ['状态'],
+            },
+          );
           await tx.requirementStatusHistory.createMany({
             data: {
               id: newId(),
@@ -386,6 +398,13 @@ export class WorkItemCommandsService {
             data: { iterationId: body.iterationId, version: { increment: 1 }, updatedAt },
           });
           if (changed.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          if (body.iterationId !== row.iterationId)
+            await this.requirementChanges.record(
+              tx,
+              actor,
+              { tenantId, projectId, requirementId: id },
+              { sourceKind: 'requirement', action: 'update', changedFields: ['所属迭代'] },
+            );
           await writeAudit(tx, {
             tenantId,
             actorUserId: actor.userId,

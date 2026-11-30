@@ -80,6 +80,11 @@ describe('explicit requirement/task state and atomic alignment', () => {
     expect(replay.statusCode, replay.body).toBe(200);
     expect(replay.json<unknown>()).toEqual(result);
     expect(await f.db.requirementStatusHistory.count({ where: { requirementId: row.id } })).toBe(2);
+    const detail = await f.request(f.member, 'GET', `/requirements/${row.id}`);
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(requirementResponse.parse(detail.json<unknown>()).recentChanges).toMatchObject([
+      { action: 'update', fields: ['状态'] },
+    ]);
     // In-flight clients may replay keys stored before the contract was reduced.
     await f.db.idempotencyKeys.updateMany({
       where: { tenantId: f.tenantId, key },
@@ -258,6 +263,11 @@ describe('explicit requirement/task state and atomic alignment', () => {
       iterationId: b,
     });
     expect(moved.statusCode, moved.body).toBe(200);
+    const detail = await f.request(f.member, 'GET', `/requirements/${row.id}`);
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(requirementResponse.parse(detail.json<unknown>()).recentChanges).toMatchObject([
+      { action: 'update', fields: ['所属迭代'] },
+    ]);
     expect((await f.db.tasks.findUniqueOrThrow({ where: { id: todo.id } })).iterationId).toBe(b);
     for (const id of [done.id, cancelled.id])
       expect((await f.db.tasks.findUniqueOrThrow({ where: { id } })).iterationId).toBe(b);

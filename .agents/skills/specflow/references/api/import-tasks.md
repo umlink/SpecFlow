@@ -60,7 +60,7 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 | tasks[].title               | 是   | string        | 最少字符 1；最多字符 200                            |
 | tasks[].descriptionMd       | 否   | string / null | 默认 `null`                                         |
 | tasks[].priority            | 否   | string        | 枚举 "P0", "P1", "P2", "P3"；默认 `"P2"`            |
-| tasks[].estimateHours       | 否   | string / null | 正则 `^(0\|[1-9]\d{0,3})(\.\d{1,2})?$`；默认 `null` |
+| tasks[].estimateHours | 是 | 十进制字符串 | 0.5～16 小时，最多两位小数 |
 | tasks[].assignment          | 否   | string        | 枚举 "unassigned", "me"；默认 `"unassigned"`        |
 | confirmCompletedRequirement | 否   | boolean       | 默认 `false`                                        |
 | idempotencyKey              | 是   | string        | 正则 `^[\x21-\x7e]{1,64}$`                          |
@@ -80,4 +80,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
 
-<!-- contract-operation: developerCreateRequirementTasks; sha256: 74407e0fa76af07dd76a03d659f8c8b1e4c6bdcbe43df94e934a9c0d04eaf351; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerCreateRequirementTasks; sha256: 42605d0152b86020982b0582ef095ccb450ad6f8b4a61c26521a5b108bbead6e; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

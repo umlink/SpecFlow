@@ -1,3 +1,4 @@
+import { requirementKeys } from './queries';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { ConflictReview } from '@/components/business/conflict-review';
 import {
@@ -368,6 +369,9 @@ export function RequirementResourcesPanel({
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: resourceKeys(scope) }),
+        client.invalidateQueries({
+          queryKey: requirementKeys.detail(scope.tenantId, scope.projectId, scope.requirementId),
+        }),
         invalidateTaskPlans(client, scope.tenantId, scope.projectId),
       ]);
     },

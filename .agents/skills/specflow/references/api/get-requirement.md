@@ -79,4 +79,6 @@ data.requirement 包含正文/验收/版本；prds.items 只是目录，prds.doc
 
 ZIP 交互稿节点的 prototypeBundle 提供 entries（HTML 路径）及 defaultEntry（默认入口/null）。目录只表示文件存在，不表示已读取入口或依赖；按需读取指定入口静态语义或下载原包。
 
-<!-- contract-operation: developerRequirementContext; sha256: 11fd074bd8fdae8756d71654129d74e1732e3f3d836ce8b871bb28cd0e203d08; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerRequirementContext; sha256: 657c437ea87d42dd33a33b8c46942cef6cb1f1eca1b4e3647cfa62627655443f; source: server/openapi.json; checked: 2026-11-24 -->
+
+requirement.clarifications 返回问题、来源、提出人及时间、决议、确认人及时间和确认时的 PRD 版本；decision 为空即待明确。recentChanges 为最新 20 条变更，按修订倒序。

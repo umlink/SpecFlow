@@ -16,7 +16,7 @@ const instructions: Record<AiWorkItemReference['type'], AiInstruction> = {
   },
   task: {
     instruction:
-      '请使用 specflow-task Skill，执行此任务，完成开发和相应验证。交付后等待我确认，再将任务标记完成。',
+      '请使用 specflow-task Skill，执行此任务，完成开发和相应验证。复核验收范围并补齐遗漏，通过后直接将任务标记完成。',
     hint: '使用 specflow-task 开发并验证此任务。',
   },
   defect: {
@@ -32,19 +32,19 @@ const instructions: Record<AiWorkItemReference['type'], AiInstruction> = {
 };
 
 const requirementInstructions = {
+  clarify: {
+    instruction:
+      '请使用 specflow-prd Skill 读取此需求的待明确清单，逐项复核。按确认结论更新需求及采用的 PRD，成功后登记确认说明。',
+    hint: '使用 specflow-prd 处理需求待明确项。',
+  },
   plan_tasks: {
     instruction:
-      '请使用 specflow-plan Skill，读取此需求及采用资料，核对已有任务后拆解增量任务；语义或逻辑不明必须停止确认，展示具体清单并确认后再保存，不自动执行任务。',
+      '请使用 specflow-plan Skill，读取此需求及采用资料，核对已有任务后拆解增量任务；语义或逻辑不明必须停止确认，展示具体清单并确认后再保存，列出可执行任务供我单选、多选、全选或结束。',
     hint: '使用 specflow-plan 拆解此需求的增量任务。',
-  },
-  generate_modules: {
-    instruction:
-      '请使用 specflow-prd Skill，仅分析此需求及采用资料的业务模块，核对已有模块后展示增量清单；语义或逻辑不明必须停止确认，确认后保存模块，不自动生成其他产物。',
-    hint: '使用 specflow-prd，仅梳理此需求的业务模块。',
   },
   generate_cases: {
     instruction:
-      '请使用 specflow-test Skill，读取此需求及采用资料，核对已有用例后生成增量用例；语义或逻辑不明必须停止确认，展示完整清单并确认后再保存，不自动执行用例。',
+      '请使用 specflow-test Skill，按共享认证协议取得开发者短期会话，读取此需求及采用资料，核对并确认业务模块及已有用例后生成增量用例；语义或逻辑不明必须停止确认，展示完整清单并确认后再保存，不自动执行用例。',
     hint: '使用 specflow-test 为此需求生成增量测试用例。',
   },
 } as const;

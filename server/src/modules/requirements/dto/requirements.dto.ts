@@ -13,6 +13,38 @@ import {
 import { requirementStatus } from '../../work-items/work-item-status.js';
 import { businessCodeSchema } from '../../work-items/business-code.js';
 export { requirementStatus } from '../../work-items/work-item-status.js';
+export const clarification = z.strictObject({
+  id: z.uuid(),
+  question: z.string(),
+  source: z.enum(['development', 'testing']),
+  raisedBy: z.uuid(),
+  raisedAt: z.iso.datetime(),
+  decision: z.string().nullable(),
+  confirmedBy: z.uuid().nullable(),
+  confirmedAt: z.iso.datetime().nullable(),
+  prdVersion: z.number().int().nonnegative().nullable(),
+});
+export const confirmedClarification = clarification
+  .pick({ id: true, question: true })
+  .extend({ decision: z.string() });
+
+export function readConfirmedClarifications(value: unknown) {
+  return z
+    .array(clarification)
+    .parse(value ?? [])
+    .flatMap(({ id, question, decision }) =>
+      decision === null ? [] : [{ id, question, decision }],
+    );
+}
+
+export const changeEntry = z.strictObject({
+  revision: z.number().int(),
+  actor: z.string(),
+  at: z.iso.datetime(),
+  fields: z.array(z.string()),
+  sourceName: z.string().nullable(),
+  action: z.string(),
+});
 export const requirementCreate = z.strictObject({
   documents: documentFieldsSchema(['descriptionMd', 'acceptanceCriteriaMd']),
   title: z.string().trim().min(1).max(200),
@@ -24,6 +56,21 @@ export const requirementCreate = z.strictObject({
   attachments: attachmentsSchema.default({ mountIds: [] }),
 });
 export const requirementPatch = z.strictObject({
+  clarification: z
+    .discriminatedUnion('action', [
+      z.strictObject({
+        action: z.literal('raise'),
+        question: z.string().trim().min(1).max(2000),
+        source: z.enum(['development', 'testing']),
+      }),
+      z.strictObject({
+        action: z.literal('confirm'),
+        id: z.uuid(),
+        decision: z.string().trim().min(1).max(2000),
+        prdVersion: z.number().int().nonnegative(),
+      }),
+    ])
+    .optional(),
   documents: documentFieldsSchema(['descriptionMd', 'acceptanceCriteriaMd']),
   version: z.number().int().nonnegative(),
   title: z.string().trim().min(1).max(200).optional(),
@@ -60,6 +107,8 @@ export const requirementSummary = z.strictObject({
   status: requirementStatus,
 });
 export const requirementResponse = requirementSummary.extend({
+  clarifications: z.array(clarification).optional(),
+  recentChanges: z.array(changeEntry).optional(),
   documents: documentResponseSchema,
   descriptionMd: z.string().nullable(),
   acceptanceCriteriaMd: z.string().nullable().default(null),

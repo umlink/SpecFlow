@@ -6,7 +6,13 @@ export const planningTask = taskCreate
   .pick({ title: true, descriptionMd: true, priority: true, estimateHours: true })
   .extend({
     descriptionMd: taskCreate.shape.descriptionMd.default(null),
-    estimateHours: taskCreate.shape.estimateHours.default(null),
+    estimateHours: z
+      .string()
+      .regex(/^(?:0|[1-9]\d?)(?:\.\d{1,2})?$/)
+      .refine(
+        (value) => Number(value) >= 0.5 && Number(value) <= 16,
+        'Estimate must be between 0.5 and 16 hours',
+      ),
     assignment: z.enum(['unassigned', 'me']).default('unassigned'),
   });
 export const createRequirementTasksInput = z

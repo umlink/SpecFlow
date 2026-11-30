@@ -32,6 +32,7 @@ export const updateRequirementInput = z
     projectId: uuid,
     requirementId: uuid,
     expectedVersion: requirementPatch.shape.version,
+    clarification: requirementPatch.shape.clarification,
     title: requirementPatch.shape.title,
     priority: requirementPatch.shape.priority,
     descriptionMd: requirementPatch.shape.descriptionMd,
@@ -40,8 +41,8 @@ export const updateRequirementInput = z
   })
   .refine(
     (input) =>
-      ['title', 'priority', 'descriptionMd', 'acceptanceCriteriaMd'].some((field) =>
-        Object.hasOwn(input, field),
+      ['title', 'priority', 'descriptionMd', 'acceptanceCriteriaMd', 'clarification'].some(
+        (field) => Object.hasOwn(input, field),
       ),
     'At least one requirement field must be supplied.',
   );

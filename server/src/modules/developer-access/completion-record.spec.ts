@@ -18,7 +18,7 @@ describe('developer task input and completion records', () => {
     expect(inlineAttachmentIds(body)).toEqual([]);
     expect(body).not.toContain('<script>');
     expect(body).toContain('未运行');
-    expect(body).toContain('未由 SpecFlow 执行或证明');
+    expect(body).toContain('开发完成');
   });
   it('records omitted checks as unreported, without inventing a passing result', () => {
     const body = completionRecord(

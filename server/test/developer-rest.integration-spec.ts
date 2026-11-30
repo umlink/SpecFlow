@@ -282,7 +282,10 @@ describe('SpecFlow dedicated developer REST', () => {
       requirementId: requirement.id,
       sourceVersion: 0,
       expectedTasks: [],
-      tasks: [{ title: 'SpecFlow delivery', assignment: 'me' }, { title: 'Second atomic task' }],
+      tasks: [
+        { estimateHours: '8', title: 'SpecFlow delivery', assignment: 'me' },
+        { estimateHours: '4', title: 'Second atomic task' },
+      ],
       idempotencyKey: newId(),
     };
     const imported = await post('requirements/tasks', input);

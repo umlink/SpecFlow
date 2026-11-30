@@ -49,7 +49,7 @@ describe('structured AI work item request', () => {
   );
   it.each([
     ['plan_tasks', 'specflow-plan'],
-    ['generate_modules', 'specflow-prd'],
+    ['clarify', 'specflow-prd'],
     ['generate_cases', 'specflow-test'],
   ] as const)('copies the explicit %s intent with the same locator', (intent, skill) => {
     const selected = { ...item, type: 'requirement' as const };

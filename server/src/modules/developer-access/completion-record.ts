@@ -7,10 +7,7 @@ const status = { passed: '通过（客户端自报）', failed: '失败（客户
 /** All client-supplied text stays literal Markdown; it cannot add mentions or attachment references. */
 export function completionRecord(input: CompleteMyTaskInput): string {
   const text = [
-    '### 编码助手完成记录',
-    `客户端（自报）：${literal(input.clientName)}`,
-    '检查结果由客户端报告，未由 SpecFlow 执行或证明。',
-    '#### 工作摘要',
+    `**${literal(input.clientName)} · 开发完成**`,
     literal(input.summary),
     '#### 实际检查',
     ...(input.checks.length
@@ -22,14 +19,12 @@ export function completionRecord(input: CompleteMyTaskInput): string {
           ].join('\n'),
         )
       : ['未提供检查结果，不表示检查通过。']),
-    '#### 未验证或未完成事项',
-    ...(input.unverified.length
-      ? input.unverified.map((item) => '- ' + literal(item))
-      : ['客户端未提供此项；不代表已完成全部验收。']),
-    '#### PRD 来源',
+    ...(input.unverified.length ? ['#### 未验证或未完成事项'] : []),
+    ...(input.unverified.length ? input.unverified.map((item) => '- ' + literal(item)) : []),
+    ...(input.sources.length ? ['#### PRD 来源'] : []),
     ...(input.sources.length
       ? input.sources.map((source) => `- ${source.resourceId} / 内容版本 ${source.contentRevision}`)
-      : ['本次未声明采用 PRD 正文。']),
+      : []),
     ...(input.links.length
       ? ['#### 提交 / PR 链接', ...input.links.map((url) => '- ' + literal(url))]
       : []),

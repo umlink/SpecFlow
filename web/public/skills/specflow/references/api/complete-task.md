@@ -38,12 +38,12 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | taskVersion                           | 最新 get-task 的 data.task.version。                                                                                                                                                      |
 | requirementVersion / sources          | 有关联需求时，取 data.requirement.requirement.version 和已实际读取采用的 PRD resourceId/contentRevision 数组；无关联才 requirementVersion=null、sources=[]，未采用 PRD 的空来源须已明确。 |
-| summary / checks / unverified / links | 用户已确认的实际交付及证据；数组保持本接口嵌套形状，真实无项才用 []，未知不能默认通过。                                                                                                   |
+| summary / checks / unverified / links | 本次授权执行后已复核的实际交付及证据；数组保持本接口嵌套形状，真实无项才用 []，未知不能默认通过。                                                                                                   |
 | clientName                            | 固定为 SpecFlow，除非本次明确了其他真实客户端名。                                                                                                                                         |
 
 ## 调用前
 
-先读当前任务、关联需求和采用 PRD。仅登记既有交付时，将执行记录中的任务版本、需求版本及采用资料修订与本次读取逐项核对；版本变化时先比较差异，不能直接换用新版本提交旧结论。仅当前负责人、执行态与有效项目可写；expectedVersion/requirementVersion/sources 规则同 update-task-state。展示具体交付、检查与未验证项取得确认；检查通过不自动授权完成，失败/未运行由用户判断是否满足边界。
+先读当前任务、关联需求和采用 PRD。仅登记既有交付时，将执行记录中的任务版本、需求版本及采用资料修订与本次读取逐项核对；版本变化时先比较差异，不能直接换用新版本提交旧结论。仅当前负责人、执行态与有效项目可写；expectedVersion/requirementVersion/sources 规则同 update-task-state。用户选择执行包含完成回写授权。自审并验证后直接回写；必要验收失败、尚无证据或仍有影响交付的阻塞项则暂停。回写摘要限交付结果、实际检查及影响验收的缺口。
 
 ## 请求字段
 

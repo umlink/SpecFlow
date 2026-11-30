@@ -192,6 +192,12 @@ describe('requirement content snapshots', () => {
       },
     );
     expect(replaced.statusCode, replaced.body).toBe(200);
+    const detail = await f.request(f.member, 'GET', `/requirements/${requirement.id}`);
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(requirementResponse.parse(detail.json<unknown>()).recentChanges).toMatchObject([
+      { revision: 2, action: 'replace', sourceName: resource.name },
+      { revision: 1, action: 'add', sourceName: resource.name },
+    ]);
     const secondChange = await f.db.requirementContentChanges.findUniqueOrThrow({
       where: { requirementId_revision: { requirementId: requirement.id, revision: 2 } },
       select: { afterSnapshotId: true },

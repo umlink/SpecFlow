@@ -10,6 +10,7 @@ import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
+import { readConfirmedClarifications } from '../requirements/dto/requirements.dto.js';
 import * as dto from './dto/task-technical-plans.dto.js';
 
 type RequirementSource = {
@@ -18,6 +19,7 @@ type RequirementSource = {
   descriptionMd: string | null;
   acceptanceCriteriaMd: string | null;
   prdVersion: number;
+  clarifications?: Prisma.JsonValue;
 };
 type TaskSource = {
   title: string;
@@ -27,6 +29,7 @@ type TaskSource = {
 /** Deliberately excludes versions, status, assignment and scheduling metadata. */
 export function technicalPlanSourceHash(task: TaskSource): string {
   const r = task.requirementIdRelation;
+  const confirmedClarifications = readConfirmedClarifications(r?.clarifications);
   return createHash('sha256')
     .update(
       JSON.stringify([
@@ -35,10 +38,20 @@ export function technicalPlanSourceHash(task: TaskSource): string {
         r
           ? [r.id, r.title, r.descriptionMd ?? '', r.acceptanceCriteriaMd ?? '', r.prdVersion]
           : null,
+        ...(confirmedClarifications.length ? [confirmedClarifications] : []),
       ]),
     )
     .digest('hex');
 }
+const requirementSourceSelect = {
+  id: true,
+  title: true,
+  descriptionMd: true,
+  acceptanceCriteriaMd: true,
+  prdVersion: true,
+  clarifications: true,
+} satisfies Prisma.RequirementsSelect;
+
 const sourceSelect = {
   id: true,
   title: true,
@@ -47,13 +60,7 @@ const sourceSelect = {
   assigneeId: true,
   status: true,
   requirementIdRelation: {
-    select: {
-      id: true,
-      title: true,
-      descriptionMd: true,
-      acceptanceCriteriaMd: true,
-      prdVersion: true,
-    },
+    select: requirementSourceSelect,
   },
 } satisfies Prisma.TasksSelect;
 const planSummarySelect = {
@@ -221,13 +228,7 @@ export class TaskTechnicalPlansService {
       await this.access.project(actor, tenantId, projectId, { tx });
       const requirement = await tx.requirements.findFirst({
         where: { tenantId, projectId, id: requirementId },
-        select: {
-          id: true,
-          title: true,
-          descriptionMd: true,
-          acceptanceCriteriaMd: true,
-          prdVersion: true,
-        },
+        select: requirementSourceSelect,
       });
       if (!requirement) throw new BusinessError(404, 'NOT_FOUND');
       const binding = {

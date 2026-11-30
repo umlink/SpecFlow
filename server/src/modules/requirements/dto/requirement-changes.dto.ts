@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { confirmedClarification } from './requirements.dto.js';
 
 export const sourceEntrySchema = z.strictObject({
   resourceId: z.uuid(),
@@ -18,6 +19,7 @@ export const snapshotSchema = z
       title: z.string(),
       descriptionMd: z.string().nullable(),
       acceptanceCriteriaMd: z.string().nullable(),
+      confirmedClarifications: z.array(confirmedClarification).optional(),
     }),
     sources: z.array(sourceEntrySchema),
   })

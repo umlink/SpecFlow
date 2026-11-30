@@ -114,6 +114,97 @@ afterAll(async () => {
 });
 
 describe('developer work item maintenance', () => {
+  it('reads case generation sources with the same developer session as requirement context', async () => {
+    for (const path of [
+      'requirements/context',
+      'requirements/sources/query',
+      'requirements/business-modules/query',
+      'test-cases/query',
+    ]) {
+      const result = await post(
+        path,
+        path === 'test-cases/query'
+          ? { projectId: f.projectId, query: { requirementId } }
+          : { projectId: f.projectId, requirementId },
+      );
+      expect(result.statusCode, path + ' ' + result.body).toBe(200);
+    }
+  });
+  it('records confirmed clarifications with requirement changes and rejects stale confirmation', async () => {
+    const id = newId();
+    await f.db.requirements.create({
+      data: {
+        id,
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        code: 'SCOPED-R-2',
+        title: 'Clarification',
+        priority: 'P2',
+        status: 'confirmed',
+        createdBy: f.member.userId,
+      },
+    });
+    const update = (expectedVersion: number, data: object, bearer = member) =>
+      post(
+        'requirements/update',
+        {
+          projectId: f.projectId,
+          requirementId: id,
+          expectedVersion,
+          idempotencyKey: newId(),
+          ...data,
+        },
+        bearer,
+      );
+    const raised = {
+      clarification: { action: 'raise', question: '取消项是否计入分母？', source: 'testing' },
+    };
+    expect((await update(0, raised, outsider)).statusCode).toBeGreaterThanOrEqual(400);
+    expect((await update(0, raised)).statusCode).toBe(200);
+    const get = () =>
+      post('requirements/context', {
+        projectId: f.projectId,
+        requirementId: id,
+        includeRelatedTasks: false,
+      });
+    const first = (await get()).json<{ requirement: { clarifications: { id: string }[] } }>()
+      .requirement.clarifications[0];
+    if (!first) throw new Error('Missing clarification');
+    const answer = {
+      acceptanceCriteriaMd: '排除取消项',
+      clarification: {
+        action: 'confirm',
+        id: first.id,
+        decision: '取消项不进入分母',
+        prdVersion: 0,
+      },
+    };
+    expect((await update(0, answer)).statusCode).toBe(409);
+    const stalePrd = await update(1, {
+      ...answer,
+      clarification: { ...answer.clarification, prdVersion: 1 },
+    });
+    expect(stalePrd.statusCode, stalePrd.body).toBe(409);
+    expect((await get()).json<unknown>()).toMatchObject({
+      requirement: {
+        version: 1,
+        acceptanceCriteriaMd: null,
+        clarifications: [{ decision: null }],
+        recentChanges: [{ revision: 1 }],
+      },
+    });
+    expect((await update(1, answer)).statusCode).toBe(200);
+    expect((await get()).json<unknown>()).toMatchObject({
+      requirement: {
+        acceptanceCriteriaMd: '排除取消项',
+        clarifications: [{ decision: '取消项不进入分母' }],
+        recentChanges: [
+          { revision: 2, fields: ['acceptanceCriteriaMd', '确认待明确项：取消项是否计入分母？'] },
+          { revision: 1, fields: ['提出待明确项：取消项是否计入分母？'] },
+        ],
+      },
+    });
+  });
   it('writes smoke results from the developer REST endpoint and reads the current result', async () => {
     const row = await createCase();
     const note = '缺少测试账号权限。';

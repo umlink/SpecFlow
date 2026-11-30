@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   projectDocuments,
   mergeDocuments,
@@ -43,6 +44,7 @@ const summarySelect = {
   updatedAt: true,
 } satisfies Prisma.RequirementsSelect;
 const detailSelect = {
+  clarifications: true,
   documents: true,
   ...summarySelect,
   descriptionMd: true,
@@ -69,6 +71,7 @@ function summary(row: Summary) {
 function detail(row: Detail) {
   return {
     ...summary(row),
+    clarifications: z.array(dto.clarification).parse(row.clarifications ?? []),
     documents: readDocuments(row.documents),
     descriptionMd: row.descriptionMd,
     acceptanceCriteriaMd: row.acceptanceCriteriaMd,
@@ -178,7 +181,30 @@ export class RequirementsService {
         select: detailSelect,
       });
       if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      return detail(row);
+      const changes = await tx.requirementContentChanges.findMany({
+        where: { tenantId, projectId, requirementId: id },
+        orderBy: { revision: 'desc' },
+        take: 20,
+        select: {
+          revision: true,
+          actor: { select: { displayName: true } },
+          createdAt: true,
+          changedFieldsJson: true,
+          sourceName: true,
+          action: true,
+        },
+      });
+      return {
+        ...detail(row),
+        recentChanges: changes.map((change) => ({
+          revision: change.revision,
+          actor: change.actor.displayName,
+          at: change.createdAt.toISOString(),
+          fields: z.array(z.string()).parse(change.changedFieldsJson),
+          sourceName: change.sourceName,
+          action: change.action,
+        })),
+      };
     });
   }
   async taskSummary(actor: Actor, tenantId: string, projectId: string, id: string) {
@@ -385,6 +411,7 @@ export class RequirementsService {
               z.object({
                 id: z.string(),
                 version: z.coerce.number().int().nonnegative(),
+                priority: z.string(),
                 title: z.string(),
                 assigneeId: z.string().nullable(),
                 descriptionMd: z.string().nullable().optional(),
@@ -393,7 +420,7 @@ export class RequirementsService {
               }),
             )
             .parse(
-              await tx.$queryRaw`SELECT id,version,title,assignee_id AS assigneeId
+              await tx.$queryRaw`SELECT id,version,title,priority,assignee_id AS assigneeId
             ${needsContent ? Prisma.sql`,documents_json AS documents,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd` : Prisma.empty}
             FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
             );
@@ -401,6 +428,46 @@ export class RequirementsService {
           if (old.version !== body.version)
             throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           const updatedAt = new Date();
+          const command = body.clarification;
+          let clarifications: z.infer<typeof dto.clarification>[] | undefined;
+          let clarificationChange: string | undefined;
+          if (command) {
+            const parent = await tx.requirements.findUniqueOrThrow({
+              where: { id },
+              select: { clarifications: true, prdVersion: true, status: true },
+            });
+            if (parent.status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
+            clarifications = z.array(dto.clarification).parse(parent.clarifications ?? []);
+            if (command.action === 'raise') {
+              if (
+                clarifications.some((item) => !item.decision && item.question === command.question)
+              )
+                throw new BusinessError(409, 'STATE_CONFLICT');
+              clarifications.push({
+                id: newId(),
+                question: command.question,
+                source: command.source,
+                raisedAt: updatedAt.toISOString(),
+                raisedBy: actor.userId,
+                decision: null,
+                confirmedAt: null,
+                confirmedBy: null,
+                prdVersion: null,
+              });
+              clarificationChange = `提出待明确项：${command.question}`;
+            } else {
+              const item = clarifications.find((entry) => entry.id === command.id);
+              if (!item || item.decision || parent.prdVersion !== command.prdVersion)
+                throw new BusinessError(409, 'SOURCE_CHANGED');
+              Object.assign(item, {
+                decision: command.decision,
+                confirmedAt: updatedAt.toISOString(),
+                confirmedBy: actor.userId,
+                prdVersion: parent.prdVersion,
+              });
+              clarificationChange = `确认待明确项：${item.question}`;
+            }
+          }
           const row = {
             ...old,
             title: body.title ?? old.title,
@@ -421,6 +488,7 @@ export class RequirementsService {
             where: { id, tenantId, projectId, version: body.version },
             data: {
               ...(contentChanged ? { documents: row.documents } : {}),
+              ...(clarifications ? { clarifications } : {}),
               ...(body.title === undefined ? {} : { title: row.title }),
               ...(body.descriptionMd === undefined ? {} : { descriptionMd: row.descriptionMd }),
               ...(body.acceptanceCriteriaMd === undefined
@@ -433,13 +501,24 @@ export class RequirementsService {
             },
           });
           if (changed.count !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+          const previousDocuments = readDocuments(old.documents);
           const changedFields = [
+            ...(clarificationChange ? [clarificationChange] : []),
+            ...(body.priority !== undefined && old.priority !== body.priority ? ['优先级'] : []),
+            ...(body.assigneeId !== undefined && old.assigneeId !== body.assigneeId
+              ? ['负责人']
+              : []),
             ...(body.title !== undefined && old.title !== row.title ? ['title'] : []),
-            ...(body.descriptionMd !== undefined && old.descriptionMd !== row.descriptionMd
+            ...((body.descriptionMd !== undefined && old.descriptionMd !== row.descriptionMd) ||
+            !isDeepStrictEqual(previousDocuments.descriptionMd, row.documents.descriptionMd)
               ? ['descriptionMd']
               : []),
-            ...(body.acceptanceCriteriaMd !== undefined &&
-            old.acceptanceCriteriaMd !== row.acceptanceCriteriaMd
+            ...((body.acceptanceCriteriaMd !== undefined &&
+              old.acceptanceCriteriaMd !== row.acceptanceCriteriaMd) ||
+            !isDeepStrictEqual(
+              previousDocuments.acceptanceCriteriaMd,
+              row.documents.acceptanceCriteriaMd,
+            )
               ? ['acceptanceCriteriaMd']
               : []),
           ];

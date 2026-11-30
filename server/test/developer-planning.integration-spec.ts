@@ -62,7 +62,13 @@ function input(requirementId: string, extra: object = {}) {
     requirementId,
     sourceVersion: 0,
     expectedTasks: [],
-    tasks: [{ title: 'Deliver the reviewed use case', descriptionMd: '验收：实际保存并回读。' }],
+    tasks: [
+      {
+        estimateHours: '4',
+        title: 'Deliver the reviewed use case',
+        descriptionMd: '验收：实际保存并回读。',
+      },
+    ],
     idempotencyKey: newId(),
     ...extra,
   };
@@ -142,7 +148,12 @@ describe('REST reviewed requirement task planning', () => {
           descriptionMd: 'Acceptance: saved content is visible',
           estimateHours: '2.5',
         },
-        { title: 'Reject unauthorized updates', assignment: 'me', priority: 'P1' },
+        {
+          estimateHours: '4',
+          title: 'Reject unauthorized updates',
+          assignment: 'me',
+          priority: 'P1',
+        },
       ],
     });
     const first = ok(await call(args));
@@ -179,7 +190,10 @@ describe('REST reviewed requirement task planning', () => {
       version: 0,
     });
     fail(
-      await call({ ...args, tasks: [{ title: 'Changed body under same key' }] }),
+      await call({
+        ...args,
+        tasks: [{ estimateHours: '4', title: 'Changed body under same key' }],
+      }),
       'IDEMPOTENCY_CONFLICT',
     );
     fail(await call(args, secondToken), 'IDEMPOTENCY_CONFLICT');
@@ -189,7 +203,10 @@ describe('REST reviewed requirement task planning', () => {
     const result = ok(
       await call(
         input(source.id, {
-          tasks: Array.from({ length: 8 }, (_, i) => ({ title: 'Bounded task ' + i })),
+          tasks: Array.from({ length: 8 }, (_, i) => ({
+            estimateHours: '4',
+            title: 'Bounded task ' + i,
+          })),
         }),
       ),
     );
@@ -269,13 +286,20 @@ describe('REST reviewed requirement task planning', () => {
   it('rejects duplicate work while allowing an explicitly read cancelled task to be replaced', async () => {
     const source = await requirement();
     fail(
-      await call(input(source.id, { tasks: [{ title: 'SAVE' }, { title: 'ＳＡＶＥ' }] })),
+      await call(
+        input(source.id, {
+          tasks: [
+            { estimateHours: '4', title: 'SAVE' },
+            { estimateHours: '4', title: 'ＳＡＶＥ' },
+          ],
+        }),
+      ),
       'STATE_CONFLICT',
     );
-    const task = await existingTask(source.id, { title: 'Save' });
+    const task = await existingTask(source.id, { estimateHours: '4', title: 'Save' });
     const args = input(source.id, {
       expectedTasks: [{ id: task.id, version: 0 }],
-      tasks: [{ title: 'SAVE' }],
+      tasks: [{ estimateHours: '4', title: 'SAVE' }],
     });
     fail(await call(args), 'STATE_CONFLICT');
     await f.db.tasks.update({ where: { id: task.id }, data: { status: 'cancelled', version: 1 } });
@@ -317,11 +341,19 @@ describe('REST reviewed requirement task planning', () => {
     for (const extra of [
       { confirmed: true },
       { tenantId: other.tenantId },
-      { tasks: [{ title: 'Bad assignee', assigneeId: f.leader.userId }] },
-      { tasks: [{ title: 'Bad status', status: 'done' }] },
-      { tasks: [{ title: 'Bad parent', parentTaskId: newId() }] },
-      { tasks: [{ title: 'Bad scope', requirementId: newId() }] },
-      { tasks: Array.from({ length: 9 }, (_, i) => ({ title: 'Overflow ' + i })) },
+      ...[undefined, null, '0.49', '16.01'].map((estimateHours) => ({
+        tasks: [{ title: 'Invalid estimate', estimateHours }],
+      })),
+      { tasks: [{ estimateHours: '4', title: 'Bad assignee', assigneeId: f.leader.userId }] },
+      { tasks: [{ estimateHours: '4', title: 'Bad status', status: 'done' }] },
+      { tasks: [{ estimateHours: '4', title: 'Bad parent', parentTaskId: newId() }] },
+      { tasks: [{ estimateHours: '4', title: 'Bad scope', requirementId: newId() }] },
+      {
+        tasks: Array.from({ length: 9 }, (_, i) => ({
+          estimateHours: '4',
+          title: 'Overflow ' + i,
+        })),
+      },
     ])
       fail(await call({ ...args, ...extra }));
     await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
@@ -358,8 +390,8 @@ describe('REST reviewed requirement task planning', () => {
     const beforeNotifications = await f.db.notifications.count({ where: { tenantId: f.tenantId } });
     const args = input(source.id, {
       tasks: [
-        { title: 'First persisted then rolled back', assignment: 'me' },
-        { title: 'Late failure' },
+        { estimateHours: '4', title: 'First persisted then rolled back', assignment: 'me' },
+        { estimateHours: '4', title: 'Late failure' },
       ],
     });
     fail(await call(args), 'INTERNAL_ERROR');
@@ -384,8 +416,8 @@ describe('REST reviewed requirement task planning', () => {
     expect(await f.db.tasks.count({ where: { requirementId: source.id } })).toBe(1);
     const next = await requirement();
     const competing = await Promise.all([
-      call(input(next.id, { tasks: [{ title: 'First candidate' }] })),
-      call(input(next.id, { tasks: [{ title: 'Second candidate' }] })),
+      call(input(next.id, { tasks: [{ estimateHours: '4', title: 'First candidate' }] })),
+      call(input(next.id, { tasks: [{ estimateHours: '4', title: 'Second candidate' }] })),
     ]);
     expect(competing.filter((response) => response.statusCode === 200)).toHaveLength(1);
     const refused = competing.find((response) => response.statusCode >= 400);

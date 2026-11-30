@@ -369,6 +369,7 @@ model BusinessCodeCounters {
 }
 
 model Requirements {
+  clarifications Json? @map("clarifications_json")
   businessModules                         RequirementBusinessModules[]
   businessModulesVersion                  Int                                   @default(0) @map("business_modules_version") @db.UnsignedInt
   documents                               Json?                                 @map("documents_json")

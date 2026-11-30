@@ -23,6 +23,7 @@
     "priority": "{{priority}}",
     "descriptionMd": "{{descriptionMd}}",
     "acceptanceCriteriaMd": "{{acceptanceCriteriaMd}}",
+    "clarification": "{{clarification}}",
     "idempotencyKey": "{{idempotencyKey}}"
   }
 }
@@ -35,9 +36,13 @@
 | title                                | 可选，用户确认的新名称，1～200 字符，不可 null。                                           |
 | priority                             | 可选，用户确认的 P0/P1/P2/P3；未修改时删除，不采用默认 P2。                                |
 | descriptionMd / acceptanceCriteriaMd | 可选，实际确认的完整 Markdown，每字段 ≤100 KiB；仅明确清空时用 JSON null。未涉及字段删除。 |
+| clarification                        | 可单独提交，也可同本次获准的需求字段修改一起提交。见下方操作约束。                          |
 | idempotencyKey                       | 本次字段更新单独生成并保存的稳定键，1～64 个可见 ASCII 字符。                              |
 
-四个可选业务字段至少一个存在。接口不接受 assigneeId、iterationId、status、documents、attachments；不把原读取对象整行发回。只改名称/优先级时省略正文，以保留其 JSON 排版；改 Markdown 时沿用原投影和附件引用规则。更新不自动插入版本表或升版。
+`title`、`priority`、`descriptionMd`、`acceptanceCriteriaMd`、`clarification` 至少提供一项。只改名称或优先级时省略正文，以保留原富文本。需求详情顶部会展示提交产生的实际变更。
+
+- 提出问题传 `{"action":"raise","question":"实际问题","source":"testing"}`，开发来源使用 `development`。先核对已有待明确项，由提出人确认后登记。
+- 确认传 `{"action":"confirm","id":"待明确项 ID","decision":"确认说明","prdVersion":0}`。`prdVersion` 使用[模块查询](list-business-modules.md)返回的实际版本。如果一并修订 PRD，先保存并核对实际修订和采用来源，再提交确认。问题、状态、来源或版本发生变化时，按冲突规则处理。
 
 ## 成功与恢复
 
@@ -47,4 +52,4 @@ expectedVersion 过期返回 409 VERSION_CONFLICT；同键不同参数返回幂�
 
 结果未知时保留原身份、对象、完整字段与 expectedVersion、稳定键，按协议最多一次原请求恢复。不能仅替换版本/键重发；重读发现变化时保留草稿、比较并确认新的具体操作。
 
-<!-- contract-operation: developerUpdateRequirement; sha256: a1d2c88ed3998fec5fc1f473ffd65ab0b218764d187e71ccaed52b45f14d1f24; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerUpdateRequirement; sha256: a62dc90a9612eb8524c318c8f859195c8cee74fcc8a9ebdb7dbf3aa6a9258c49; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

@@ -1,4 +1,5 @@
 import { snapshotSchema, sourceEntrySchema } from './dto/requirement-changes.dto.js';
+import { readConfirmedClarifications } from './dto/requirements.dto.js';
 import { Injectable, Logger } from '@nestjs/common';
 import type { OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -136,18 +137,34 @@ export class RequirementChangesService implements OnModuleInit {
           title: z.string(),
           descriptionMd: z.string().nullable(),
           acceptanceCriteriaMd: z.string().nullable(),
+          // MySQL can return raw JSON columns as serialized text.
+          clarifications: z.preprocess(
+            (value): unknown => (typeof value === 'string' ? JSON.parse(value) : value),
+            z.unknown(),
+          ),
           contentChangeRevision: z.coerce.number().int().nonnegative(),
           currentSourceSnapshotId: z.string().nullable(),
         }),
       )
       .parse(
         await tx.$queryRaw`SELECT id,title,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd,
+      clarifications_json AS clarifications,
       content_change_revision AS contentChangeRevision,current_source_snapshot_id AS currentSourceSnapshotId
       FROM requirements WHERE id=${scope.requirementId} AND tenant_id=${scope.tenantId} AND project_id=${scope.projectId}
       ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`,
       );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
+  }
+
+  private snapshotRequirement(row: Awaited<ReturnType<RequirementChangesService['requirement']>>) {
+    const confirmedClarifications = readConfirmedClarifications(row.clarifications);
+    return {
+      title: row.title,
+      descriptionMd: row.descriptionMd,
+      acceptanceCriteriaMd: row.acceptanceCriteriaMd,
+      ...(confirmedClarifications.length ? { confirmedClarifications } : {}),
+    };
   }
 
   private async manifest(tx: Sql, scope: RequirementChangeScope) {
@@ -222,11 +239,7 @@ export class RequirementChangesService implements OnModuleInit {
     const snapshotJson = {
       schemaVersion: 1 as const,
       contentChangeRevision: revision,
-      requirement: {
-        title: requirement.title,
-        descriptionMd: requirement.descriptionMd,
-        acceptanceCriteriaMd: requirement.acceptanceCriteriaMd,
-      },
+      requirement: this.snapshotRequirement(requirement),
       sources,
     };
     const last = await tx.requirementSourceSnapshots.findFirst({
@@ -320,11 +333,7 @@ export class RequirementChangesService implements OnModuleInit {
     const snapshotJson = {
       schemaVersion: 1 as const,
       contentChangeRevision: 0,
-      requirement: {
-        title: requirement.title,
-        descriptionMd: requirement.descriptionMd,
-        acceptanceCriteriaMd: requirement.acceptanceCriteriaMd,
-      },
+      requirement: this.snapshotRequirement(requirement),
       sources,
     };
     await tx.requirementSourceSnapshots.createMany({

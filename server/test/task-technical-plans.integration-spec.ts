@@ -11,6 +11,8 @@ import {
 } from '../src/modules/tasks/dto/task-technical-plans.dto.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
 import { sessionResponse } from '../src/modules/developer-access/developer-rest.dto.js';
+import { requirementResponse } from '../src/modules/requirements/dto/requirements.dto.js';
+import { sourceSnapshotResponse } from '../src/modules/requirements/dto/requirement-changes.dto.js';
 let f: ScopedFixture, access: string;
 beforeAll(async () => {
   f = await scopedFixture();
@@ -138,6 +140,46 @@ describe('independent task technical plans', () => {
       data: { prdVersion: { increment: 1 } },
     });
     expect((await read(t.id)).status).toBe('stale');
+  });
+  it('uses confirmed clarification decisions in new snapshots and invalidates existing plans', async () => {
+    const t = await task(true);
+    const requirementId = t.requirementId;
+    if (!requirementId) throw new Error('Missing linked requirement');
+    expect((await save(t.id)).statusCode).toBe(200);
+    const path = `/requirements/${requirementId}`;
+    const raised = await f.request(f.member, 'PATCH', path, {
+      version: 0,
+      clarification: { action: 'raise', source: 'testing', question: '是否接受空值？' },
+    });
+    expect(raised.statusCode, raised.body).toBe(200);
+    expect((await read(t.id)).status).toBe('ready');
+
+    const detail = await f.request(f.member, 'GET', path);
+    const item = requirementResponse.parse(detail.json<unknown>()).clarifications?.[0];
+    if (!item) throw new Error('Missing clarification');
+    const snapshot = async (snapshotId?: string) => {
+      const response = await post('requirements/sources/query', {
+        projectId: f.projectId,
+        requirementId,
+        snapshotId,
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return sourceSnapshotResponse.parse(response.json<unknown>());
+    };
+    const prior = await snapshot();
+    const decision = '必填，拒绝空值。';
+    const confirmed = await f.request(f.member, 'PATCH', path, {
+      version: 1,
+      clarification: { action: 'confirm', id: item.id, decision, prdVersion: 0 },
+    });
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    expect((await read(t.id)).status).toBe('stale');
+    const current = await snapshot();
+    expect(current.contentHash).not.toBe(prior.contentHash);
+    expect(current.requirement?.confirmedClarifications).toEqual([
+      { id: item.id, question: item.question, decision },
+    ]);
+    expect((await snapshot(prior.snapshotId)).requirement).toEqual(prior.requirement);
   });
   it('rejects stale versions/context, scopes, terminal writes and attachment references', async () => {
     const t = await task();

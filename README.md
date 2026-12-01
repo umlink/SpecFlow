@@ -1,179 +1,146 @@
 # SpecFlow
 
-**连接编码助手的私有化研发协作平台**
+**可自托管的研发协作平台，支持从需求到交付的编码助手工作流。**
 
-SpecFlow 将需求、PRD、任务、迭代、测试、缺陷与工时纳入统一工作空间，为产品、研发、测试与项目管理提供可追溯的协作链路。外部编码助手通过 SpecFlow Skills 读取业务依据、分析和生成内容，确认后将正式成果写回平台；平台负责协作、授权和持久化。
+产品、开发和测试在同一项目中管理需求、PRD、任务、迭代、用例、缺陷和工时。SpecFlow Skills 让编码助手读取当前需求和采用的资料，在目标代码仓库执行已授权的工作，再把技术方案、验证结果和交付记录写回平台。
 
-支持私有化部署、多组织隔离和项目级访问控制，适用于企业内部研发协作、跨项目工作管理与 AI 辅助研发场景。
-
-[核心能力](#核心能力) · [AI 与 SpecFlow](#ai-与-specflow) · [架构与技术栈](#架构与技术栈) · [快速开始](#快速开始) · [部署说明](deploy/README.md) · [文档导航](#文档导航)
-
-## 项目特点
-
-- **贯通研发过程**：关联需求、资料、任务、测试依据、缺陷及工时，保留状态变化与交付记录。
-- **围绕实际工作协作**：工作台聚合待办，项目列表与看板承接执行，概览集中呈现负载、延期与阻塞。
-- **按需读取业务依据**：编码助手通过 Skill 读取需求、验收标准、指定版本资料和历史变更，分析后由用户确认正式清单。
-- **连接编码助手**：通过 SpecFlow REST Skill 在目标仓库执行授权工作，将方案、验证结果与交付证据回写平台。
-- **自主部署与治理**：应用、数据库和存储按环境配置，组织权限、私有附件与审计由服务端统一控制。
+[快速开始](#快速开始) · [SpecFlow Skill 工作流](#specflow-skill-工作流) · [部署与运行](#部署与运行) · [开发指南](#开发指南) · [文档导航](#文档导航)
 
 ## 核心能力
 
-| 模块       | 主要能力                                                                                                                            |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 组织与项目 | 多组织切换、成员邀请与角色管理、项目访问控制、负责人交接、归档与恢复                                                                |
-| 工作台     | 聚合本人任务、需求、缺陷和最近动态，按工作分组定位待办，跨项目打开任务详情                                                          |
-| 项目概览   | 项目基础信息、需求/迭代/任务/成员数量、累计投入工时、成员负载、迭代延期率、阻塞与逾期任务；支持时间、迭代、负责人及「仅看我的」筛选 |
-| 需求与资料 | 需求优先级与状态、负责人和迭代安排、富文本概述与验收标准、PRD Markdown、HTML/ZIP 静态交互稿、关联任务及附件                         |
-| 任务执行   | 列表与看板、标签和子任务、负责人分派、截止日期、工时估算、独立技术方案、状态流转与完成记录                                          |
-| 迭代管理   | 迭代规划、任务范围、启动与关闭、关闭快照及历史复盘                                                                                  |
-| 测试管理   | 测试用例维护、Skill 用例生成与回写、单条测试状态与快捷编辑，失败时打开缺陷表单，支持关联多个缺陷                                    |
-| 缺陷管理   | 复现资料、分派与处理、修复证据、人工复测、关闭及重开，连接开发与测试协作                                                            |
-| 工时管理   | 个人跨项目工时周视图、工时记录、项目汇总、任务累计投入和估算偏差                                                                    |
-| 内容与协作 | 评论与 @ 提及、通知、全局搜索、私有附件和 Excel 导出；统一阅读富文本与 Markdown，支持表格、代码、Mermaid 图表与数学公式             |
+| 场景       | 能力                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------- |
+| 需求与评审 | 管理需求描述、验收标准、Markdown PRD 和 HTML/ZIP 交互稿。在需求详情顶部查看变更，跟踪待明确问题及确认结论。 |
+| 开发与交付 | 按任务列表、看板和迭代组织工作。记录负责人、预估工时、技术方案、实际投入与完成证据。                        |
+| 测试与缺陷 | 用例关联需求和业务模块，分别登记冒烟与正式测试。支持 Excel/XMind 导入导出、缺陷修复与人工复测。             |
+| 项目协作   | 在工作台查看个人待办，在项目概览查看负载、延期和阻塞。支持评论、通知、全局搜索、私有附件和项目访问控制。    |
 
-项目概览按模块独立加载、分页与刷新。时间筛选限定延期统计的截止日期；数量、负载及问题列表反映当前范围，累计工时保留有效历史投入，取消项按概览统计口径排除。
-
-完整功能结构与业务边界见[产品设计文档](docs/product-design.md)。
-
-## AI 与 SpecFlow
-
-平台不提供模型、聊天或生成服务。分析、需求/PRD/交互稿生成、任务拆解和用例生成由外部 Skill 宿主完成；网页保留人工编辑、业务查看、复制给 AI 和结果确认。
-
-### SpecFlow 编码助手接入
-
-SpecFlow 以无专用运行脚本的 REST Skill 文档包分发，使用固定请求模板、分步执行约束与错误恢复规则，连接平台业务与本地代码仓库。支持 Windows、macOS 和 Linux，复用宿主 HTTP 工具或系统已有命令；仅加载当前步骤所需的接口说明，约束非必要扫描。
-
-| Skill 入口        | 使用场景                                                                        |
-| ----------------- | ------------------------------------------------------------------------------- |
-| `specflow`        | 总入口、场景选择、只读状态查询与退出当前项目登录                                |
-| `specflow-init`   | 初始化项目 `.specflow/`，配置 Git 忽略并保存 origin/token JSON 到 `config.json` |
-| `specflow-login`  | 输入完整 JSON 或复用项目配置，兑换短期会话并核对本人身份                        |
-| `specflow-prd`    | 只分析，或独立创建/更新需求、PRD、模块与HTML/ZIP 静态交互稿                     |
-| `specflow-plan`   | 分析需求与已有任务覆盖，规划增量任务，确认后导入                                |
-| `specflow-test`   | 从需求生成或直接维护、执行用例，简短回写；逐项确认永久删除                      |
-| `specflow-task`   | 读取本人任务、保存技术方案、执行代码修改、验证并确认交付回写                    |
-| `specflow-defect` | 复现与修复本人缺陷，验证并回写修复证据，等待人工复测                            |
-
-全部 SpecFlow Skill 遇到语义或逻辑不明确时必须停止并向用户确认；模块、任务和用例清单先展示确认再保存。流程可独立从中间开始，只有用例提供本包永久删除。
-
-这些名称是宿主 Skill 入口，具体调用形式由客户端决定，并非全局 CLI 命令。令牌继承调用者实时组织与项目权限；任务完成不会自动完成需求或迭代，缺陷修复后由人工复测关闭。
-
-安装、授权、跨平台调用与恢复说明见 [SpecFlow 接入文档](web/docs/developer-access.md)。当前接入协议为 REST，历史 MCP 路由已移除。
-
-## 架构与技术栈
-
-采用前后端分离与后端模块化单体架构。浏览器工作区和编码助手通过各自认证入口访问业务服务，业务数据统一存储，私有附件由服务端管理，模型由编码助手宿主提供。
-
-```mermaid
-flowchart LR
-    Web[Web 工作区] -->|业务 API| Server[NestJS / Fastify]
-    Agent[编码助手 + SpecFlow Skill] -->|开发者 REST API| Server
-    Server --> DB[(MySQL / Prisma)]
-    Server --> Storage[七牛 Kodo 私有存储]
-```
-
-| 层次           | 技术                                                               |
-| -------------- | ------------------------------------------------------------------ |
-| Web 应用       | React 19、TypeScript 5.9、Vite 8、React Router 7、TanStack Query 5 |
-| UI 与内容      | shadcn/ui、Base UI、Tailwind CSS 4、TipTap、Mermaid、KaTeX         |
-| 服务端         | NestJS 12、Fastify 5、TypeScript 6、Prisma 6、Zod 4                |
-| 数据与外部服务 | MySQL、七牛 Kodo 私有存储                                          |
-| 接口与质量     | OpenAPI 契约与类型生成、ESLint、Prettier、Vitest、Playwright       |
-| 部署           | Docker Compose、Nginx、数据库迁移、进程与数据库就绪探针            |
-
-### 权限与数据治理
-
-- **分层授权**：区分平台、组织与项目作用域，服务端实时校验账号、成员资格、项目权限及归档状态。
-- **一致性与恢复**：关键写入沿用版本校验、幂等请求与原子提交；结果未知时先回查，避免重复创建或覆盖并发修改。
-- **内容与附件保护**：富文本和 Markdown 安全渲染，私有附件受访问控制，HTML 交互稿在沙箱 iframe 中隔离预览。
-- **操作可追溯**：审计日志、状态历史、迭代快照与交付证据保留业务过程；存储密钥仅在服务端配置，宿主模型凭据不传给平台。
-
-### 仓库结构
-
-前后端分别维护依赖与脚本，由根 Git 仓库统一管理；依赖版本以各应用 `package.json` 和锁文件为准。
-
-```text
-./
-├── web/             # Web 应用、前端测试与 SpecFlow Skill 分发
-├── server/          # 业务服务、OpenAPI 契约与数据库迁移
-├── deploy/          # Compose、Nginx 与运维说明
-├── docs/            # 产品设计与交互原型
-└── AGENTS.md        # 工作区开发约定
-```
+完整对象关系与业务规则见[产品设计](docs/product-design.md)。
 
 ## 快速开始
 
-准备 Node.js **22.23.4**（两应用 `.nvmrc`）、pnpm **10.33.4** 和可连接的 MySQL 开发数据库。以下命令均在仓库根目录执行。
+已有可访问的 SpecFlow 实例时，可直接进入 [Skill 工作流](#specflow-skill-工作流)。自托管生产环境见 [Docker Compose 部署](deploy/README.md)。
 
-### 1. 安装依赖
+### 本地启动
 
-```sh
-pnpm --dir server install --frozen-lockfile
-pnpm --dir web install --frozen-lockfile
+准备 Node.js **22.23.4**、pnpm **10.33.4** 和一个独立的 MySQL 开发数据库。命令在仓库根目录执行。
+
+1. 安装依赖。
+
+   ```sh
+   pnpm --dir server install --frozen-lockfile
+   pnpm --dir web install --frozen-lockfile
+   ```
+
+2. 将 [server/.env.example](server/.env.example) 复制为 `server/.env`，已有配置时编辑现有文件。填入开发库的 `DATABASE_URL`，将 `APP_ORIGIN` 设为浏览器实际访问的地址（默认 `http://127.0.0.1:5173`），分别为 `JWT_ACCESS_SECRET` 和 `CSRF_SECRET` 设置独立的随机密钥。生成 Prisma 客户端并应用迁移。
+
+   ```sh
+   pnpm --dir server db:generate
+   pnpm --dir server db:migrate:deploy
+   ```
+
+3. 首次初始化时，在 `server/.env` 中设置 `PLATFORM_ADMIN_EMAIL`、`PLATFORM_ADMIN_USERNAME` 和 `PLATFORM_ADMIN_PASSWORD`，然后创建平台管理员。
+
+   ```sh
+   pnpm --dir server platform:init
+   ```
+
+4. 在两个终端分别启动服务。
+
+   ```sh
+   # 终端一
+   pnpm --dir server start:dev
+   ```
+
+   ```sh
+   # 终端二
+   pnpm --dir web dev
+   ```
+
+打开 [Web 工作区](http://127.0.0.1:5173)，使用初始化的管理员账号登录。Vite 默认将 `/api` 转发到本机 `3000` 端口。可通过[就绪探针](http://127.0.0.1:3000/api/health/ready)确认后端能访问数据库。
+
+想在独立演示组织中试用，可按后端文档运行 `seed:demo`。基础文本业务可直接使用，上传私有附件及预览交互稿需要相应的存储与预览配置。[初始化与演示数据](server/README.md#初始化与数据库) · [附件和预览配置](deploy/README.md#七牛与交互稿预览)
+
+## SpecFlow Skill 工作流
+
+Skill 是安装在 Codex、Claude Code 等编码助手中的操作说明和 REST 请求模板。宿主负责模型调用、代码修改和本地验证。SpecFlow 提供业务上下文、权限校验和结果记录。
+
+### 安装、初始化与登录
+
+1. **安装完整包。** 打开工作区内的「SpecFlow Skill 接入教程」，复制页面生成的安装命令，在目标代码仓库根目录执行。下例中的地址换成实际平台地址。按终端提示选择使用的助手，安装后重新加载 Skills。
+
+   ```sh
+   npx skills@latest add "https://specflow.example.com/skills/specflow.zip" --skill "*" --copy
+   ```
+
+   一键安装使用 Node.js 22.20 或更高版本。也可以[下载完整 Skill 包](web/public/skills/specflow.zip)，将包内八个同级目录一起复制到宿主的 Skills 目录。[安装方式与宿主目录](web/docs/developer-access.md#安装全部独立入口)
+
+2. **创建个人组织授权 Token。** 由组织 Owner 或 Admin 开启「允许 SpecFlow 接入」。在接入页创建 PAT，点击「复制配置」取得包含 `origin` 和 `token` 的完整 JSON。远程实例使用 HTTPS，本机回环地址可以使用 HTTP。
+3. **在助手中调用 `specflow-init`。** 用隐藏输入提供完整配置，或按接入文档在目标仓库本地保存配置文件。初始化准备被 Git 忽略的 `.specflow/config.json` 和 `.specflow/project-map.md`。项目地图记录模块入口和验证命令，供后续执行按需定位。
+4. **调用 `specflow-login`。** 助手用配置兑换短期会话，成功后可核对登录用户和组织。之后从网页复制业务指令即可继续。网页复制的业务引用只携带对象定位，授权配置通过宿主私有输入或本地文件提供。[认证、会话与恢复](web/docs/developer-access.md#初始化与登录)
+
+### 从需求到交付
+
+已有需求、任务、用例或缺陷时，可以直接从对应页面复制指令，或在助手中指定 Skill 和业务编号。需求拆解与用例生成可并行准备。
+
+```mermaid
+flowchart TD
+    R["specflow-prd · 澄清需求和验收"]
+    R --> P["specflow-plan · 确认清单并导入任务"]
+    R --> Q["specflow-test · 确认模块与用例"]
+    P --> D["specflow-task · 选择任务，保存或复用方案"]
+    D --> V["开发、验证和复核，回写任务完成"]
+    Q --> T["specflow-test · 登记冒烟或正式结果"]
+    T -->|发现缺陷| F["specflow-defect · 修复并提交证据"]
+    F --> H["网页人工复测并关闭缺陷"]
 ```
 
-### 2. 配置与初始化
+| 入口                                                            | 从哪里开始                                                                                   | 完成后可核对                                                                                             |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [`specflow-prd`](web/public/skills/specflow-prd/SKILL.md)       | 用需求编号查看待明确项，或起草、更新需求和资料。                                             | 已确认的内容、待明确项结论和需求详情顶部的变更记录。                                                     |
+| [`specflow-plan`](web/public/skills/specflow-plan/SKILL.md)     | 在需求页复制任务拆解指令。核对已有任务，确认增量与工时。                                     | 导入清单和可执行任务。每项估算 0.5～16 小时，导入后可单选、多选或全选。                                  |
+| [`specflow-task`](web/public/skills/specflow-task/SKILL.md)     | 选择本人任务，或在任务详情复制给 AI。                                                        | 当前技术方案、代码验证证据和任务完成记录。先确认方案适用于当前代码和来源，必要验收与复核通过后直接回写。 |
+| [`specflow-test`](web/public/skills/specflow-test/SKILL.md)     | 在测试用例页选中需求，点击「复制用例生成」。执行已有用例时按目标复制正式测试或冒烟自测指令。 | 首次生成用例前确认业务模块，确认用例清单后保存。冒烟和正式结果分别登记。                                 |
+| [`specflow-defect`](web/public/skills/specflow-defect/SKILL.md) | 在本人缺陷详情复制给 AI，核对复现和预期后修复。                                              | 确认后回写修复证据，由网页人工复测。                                                                     |
 
-将 [server/.env.example](server/.env.example) 复制为 `server/.env`，已有配置时保留原文件。设置 `DATABASE_URL`、`APP_ORIGIN`，并为 `JWT_ACCESS_SECRET`、`CSRF_SECRET` 配置各自独立的随机密钥。
+当开发或测试发现规则不明确时，先查需求、采用的 PRD 与已有澄清。经复核和提出人确认后，把问题登记到需求详情。产品可以用 `specflow-prd` 写入确认说明和实际内容变更，研发和测试再根据确认结果继续相关工作。
 
-确认数据库连接指向本地开发库后，生成客户端并应用迁移：
+这些名称是宿主入口。可在宿主中选择 Skill，也可以像下面这样直接对助手说明目标。将示例编号换成目标需求的实际编号。
 
-```sh
-pnpm --dir server db:generate
-pnpm --dir server db:migrate:deploy
+```text
+用 specflow-prd 查看 DEMO-R-12 的待明确项，只列清单。
+用 specflow-plan 拆解 DEMO-R-12，先核对已有任务，展示清单和计划工时。
+用 specflow-test 为 DEMO-R-12 补齐用例，先核对业务模块和当前覆盖。
 ```
 
-首次使用时，在 `server/.env` 填写 `PLATFORM_ADMIN_EMAIL`、`PLATFORM_ADMIN_USERNAME` 和 `PLATFORM_ADMIN_PASSWORD`，再执行：
+[`specflow` 总入口](web/public/skills/specflow/SKILL.md) 还支持查看版本、检查更新、查状态和退出登录。更新时替换完整 Skill 包，保留目标仓库的 `.specflow/` 配置与未决记录。
 
-```sh
-pnpm --dir server platform:init
-```
+## 架构与技术栈
 
-初始化与演示数据说明见[后端文档](server/README.md#初始化与数据库)。七牛及 HTML 交互稿预览按需配置，分别见[后端说明](server/README.md)与[部署说明](deploy/README.md)。
+浏览器使用 Web 业务 API，编码助手使用开发者 REST。两条入口复用相同的业务服务，服务端按当前身份、组织和项目权限授权。关键写入使用版本校验、幂等与事务，便于识别并发修改和恢复未知结果。
 
-### 3. 启动服务
+| 目录                 | 职责                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| [`web/`](web/)       | React、TypeScript、Vite 与 shadcn/ui。承载工作区、前端测试和 SpecFlow Skill 分发。 |
+| [`server/`](server/) | NestJS、Fastify、Zod、Prisma 与 MySQL。承载业务服务、OpenAPI 契约和数据库迁移。    |
+| [`deploy/`](deploy/) | Docker Compose、Nginx、网关及运维配置。                                            |
+| [`docs/`](docs/)     | 产品设计、权限说明和后续事项。                                                     |
 
-在两个终端分别执行：
-
-```sh
-# 终端一：后端
-pnpm --dir server start:dev
-```
-
-```sh
-# 终端二：前端
-pnpm --dir web dev
-```
-
-前端访问 [http://127.0.0.1:5173](http://127.0.0.1:5173)，`/api` 默认代理至本地 `3000` 端口。[进程探针](http://127.0.0.1:3000/api/health/live)检查服务响应，[就绪探针](http://127.0.0.1:3000/api/health/ready)额外检查数据库。
+两应用各自维护 [Web 依赖](web/package.json)、[Server 依赖](server/package.json)与锁文件。私有附件存储使用七牛 Kodo，文件读取由业务权限控制。
 
 ## 部署与运行
 
-仓库提供 Docker Compose、内部 HTTP 入口、数据库迁移与应用副本配置，以及数据库、私有对象和密钥的备份恢复说明。HTTPS、证书与协议跳转由外部网关管理，应用不强制 HTTPS。七牛按需启用，未配置时基础文本业务可独立运行；HTML 交互稿预览需要配置预览来源，可复用主站同源，也可使用独立 HTTP(S) 来源。
-
-部署配置与生产检查见[部署说明](deploy/README.md)。本文按当前源码与文档描述能力；真实存储联调、生产 MySQL 8.4、多副本、备份恢复及容量以目标环境验证结果为准。
+[部署指南](deploy/README.md)覆盖环境配置、MySQL 8.4、单次迁移、应用副本、Nginx 和备份恢复。Compose 默认在 `127.0.0.1:8080` 提供内部 HTTP 入口，外部网关管理 TLS。升级时先按部署指南应用数据库迁移，再启动使用新结构的应用。配置七牛及交互稿预览后，分别验证上传、读取和预览。
 
 ## 开发指南
 
-修改前阅读 [AGENTS.md](AGENTS.md) 与所属应用的开发规范。按用户需求、现有实现和有效文档直接开发，明确本次范围、完成必要验证并说明实际限制；项目已移除 `.project-flow/`，后续不再使用简单 SDD 与跨仓约定或其阶段产物。
+开始修改前阅读 [AGENTS.md](AGENTS.md)，再进入 [Web 开发与验证](web/README.md)或 [Server 开发与验证](server/README.md)。复用仓库现有模块，按变更选取相关检查。HTTP、真实 MySQL 和浏览器验证的执行方式以所属应用文档为准。
 
-业务分析须准确可判定，技术设计按风险说明边界与恢复；严禁无必要的过度设计和范围扩写。只针对本次 diff 自审，不要求固定方案模板、报告或新增审批。具体标准见 [业务分析与技术设计](AGENTS.md#业务分析与技术设计)，验收点与实际风险已有充分证据后按 [闭环要求](AGENTS.md#验证范围) 收尾。
-
-默认执行最小充分检查：文档核对内容、链接和格式；代码检查受影响应用类型与改动文件 lint/格式，测试选择直接相关文件或用例。日常页面改动优先用 ego-browser 验收受影响区域与关键交互，不默认叠加浏览器 E2E；高价值流程需要可重复自动回归时按需选少量 E2E，已有充分覆盖的验收点不重复验证。SQL、权限、状态、数据与事务等变化仍保留相关接口/专用数据库测试。行为不变的重构不默认构建或检查契约，也不因跨应用修改而升级为完整检查。具体触发条件见 [AGENTS.md](AGENTS.md#验证范围)，局部命令与完整检查集合见两应用 README。
-
-开发中按需局部检查，同一批改动稳定后统一收尾；后续只重跑受影响的项目，复用其余通过结果。以下为整应用命令索引，按改动选择，完整集合仅用于发布前或用户明确要求时。
-
-| 检查     | 前端                          | 后端                             |
-| -------- | ----------------------------- | -------------------------------- |
-| 代码规范 | `pnpm --dir web lint`         | `pnpm --dir server lint`         |
-| 类型检查 | `pnpm --dir web typecheck`    | `pnpm --dir server typecheck`    |
-| 格式检查 | `pnpm --dir web format:check` | `pnpm --dir server format:check` |
-| 单元测试 | `pnpm --dir web test`         | `pnpm --dir server test`         |
-| 生产构建 | `pnpm --dir web build`        | `pnpm --dir server build`        |
+反馈问题时附上复现步骤、预期与实际结果、应用或 Skill 版本。接口报错附失败路径、HTTP 状态、业务码或 `requestId`。提交改动时简述行为变化与实际验证结果。示例、日志和截图应移除令牌、Cookie 等凭据。
 
 ### 接口契约
 
-接口由后端 Controller / Zod 导出 OpenAPI，前端据此生成类型。接口路径、请求/响应结构、校验规则、HTTP 元信息或契约生成逻辑变化时同步检查；普通 Service 或组件内部重构且契约不变时无需默认执行。以下命令在仓库根目录执行；修改接口后同步契约，生成文件通过命令更新：
+修改 Controller 或 Zod 契约后，从服务端导出 OpenAPI，再同步前端快照与类型。
 
 ```sh
 pnpm --dir server openapi:export
@@ -182,34 +149,26 @@ pnpm --dir web api:generate
 pnpm --dir web api:check
 ```
 
-PowerShell 复制快照可使用 `Copy-Item server/openapi.json web/openapi.json`。
-
-只检查契约是否过期时执行：
+PowerShell 使用 `Copy-Item server/openapi.json web/openapi.json` 复制快照。也可以单独检查当前契约是否同步。
 
 ```sh
 pnpm --dir server openapi:check
 pnpm --dir web api:check
 ```
 
-`openapi:check` 比较后端源码导出的契约与服务端快照；`api:check` 比较前后端快照，并检查生成类型。仅执行前端检查不能发现两份快照同时落后于后端源码。修改契约时执行第一组导出/同步命令；只核对现状时执行第二组，不把两组串成固定清单。两种服务端命令均包含构建，同一源码状态不另跑 `server build`；已完成导出、同步与生成检查后不立即重复同状态只读检查。不跳过构建直接使用旧 `dist` 检查当前源码。应用与测试类型的覆盖区别见两应用 README，不默认补齐所有检查命令。
-
-浏览器、HTTP 与专用 MySQL 测试的环境和执行方法见两应用 README；Mock 验证与真实服务验收分别记录。
+服务端检查比较源码与快照，前端检查比较两份快照和生成类型。修改 Skill API 说明时，按[分发维护](web/docs/developer-access.md#维护与验证边界)同步契约与 ZIP 包。
 
 ## 文档导航
 
-| 内容           | 入口                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------- |
-| 产品设计       | [产品定位、业务流程、功能与交互边界](docs/product-design.md)                            |
-| 产品待办       | [暂缓的产品需求](docs/product-backlog.md)                                               |
-| 流程待办       | [测试、缺陷与并行迭代复核和待办](docs/testing-defects-iterations-backlog.md)            |
-| 权限体系       | [权限速览、规则依据与变更约定](docs/permissions.md)                                     |
-| 工作区开发约定 | [根 AGENTS.md](AGENTS.md) · [Web 约定](web/AGENTS.md) · [Server 约定](server/AGENTS.md) |
-| 前端开发       | [Web README](web/README.md) · [前端规范](web/docs/development.md)                       |
-| 后端开发       | [Server README](server/README.md) · [后端规范](server/docs/development.md)              |
-| 系统 UI 风格   | [配色、组件与任务工作区交互](web/docs/ui-design.md)                                     |
-| 编码助手接入   | [SpecFlow REST、令牌与客户端配置](web/docs/developer-access.md)                         |
-| 部署与运维     | [Compose、外部网关、探针与备份恢复](deploy/README.md)                                   |
+| 需要了解     | 入口                                                                                                     |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| 产品与权限   | [产品设计](docs/product-design.md) · [权限体系](docs/permissions.md)                                     |
+| 编码助手接入 | [安装、认证、场景与恢复](web/docs/developer-access.md)                                                   |
+| 业务 UI      | [系统 UI 风格](web/docs/ui-design.md) · [Web 开发规范](web/docs/development.md)                          |
+| 后端开发     | [Server 开发规范](server/docs/development.md) · [OpenAPI](server/openapi.json)                           |
+| 运维         | [部署、监控与恢复](deploy/README.md)                                                                     |
+| 后续事项     | [产品待办](docs/product-backlog.md) · [测试、缺陷与迭代待办](docs/testing-defects-iterations-backlog.md) |
 
 ## 许可
 
-项目包标记为私有，当前未提供项目级开源许可证。
+项目包标记为私有，仓库当前未提供项目级开源许可证。

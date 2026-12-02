@@ -10,7 +10,6 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { ChevronDown, Plus, RefreshCw, RotateCcw, TestTube2, Upload } from 'lucide-react';
 import { DataTable, DataTableValue } from '@/components/common/data-table';
 import type { SearchSelectOption } from '@/components/common/remote-search-select';
-import { CopyCodeButton } from '@/components/business/copy-code-button';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -152,15 +151,13 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       header: '编码',
       size: 140,
       enableHiding: false,
-      cell: DataTableValue,
-      accessorFn: (row) => (
-        <span className="flex min-w-0 flex-1 items-center gap-1">
-          <TruncatedText
-            text={row.code}
-            className="flex-1 font-mono text-[11px] font-semibold text-muted-foreground"
-          />
-          <CopyCodeButton code={row.code} />
-        </span>
+      accessorKey: 'code',
+      meta: { copy: true },
+      cell: ({ row }) => (
+        <TruncatedText
+          text={row.original.code}
+          className="flex-1 font-mono text-[11px] font-semibold text-muted-foreground"
+        />
       ),
     },
     {

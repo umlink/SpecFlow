@@ -179,7 +179,24 @@ for (const viewport of [
     await expect(page.getByRole('menuitem')).toHaveCount(4);
     expect(f.requests).toEqual(before);
     await page.getByRole('menuitem', { name: /P0/ }).click();
-    await expect(priority).toContainText('P0');
+    await expect(priority).toContainText('P0 紧急');
+    const resizePriority = page.getByRole('separator', { name: '调整优先级列宽' });
+    await resizePriority.press('ArrowLeft');
+    await resizePriority.press('ArrowLeft');
+    await page.getByRole('columnheader', { name: /优先级/ }).hover();
+    await expect(priority.locator('svg.lucide-chevron-down')).toHaveCSS('display', 'none');
+    const priorityBadge = priority.locator('[data-priority="P0"]');
+    await expect
+      .poll(async () => {
+        const [badge, content] = await Promise.all([
+          priorityBadge.boundingBox(),
+          priority.locator('span').first().boundingBox(),
+        ]);
+        return badge && content
+          ? Math.round(badge.x + badge.width - content.x - content.width)
+          : Infinity;
+      })
+      .toBeLessThanOrEqual(0);
     await status.click();
     await page.getByRole('menuitem', { name: '进行中', exact: true }).click();
     await expect(status).toContainText('进行中');

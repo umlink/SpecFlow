@@ -589,7 +589,9 @@ export function ProjectMembersCard({
                   return (
                     <DropdownMenu>
                       <DropdownMenuTrigger
-                        render={<FilterTrigger aria-label={`修改 ${member.displayName} 的角色`} />}
+                        render={
+                          <FilterTrigger inline aria-label={`修改 ${member.displayName} 的角色`} />
+                        }
                       >
                         {label}
                       </DropdownMenuTrigger>

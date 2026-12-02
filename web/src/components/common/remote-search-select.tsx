@@ -58,6 +58,7 @@ export type RemoteSearchSelectProps = SelectionProps & {
   searchMaxLength?: number;
   disabled?: boolean;
   clearable?: boolean;
+  inline?: boolean;
   className?: string;
   popupClassName?: string;
 };
@@ -78,6 +79,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
     searchMaxLength = 100,
     disabled = false,
     clearable = true,
+    inline = false,
     className,
     popupClassName,
   } = props;
@@ -183,6 +185,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
         aria-label={label}
         render={
           <FilterTrigger
+            inline={inline}
             className={cn('max-w-[min(20rem,100%)]', className)}
             tooltip={selected.map(optionLabel).join('、')}
           />

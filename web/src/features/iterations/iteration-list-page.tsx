@@ -13,7 +13,6 @@ import { DataTable } from '@/components/common/data-table';
 import type { ColumnDef } from '@tanstack/react-table';
 import { CalendarRange, RotateCcw } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
-import { CopyCodeButton } from '@/components/business/copy-code-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -70,14 +69,12 @@ export function IterationListPage() {
         accessorKey: 'code',
         size: 130,
         enableHiding: false,
+        meta: { copy: true },
         cell: ({ row }) => (
-          <span className="flex min-w-0 flex-1 items-center gap-1">
-            <TruncatedText
-              text={row.original.code}
-              className="flex-1 font-mono text-[11px] font-semibold text-muted-foreground"
-            />
-            <CopyCodeButton code={row.original.code} />
-          </span>
+          <TruncatedText
+            text={row.original.code}
+            className="flex-1 font-mono text-[11px] font-semibold text-muted-foreground"
+          />
         ),
       },
       {

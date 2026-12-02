@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable, DataTableValue } from './data-table';
@@ -21,7 +21,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 type Entry = { id: string; name: string };
-const columns: ColumnDef<Entry>[] = [
+const columns: [ColumnDef<Entry>, ColumnDef<Entry>] = [
   {
     id: 'id',
     accessorKey: 'id',
@@ -44,6 +44,38 @@ const props = {
 
 beforeEach(() => {
   localStorage.removeItem('test.table');
+});
+
+it('opts in per column and copies full values or a caller-defined value', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const parentClick = vi.fn();
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+  const table = (columns: ColumnDef<Entry>[]) => (
+    <div role="presentation" onClick={parentClick}>
+      <DataTable {...props} columns={columns} />
+    </div>
+  );
+  const view = render(table(columns));
+  expect(screen.queryByRole('button', { name: /^复制 / })).not.toBeInTheDocument();
+
+  view.rerender(
+    table([
+      { ...columns[0], meta: { copy: true }, cell: () => '截断展示' },
+      { ...columns[1], meta: { copy: { getText: (entry) => `${entry.id} · ${entry.name}` } } },
+    ]),
+  );
+  const codeCopy = screen.getByRole('button', { name: '复制 R-1' });
+  codeCopy.focus();
+  await user.keyboard('{Enter}');
+  await waitFor(() => expect(writeText).toHaveBeenNthCalledWith(1, 'R-1'));
+  expect(parentClick).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '复制 R-1 · 需求一' }));
+  await waitFor(() => expect(writeText).toHaveBeenNthCalledWith(2, 'R-1 · 需求一'));
+
+  view.rerender(table([{ ...columns[0], meta: { copy: false } }, columns[1]]));
+  expect(screen.queryByRole('button', { name: /^(已)?复制 / })).not.toBeInTheDocument();
+  write.mockRestore();
 });
 
 describe('DataTable user preferences', () => {

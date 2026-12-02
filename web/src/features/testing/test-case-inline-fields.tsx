@@ -1,9 +1,8 @@
 import { priorityValues } from '@/lib/work-item-definitions';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import { PriorityBadge } from '@/components/business/priority-badge';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +10,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Spinner } from '@/components/ui/spinner';
 import { businessModulesQuery } from '@/features/requirements/business-modules-api';
 import { retireTestCase, setTestCaseExecutionStatus, updateTestCase } from './api';
 import { executionStatusLabels, TestCaseStatus } from './test-case-status';
@@ -50,25 +48,9 @@ function InlineField({
       <DropdownMenuTrigger
         disabled={edit.disabled || pending}
         aria-label={label}
-        render={
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-7 min-w-0 max-w-full gap-1 px-2"
-          />
-        }
+        render={<FilterTrigger inline pending={pending} />}
       >
         {children}
-        {pending ? (
-          <Spinner className="size-3 text-muted-foreground" />
-        ) : (
-          <ChevronDown
-            data-icon="inline-end"
-            className="text-muted-foreground"
-            aria-hidden="true"
-          />
-        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-max min-w-(--anchor-width) max-w-64">
         <DropdownMenuRadioGroup

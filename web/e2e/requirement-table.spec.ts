@@ -16,6 +16,46 @@ async function openList(page: Page) {
   await expect(page.getByRole('table', { name: '需求列表', exact: true })).toBeVisible();
 }
 
+test('reveals only the active cell actions without shifting its content', async ({ page }) => {
+  await mockApi(page);
+  await openList(page);
+
+  const code = page.getByText('FLOW-R-1', { exact: true });
+  const codeCell = page.getByRole('cell').filter({ has: code });
+  const copy = codeCell.getByRole('button', { name: '复制 FLOW-R-1' });
+  const status = page.getByRole('button', { name: '修改需求 FLOW-R-1 的状态' });
+  const arrow = status.locator('svg.lucide-chevron-down');
+  await expect(copy).toHaveCSS('opacity', '0');
+  await expect(arrow).toHaveCSS('display', 'none');
+
+  const before = await code.boundingBox();
+  await codeCell.hover();
+  await expect(copy).toHaveCSS('opacity', '1');
+  await expect(arrow).toHaveCSS('display', 'none');
+  expect(await code.boundingBox()).toEqual(before);
+  const icon = await copy.boundingBox();
+  const cell = await codeCell.boundingBox();
+  expect(icon).not.toBeNull();
+  expect(cell).not.toBeNull();
+  if (!icon || !cell) throw new Error('Copy action and cell must be visible.');
+  expect(cell.x + cell.width - icon.x - icon.width).toBeLessThan(16);
+
+  await status.hover();
+  await expect(copy).toHaveCSS('opacity', '0');
+  await expect(arrow).toBeVisible();
+  await codeCell.hover();
+  await status.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(status).toBeFocused();
+  await expect(arrow).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(arrow).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toBeHidden();
+});
+
 async function manyRequirements(page: Page, total = 1000) {
   await page.route('**/api/tenants/*/projects/*/requirements?*', async (route) => {
     const url = new URL(route.request().url());

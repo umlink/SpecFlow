@@ -15,6 +15,7 @@ import {
   useReactTable,
   type ColumnDef,
   type Header,
+  type RowData,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ScrollArea } from '@base-ui/react/scroll-area';
@@ -36,6 +37,15 @@ import { FeedbackDialog } from './error-dialog';
 import { EmptyState } from './empty-state';
 import { readTablePreferences } from './data-table-preferences';
 import { DataTablePagination, type DataTablePaginationOptions } from './data-table-pagination';
+import { CopyCellButton } from './copy-cell-button';
+
+declare module '@tanstack/react-table' {
+  // Match TanStack Table's generic declaration.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface ColumnMeta<TData extends RowData, TValue> {
+    copy?: boolean | { getText: (row: TData) => string | null | undefined };
+  }
+}
 
 export interface DataTableProps<TData> {
   label: string;
@@ -572,25 +582,35 @@ export function DataTable<TData>({
                       className="group"
                       style={{ height: rowHeight }}
                     >
-                      {row.getVisibleCells().map((cell, index) => (
-                        <td
-                          key={cell.id}
-                          style={cellStyle(index)}
-                          className={cn(
-                            'border-border bg-card px-3 py-0 group-hover:bg-muted group-focus-within:bg-muted',
-                            // Use the logical row index: a virtual window's last row may not be the final record.
-                            virtualRow.index < rows.length - 1 && 'border-b',
-                            hasRightBorder(index) && 'border-r',
-                          )}
-                        >
-                          <div
-                            className="flex min-w-0 items-center overflow-hidden"
-                            style={{ height: rowHeight - 1 }}
+                      {row.getVisibleCells().map((cell, index) => {
+                        const copy = cell.column.columnDef.meta?.copy;
+                        let copyValue: unknown;
+                        if (copy === true) copyValue = cell.getValue();
+                        if (typeof copy === 'object') copyValue = copy.getText(row.original);
+                        return (
+                          <td
+                            key={cell.id}
+                            style={cellStyle(index)}
+                            className={cn(
+                              'group/table-cell border-border bg-card px-3 py-0 group-hover:bg-muted group-focus-within:bg-muted',
+                              // Use the logical row index: a virtual window's last row may not be the final record.
+                              virtualRow.index < rows.length - 1 && 'border-b',
+                              hasRightBorder(index) && 'border-r',
+                            )}
                           >
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </div>
-                        </td>
-                      ))}
+                            <div
+                              className="relative flex min-w-0 items-center overflow-hidden"
+                              style={{ height: rowHeight - 1 }}
+                            >
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              {(typeof copyValue === 'number' ||
+                                (typeof copyValue === 'string' && copyValue.trim() !== '')) && (
+                                <CopyCellButton text={String(copyValue)} />
+                              )}
+                            </div>
+                          </td>
+                        );
+                      })}
                     </tr>
                   );
                 })}

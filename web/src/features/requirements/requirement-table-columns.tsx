@@ -3,7 +3,6 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowUpRight } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
-import { CopyCodeButton } from '@/components/business/copy-code-button';
 import type { ReactNode } from 'react';
 import { requirementStatusLabels } from '@/features/projects';
 import type { RequirementSummary } from './schemas';
@@ -33,14 +32,12 @@ export function requirementOverviewColumns(
       size: 128,
       minSize: 112,
       enableHiding: false,
+      meta: { copy: true },
       cell: ({ row }) => (
-        <span className="flex min-w-0 flex-1 items-center gap-1">
-          <TruncatedText
-            text={row.original.code}
-            className="flex-1 font-mono text-[11px] font-semibold text-muted-foreground"
-          />
-          <CopyCodeButton code={row.original.code} />
-        </span>
+        <TruncatedText
+          text={row.original.code}
+          className="flex-1 font-mono text-[11px] font-semibold text-muted-foreground"
+        />
       ),
     },
     {

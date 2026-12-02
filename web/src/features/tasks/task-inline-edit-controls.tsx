@@ -1,5 +1,5 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
-import { ChevronDown } from 'lucide-react';
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -38,14 +38,13 @@ export function TaskInlineField({
       <DropdownMenuTrigger
         disabled={edit.disabled}
         aria-label={`修改任务 ${task.code} 的${label}`}
-        render={<Button type="button" variant="secondary" size="sm" className="min-w-0" />}
+        render={<FilterTrigger inline />}
       >
         {field === 'status' ? (
           <StatusBadge status={task.status} className="bg-transparent! px-0" />
         ) : (
           <PriorityBadge priority={task.priority} />
         )}
-        <ChevronDown data-icon="inline-end" className="text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-40">
         {field === 'priority' ? (

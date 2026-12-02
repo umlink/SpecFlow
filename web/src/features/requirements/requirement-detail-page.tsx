@@ -912,46 +912,6 @@ function RequirementDetailPageBody() {
           </p>
         )}
       </header>
-      <section aria-label="需求变更记录" className="space-y-2">
-        <RequirementSectionTitle>变更记录</RequirementSectionTitle>
-        {requirement.recentChanges?.length ? (
-          <ol className="max-h-40 space-y-1 overflow-y-auto text-sm">
-            {requirement.recentChanges.map((change) => (
-              <li key={change.revision}>
-                <time dateTime={change.at}>{new Date(change.at).toLocaleString()}</time> ·{' '}
-                {change.actor} · {change.sourceName ?? '需求'} ·{' '}
-                {changeActionLabels[change.action] ?? '更新'} ·{' '}
-                {change.fields.map((field) => changeFieldLabels[field] ?? field).join('、')}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="text-sm text-muted-foreground">暂无变更记录</p>
-        )}
-      </section>
-      <section aria-label="待明确清单" className="space-y-2">
-        <div className="flex items-center gap-2">
-          <RequirementSectionTitle>待明确清单</RequirementSectionTitle>
-          <CopyForAiButton
-            intent="clarify"
-            reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
-            label="复制给 AI"
-            successFeedback="button"
-          />
-        </div>
-        {requirement.clarifications?.length ? (
-          <ul className="space-y-2 text-sm">
-            {requirement.clarifications.map((item) => (
-              <li key={item.id}>
-                <strong>{item.decision ? '已明确' : '待明确'}</strong> · {item.question}
-                {item.decision && <p className="whitespace-pre-wrap">{item.decision}</p>}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">暂无待明确项</p>
-        )}
-      </section>
       <UnsavedNavigation
         dirty={dirty || saving}
         saving={saving}
@@ -1187,6 +1147,47 @@ function RequirementDetailPageBody() {
               {editing === 'acceptanceCriteriaMd' && <div className="mt-3">{editControls}</div>}
             </CardContent>
           </Card>
+
+          <section aria-label="需求变更记录" className="space-y-2">
+            <RequirementSectionTitle>变更记录</RequirementSectionTitle>
+            {requirement.recentChanges?.length ? (
+              <ol className="max-h-40 space-y-1 overflow-y-auto text-sm">
+                {requirement.recentChanges.map((change) => (
+                  <li key={change.revision}>
+                    <time dateTime={change.at}>{new Date(change.at).toLocaleString()}</time> ·{' '}
+                    {change.actor} · {change.sourceName ?? '需求'} ·{' '}
+                    {changeActionLabels[change.action] ?? '更新'} ·{' '}
+                    {change.fields.map((field) => changeFieldLabels[field] ?? field).join('、')}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-muted-foreground">暂无变更记录</p>
+            )}
+          </section>
+          <section aria-label="待明确清单" className="space-y-2">
+            <div className="flex items-center gap-2">
+              <RequirementSectionTitle>待明确清单</RequirementSectionTitle>
+              <CopyForAiButton
+                intent="clarify"
+                reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
+                label="复制给 AI"
+                successFeedback="button"
+              />
+            </div>
+            {requirement.clarifications?.length ? (
+              <ul className="space-y-2 text-sm">
+                {requirement.clarifications.map((item) => (
+                  <li key={item.id}>
+                    <strong>{item.decision ? '已明确' : '待明确'}</strong> · {item.question}
+                    {item.decision && <p className="whitespace-pre-wrap">{item.decision}</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">暂无待明确项</p>
+            )}
+          </section>
 
           <DocumentCommentsCard
             hideHints

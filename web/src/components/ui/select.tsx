@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { cn } from 'cn';
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from 'lucide-react';
+import { tableCellChevronClassName, tableCellTriggerClassName } from './table-cell-trigger-styles';
 
 const Select = SelectPrimitive.Root;
 
@@ -29,11 +30,13 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
 
 function SelectTrigger({
   className,
-  size = 'default',
+  inline = false,
+  size = inline ? 'sm' : 'default',
   children,
   ...props
 }: SelectPrimitive.Trigger.Props & {
   size?: 'sm' | 'default';
+  inline?: boolean;
 }) {
   return (
     <SelectPrimitive.Trigger
@@ -41,13 +44,22 @@ function SelectTrigger({
       data-size={size}
       className={cn(
         "flex w-fit min-w-0 max-w-full items-center justify-between gap-1.5 rounded-lg border border-field-border bg-field-surface py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none focus:control-focus aria-expanded:control-focus disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:[--control-focus-color:var(--destructive)] data-placeholder:text-muted-foreground data-[size=default]:h-8 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] dark:hover:bg-field-surface-hover *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        inline && 'group/button',
+        inline && tableCellTriggerClassName,
         className,
       )}
       {...props}
     >
       {children}
       <SelectPrimitive.Icon
-        render={<ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />}
+        render={
+          <ChevronDownIcon
+            className={cn(
+              'pointer-events-none size-4 text-muted-foreground',
+              inline && tableCellChevronClassName,
+            )}
+          />
+        }
       />
     </SelectPrimitive.Trigger>
   );

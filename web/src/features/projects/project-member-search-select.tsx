@@ -22,6 +22,7 @@ export function ProjectMemberSearchSelect({
   mode = 'filter',
   disabled = false,
   ariaLabel,
+  inline = false,
   className,
   popupClassName,
 }: {
@@ -34,6 +35,7 @@ export function ProjectMemberSearchSelect({
   disabled?: boolean;
   /** Contextual label for inline editors; filter usage keeps the default wording. */
   ariaLabel?: string;
+  inline?: boolean;
   className?: string;
   popupClassName?: string;
 }) {
@@ -73,6 +75,7 @@ export function ProjectMemberSearchSelect({
       className={cn(mode === 'assign' && 'max-w-[min(10rem,100%)]', className)}
       popupClassName={popupClassName}
       disabled={disabled}
+      inline={inline}
       onChange={(next) => {
         setSelected(next);
         onChange(next?.value || null);

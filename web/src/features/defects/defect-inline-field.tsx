@@ -222,7 +222,7 @@ export function DefectInlineField({
         <DropdownMenuTrigger
           disabled={disabled || pending || needsRefresh}
           aria-label={`修改缺陷 ${defect.code} 的${fieldLabels[field]}`}
-          render={<FilterTrigger className="max-w-full" pending={pending} />}
+          render={<FilterTrigger inline pending={pending} />}
         >
           {fieldContent(field, defect[field])}
         </DropdownMenuTrigger>

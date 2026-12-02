@@ -297,7 +297,7 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
                       roleMutation.mutate({ member, role: value });
                   }}
                 >
-                  <SelectTrigger aria-label={`调整 ${member.displayName} 的角色`}>
+                  <SelectTrigger inline aria-label={`调整 ${member.displayName} 的角色`}>
                     <SelectValue>{label}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -334,7 +334,7 @@ export function MembersPanel({ tenantId }: { tenantId: string }) {
                       requestAction(member, value === 'active' ? 'restore' : 'disable');
                   }}
                 >
-                  <SelectTrigger aria-label={`调整 ${member.displayName} 的状态`}>
+                  <SelectTrigger inline aria-label={`调整 ${member.displayName} 的状态`}>
                     <SelectValue>{label}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>

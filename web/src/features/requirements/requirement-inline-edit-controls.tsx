@@ -1,6 +1,6 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { requirementUnfinishedStatusValues as reopenTargets } from '@/lib/work-item-definitions';
-import { ChevronDown } from 'lucide-react';
+import { FilterTrigger } from '@/components/common/filter-trigger';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -39,14 +39,13 @@ export function RequirementStatusControl({
       <DropdownMenuTrigger
         disabled={edit.disabled}
         aria-label={`修改需求 ${requirement.code} 的状态`}
-        render={<Button type="button" variant="secondary" size="sm" className="min-w-0" />}
+        render={<FilterTrigger inline />}
       >
         <StatusBadge
           status={status}
           label={requirementStatusLabels[status]}
           className="bg-transparent! px-0"
         />
-        <ChevronDown data-icon="inline-end" className="text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-40">
         {status === 'cancelled' ? (
@@ -112,10 +111,9 @@ export function RequirementPriorityControl({
       <DropdownMenuTrigger
         disabled={edit.disabled}
         aria-label={`修改需求 ${requirement.code} 的优先级`}
-        render={<Button type="button" variant="secondary" size="sm" className="min-w-0" />}
+        render={<FilterTrigger inline />}
       >
         <PriorityBadge priority={requirement.priority} />
-        <ChevronDown data-icon="inline-end" className="text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-40">
         {prioritySchema.options.map((priority) => (
@@ -148,6 +146,7 @@ export function RequirementAssigneeControl({
       tenantId={tenantId}
       projectId={projectId}
       mode="assign"
+      inline
       ariaLabel={`修改需求 ${requirement.code} 的负责人`}
       value={requirement.assignee?.id ?? ''}
       selectedLabel={requirement.assignee?.displayName}

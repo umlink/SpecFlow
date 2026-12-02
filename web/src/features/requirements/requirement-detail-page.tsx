@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { usePendingWrite } from '@/hooks/use-pending-write';
+import {
+  createPendingWrite,
+  isPendingWriteExpired,
+  usePendingWrite,
+} from '@/hooks/use-pending-write';
+import type { PendingWrite } from '@/hooks/use-pending-write';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { requirementUnfinishedStatusValues } from '@/lib/work-item-definitions';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
@@ -340,11 +345,20 @@ function RequirementDetailPageBody() {
   }
   async function submitCommand(
     command: z.infer<typeof requirementCommand>,
-    original?: z.infer<typeof pendingCommandSchema>,
+    original?: PendingWrite<z.infer<typeof pendingCommandSchema>>,
   ) {
     if (actionLock.current || (pending && !original)) return;
-    const request = original ?? { command, version: requirement.version, key: crypto.randomUUID() };
-    const { version, key } = request;
+    if (original && isPendingWriteExpired(original)) {
+      setPending(null);
+      setFieldUncertain(true);
+      setConflict(true);
+      setError('原提交已超过可重试期限，请加载最新需求核对结果。');
+      return;
+    }
+    const submission =
+      original ??
+      createPendingWrite({ command, version: requirement.version, key: crypto.randomUUID() });
+    const { version, key } = submission.request;
     const scope = [tenantId, projectId, requirementId] as const;
     setFieldUncertain(false);
     actionLock.current = true;
@@ -352,6 +366,7 @@ function RequirementDetailPageBody() {
     setError(null);
     try {
       await cancelRequirementReads();
+      if (!original) setPending(submission);
       let result: RequirementWriteResult;
       switch (command.kind) {
         case 'status':
@@ -381,8 +396,13 @@ function RequirementDetailPageBody() {
       setConflict(false);
     } catch (cause) {
       if (isWriteOutcomeUnknown(cause)) {
-        setPending(request);
         setError('提交结果待确认，请核对最新需求或重试原提交。');
+        return;
+      }
+      if (command.kind === 'delete' && cause instanceof ApiError && cause.status === 404) {
+        const latest = await query.refetch();
+        if (latest.error instanceof ApiError && latest.error.status === 404) return;
+        setError('原删除结果无法确认，请核对最新需求。');
         return;
       }
       setPending(null);
@@ -405,6 +425,29 @@ function RequirementDetailPageBody() {
     }
   }
   if (query.isPending) return <DetailSkeleton />;
+  if (
+    pending?.request.command.kind === 'delete' &&
+    query.error instanceof ApiError &&
+    query.error.status === 404
+  )
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <FeedbackDialog
+          type="warning"
+          title="原删除结果无法确认"
+          message="该需求已不可见。可返回列表结束本次核对。"
+        />
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setPending(null);
+            void navigate(returnPath ?? paths.project(tenantId, projectId) + '/requirements');
+          }}
+        >
+          结束核对并返回
+        </Button>
+      </div>
+    );
   if (query.isError)
     return (
       <DetailError
@@ -852,7 +895,7 @@ function RequirementDetailPageBody() {
             </Button>
             <Button
               disabled={acting || !canWrite || archived}
-              onClick={() => void submitCommand(pending.command, pending)}
+              onClick={() => void submitCommand(pending.request.command, pending)}
             >
               重试原提交
             </Button>

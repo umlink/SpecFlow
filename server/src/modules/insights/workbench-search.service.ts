@@ -344,6 +344,7 @@ export class WorkbenchSearchService {
   async requirements(actor: Actor, tid: string, offset = 0) {
     await this.access.tenant(actor, tid);
     return this.db.$transaction(async (tx) => {
+      const assignedRequirements = Prisma.sql`FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN (${requirementTerminalSql})`;
       const rows = z
         .array(
           z.object({
@@ -358,11 +359,20 @@ export class WorkbenchSearchService {
           }),
         )
         .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN (${requirementTerminalSql}) ORDER BY r.updated_at DESC,r.id DESC LIMIT 5 OFFSET ${offset}`,
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total ${assignedRequirements} ORDER BY r.updated_at DESC,r.id DESC LIMIT 5 OFFSET ${offset}`,
         );
+      let total = rows[0]?.total ?? 0;
+      if (offset > 0 && rows.length === 0) {
+        const [count] = z
+          .array(z.object({ total: n }))
+          .parse(
+            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS total ${assignedRequirements}`,
+          );
+        total = count?.total ?? 0;
+      }
       return {
         selectionBasis: 'current_assignee' as const,
-        total: rows[0]?.total ?? 0,
+        total,
         items: rows.map((row) => ({
           id: row.id,
           code: row.code,

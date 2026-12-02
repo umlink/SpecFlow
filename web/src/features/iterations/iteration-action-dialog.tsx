@@ -14,6 +14,8 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { paths } from '@/lib/paths';
+import { createPendingWrite, isPendingWriteExpired } from '@/hooks/use-pending-write';
+import type { PendingWrite } from '@/hooks/use-pending-write';
 import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { taskStatusLabels } from '@/lib/work-item-definitions';
@@ -93,6 +95,7 @@ export function IterationActionDialog({
   version,
   pending,
   onPending,
+  onExpired,
   onOpenChange,
   onSaved,
 }: {
@@ -101,8 +104,9 @@ export function IterationActionDialog({
   iterationId: string;
   target: IterationStatus;
   version: number;
-  pending: PendingTransition | null;
-  onPending: (value: PendingTransition | null) => void;
+  pending: PendingWrite<PendingTransition> | null;
+  onPending: (value: PendingWrite<PendingTransition> | null) => void;
+  onExpired: () => void;
   onOpenChange: (open: boolean) => void;
   onSaved: (response: IterationDetail) => void;
 }) {
@@ -112,14 +116,14 @@ export function IterationActionDialog({
     enabled: publishing && !pending,
     refetchOnMount: 'always',
   });
-  const [reason, setReason] = useState(pending?.body.reasonMd ?? '');
+  const [reason, setReason] = useState(pending?.request.body.reasonMd ?? '');
   const [saving, setSaving] = useState(false);
   const unknown = Boolean(pending);
   const [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
 
   const risky = Boolean(preview.data && hasRisk(preview.data.risks));
-  const requiresReason = !publishing || risky || Boolean(pending?.body.reasonMd);
+  const requiresReason = !publishing || risky || Boolean(pending?.request.body.reasonMd);
   const canSubmit =
     !saving &&
     (unknown ||
@@ -128,6 +132,10 @@ export function IterationActionDialog({
 
   async function confirm() {
     if (lock.current || !canSubmit) return;
+    if (pending && isPendingWriteExpired(pending)) {
+      onExpired();
+      return;
+    }
     const body: IterationTransition = {
       to: target,
       version: publishing && preview.data ? preview.data.version : version,
@@ -135,25 +143,26 @@ export function IterationActionDialog({
       ...(publishing && preview.data ? { riskHash: preview.data.riskHash } : {}),
       ...(publishing && risky ? { confirmRisk: true } : {}),
     };
-    const request = pending ?? { body, key: crypto.randomUUID() };
+    const submission = pending ?? createPendingWrite({ body, key: crypto.randomUUID() });
 
     lock.current = true;
     setSaving(true);
     setError(null);
+    if (!pending) onPending(submission);
     try {
       const response = await transitionIteration(
         tenantId,
         projectId,
         iterationId,
-        request.body,
-        request.key,
+        submission.request.body,
+        submission.request.key,
       );
       onPending(null);
       onSaved(response);
       onOpenChange(false);
     } catch (cause) {
       const rejected = !isWriteOutcomeUnknown(cause);
-      onPending(rejected ? null : request);
+      if (rejected) onPending(null);
       if (
         publishing &&
         cause instanceof ApiError &&

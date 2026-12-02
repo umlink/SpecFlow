@@ -100,6 +100,7 @@ vi.mock('@/features/projects', async (importOriginal) => {
   };
 });
 beforeEach(() => {
+  sessionStorage.clear();
   vi.mocked(api.getRequirementTaskSummary).mockResolvedValue({
     counts: { todo: 0, in_progress: 0, blocked: 0, done: 0, cancelled: 0 },
     dataAsOf: '2026-10-31T00:00:00Z',
@@ -203,6 +204,10 @@ function harness(search = '') {
             <RequirementDetailPage />
           </UnsavedNavigationProvider>
         ),
+      },
+      {
+        path: '/organizations/:tenantId/projects/:projectId/requirements',
+        element: <h1>需求列表</h1>,
       },
       { path: '/away', element: <p>已离开需求</p> },
     ],
@@ -685,4 +690,55 @@ it('recovers a lost transition response with the same body, version and key', as
   await waitFor(() => expect(api.transitionRequirement).toHaveBeenCalledTimes(2));
   const calls = vi.mocked(api.transitionRequirement).mock.calls;
   expect(calls[1]).toEqual(calls[0]);
+});
+
+it('retains an in-flight transition through a page reload and refuses an expired retry', async () => {
+  vi.mocked(api.getRequirement).mockResolvedValue(requirementDetailFixture({ status: 'draft' }));
+  vi.mocked(api.transitionRequirement)
+    .mockImplementationOnce(() => new Promise(() => {}))
+    .mockRejectedValueOnce(new Error('offline'));
+  const page = harness();
+  fireEvent.click(await screen.findByRole('button', { name: '状态（推进或回退）' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '已确认' }));
+  await waitFor(() => expect(api.transitionRequirement).toHaveBeenCalledTimes(1));
+  page.unmount();
+  const firstRetry = harness();
+  fireEvent.click(await screen.findByRole('button', { name: '重试原提交' }));
+  await screen.findByText('提交结果待确认，请核对最新需求或重试原提交。');
+  expect(api.transitionRequirement).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(api.transitionRequirement).mock.calls[1]).toEqual(
+    vi.mocked(api.transitionRequirement).mock.calls[0],
+  );
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  try {
+    fireEvent.click(screen.getByRole('button', { name: '重试原提交' }));
+    await screen.findByText('原提交已超过可重试期限，请加载最新需求核对结果。');
+    expect(api.transitionRequirement).toHaveBeenCalledTimes(2);
+    expect(sessionStorage.length).toBe(0);
+  } finally {
+    now.mockRestore();
+    firstRetry.unmount();
+  }
+});
+
+it('lets the user finish checking an uncertain delete when the requirement is gone', async () => {
+  vi.mocked(api.deleteRequirement).mockRejectedValueOnce(new Error('offline'));
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '更多操作' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '删除需求' }));
+  fireEvent.click(await screen.findByRole('button', { name: '确认删除' }));
+  await screen.findByText('提交结果待确认，请核对最新需求或重试原提交。');
+  vi.mocked(api.getRequirement).mockRejectedValue(
+    new ApiError(404, serverErrorCodes.NOT_FOUND, 'Missing'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  fireEvent.click(screen.getByRole('button', { name: '核对最新需求' }));
+  await screen.findByText('原删除结果无法确认');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  expect(sessionStorage.length).toBe(1);
+  fireEvent.click(screen.getByRole('button', { name: '结束核对并返回' }));
+  await screen.findByRole('heading', { name: '需求列表' });
+  expect(sessionStorage.length).toBe(0);
+  expect(api.deleteRequirement).toHaveBeenCalledTimes(1);
 });

@@ -51,6 +51,7 @@ vi.mock('@/features/projects', async (importOriginal) => {
   };
 });
 beforeEach(() => {
+  sessionStorage.clear();
   vi.mocked(listRequirements)
     .mockReset()
     .mockResolvedValue({
@@ -329,7 +330,10 @@ it('keeps a timed-out release request while the user reviews history', async () 
   );
   vi.mocked(api.previewIterationRelease).mockResolvedValue(releasePreviewFixture());
   vi.mocked(api.transitionIteration)
-    .mockRejectedValueOnce(new ApiError(408, 408, 'Timeout'))
+    .mockImplementationOnce(() => {
+      expect(sessionStorage.length).toBe(1);
+      return Promise.reject(new ApiError(408, 408, 'Timeout'));
+    })
     .mockResolvedValueOnce(iterationDetailFixture({ status: 'published', version: 1 }));
   harness();
   fireEvent.click(await screen.findByRole('button', { name: '标记已发布' }));
@@ -343,4 +347,20 @@ it('keeps a timed-out release request while the user reviews history', async () 
   await waitFor(() => expect(api.transitionIteration).toHaveBeenCalledTimes(2));
   const calls = vi.mocked(api.transitionIteration).mock.calls;
   expect(calls[1]).toEqual(calls[0]);
+});
+
+it('reviews a timed-out ordinary advance without resubmitting it', async () => {
+  vi.mocked(api.getIteration).mockResolvedValue(iterationDetailFixture({ status: 'not_started' }));
+  vi.mocked(api.transitionIteration).mockRejectedValueOnce(new ApiError(408, 408, 'Timeout'));
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '进入开发中' }));
+  await screen.findByText('阶段提交结果待确认，请刷新核对当前阶段和操作记录。');
+  vi.mocked(api.getIteration).mockResolvedValue(
+    iterationDetailFixture({ status: 'in_development', version: 1 }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  fireEvent.click(screen.getByRole('button', { name: '刷新核对阶段记录' }));
+  expect(await screen.findByRole('button', { name: '进入测试中' })).toBeEnabled();
+  expect(api.listIterationHistory).toHaveBeenCalledTimes(2);
+  expect(api.transitionIteration).toHaveBeenCalledTimes(1);
 });

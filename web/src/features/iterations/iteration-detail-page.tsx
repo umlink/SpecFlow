@@ -46,7 +46,7 @@ import {
 import { InlineTitleInput } from '@/components/common/title-input';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { formatHours, formatPercent } from '@/features/projects/format';
@@ -254,6 +254,7 @@ function IterationDetailContent() {
   const project = useQuery(projectQuery(tenantId, projectId));
   const [error, setError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [phaseWarning, setPhaseWarning] = useState<string | null>(null);
   const [editing, setEditing] = useState<'title' | 'goalMd' | 'dates' | null>(null);
   const [preview, setPreview] = useState(false);
   const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
@@ -310,7 +311,11 @@ function IterationDetailContent() {
     }
     return fallback;
   }
-  async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
+  async function run(
+    action: () => Promise<unknown>,
+    fallback: string,
+    checkPhaseOutcome = false,
+  ): Promise<boolean> {
     if (actionLock.current) return false;
     actionLock.current = true;
     setActing(true);
@@ -322,6 +327,10 @@ function IterationDetailContent() {
       await invalidateIterationScope(queryClient, tenantId, projectId, iterationId);
       return true;
     } catch (cause) {
+      if (checkPhaseOutcome && isWriteOutcomeUnknown(cause)) {
+        setPhaseWarning('阶段提交结果待确认，请刷新核对当前阶段和操作记录。');
+        return false;
+      }
       setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
       setError(message(cause, fallback));
       return false;
@@ -344,8 +353,10 @@ function IterationDetailContent() {
   const phaseIndex = iterationStatusValues.indexOf(iteration.status);
   const nextPhase = iterationStatusValues[phaseIndex + 1];
   const previousPhases = iterationStatusValues.slice(0, phaseIndex);
-  const operationsDisabled = Boolean(pending) || acting || editing !== null;
-  const disabledHint = editing ? '请先保存或取消当前编辑。' : '操作处理中，请稍候。';
+  const operationsDisabled = Boolean(pending || phaseWarning) || acting || editing !== null;
+  let disabledHint = '操作处理中，请稍候。';
+  if (pending || phaseWarning) disabledHint = '请先核对原阶段提交。';
+  if (editing) disabledHint = '请先保存或取消当前编辑。';
   const hasIterationItems = iteration.requirementCount > 0 || iteration.taskCount > 0;
   const advancingToRelease = nextPhase === 'published';
   const AdvanceIcon = advancingToRelease ? Rocket : ArrowRight;
@@ -369,6 +380,10 @@ function IterationDetailContent() {
     setError(null);
     setLocalError(null);
     setEditing(target);
+  }
+  async function reviewPhaseSubmission() {
+    const [latest, records] = await Promise.all([query.refetch(), history.refetch()]);
+    if (!latest.isError && !records.isError) setPhaseWarning(null);
   }
   function cancelEdit(): void {
     if (acting) return;
@@ -473,10 +488,22 @@ function IterationDetailContent() {
         <Button
           className="w-fit"
           variant="secondary"
-          onClick={() => setActionTarget(pending.body.to)}
+          onClick={() => setActionTarget(pending.request.body.to)}
         >
           核对原阶段提交
         </Button>
+      )}
+      {phaseWarning && (
+        <div>
+          <FeedbackDialog type="warning" title="请核对阶段提交" message={phaseWarning} />
+          <Button
+            variant="secondary"
+            disabled={query.isFetching || history.isFetching}
+            onClick={() => void reviewPhaseSubmission()}
+          >
+            刷新核对阶段记录
+          </Button>
+        </div>
       )}
       {conflict &&
         (editing ? (
@@ -654,6 +681,7 @@ function IterationDetailContent() {
                             crypto.randomUUID(),
                           ),
                         '迭代阶段变更未完成，请重试。',
+                        true,
                       );
                     }}
                   >
@@ -896,6 +924,11 @@ function IterationDetailContent() {
           iterationId={iterationId}
           pending={pending}
           onPending={setPending}
+          onExpired={() => {
+            setPending(null);
+            setActionTarget(null);
+            setPhaseWarning('原提交已超过可重试期限，请刷新核对当前阶段和操作记录。');
+          }}
           target={actionTarget}
           version={iteration.version}
           onOpenChange={(open) => {

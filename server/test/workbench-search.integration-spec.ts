@@ -503,6 +503,11 @@ it('pages the remaining assigned requirements and per-group defects', async () =
       (await get('/workbench/requirements?offset=5')).json(),
     );
     expect(new Set([...first.items, ...tail.items].map((item) => item.id)).size).toBe(first.total);
+    const empty = workbenchRequirementsResponseSchema.parse(
+      (await get('/workbench/requirements?offset=10')).json(),
+    );
+    expect(empty.items).toEqual([]);
+    expect(empty.total).toBe(first.total);
     const defects = workbenchDefectsResponseSchema.parse(
       (await get('/workbench/defects?offset=5')).json(),
     );

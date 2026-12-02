@@ -25,6 +25,9 @@ export const notificationItemSchema = z.object({
       projectId: z.uuid(),
       documentType: notificationDocumentTypeSchema,
       documentId: z.uuid(),
+      parent: z
+        .object({ documentType: z.enum(['requirement', 'task', 'defect']), documentId: z.uuid() })
+        .optional(),
     })
     .nullable(),
   readAt: instant.nullable(),

@@ -341,7 +341,7 @@ export class WorkbenchSearchService {
       return { today, timezone: settings.timezone, allTasksTotal, groups };
     });
   }
-  async requirements(actor: Actor, tid: string) {
+  async requirements(actor: Actor, tid: string, offset = 0) {
     await this.access.tenant(actor, tid);
     return this.db.$transaction(async (tx) => {
       const rows = z
@@ -358,7 +358,7 @@ export class WorkbenchSearchService {
           }),
         )
         .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN (${requirementTerminalSql}) ORDER BY r.updated_at DESC,r.id DESC LIMIT 5`,
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN (${requirementTerminalSql}) ORDER BY r.updated_at DESC,r.id DESC LIMIT 5 OFFSET ${offset}`,
         );
       return {
         selectionBasis: 'current_assignee' as const,
@@ -374,7 +374,7 @@ export class WorkbenchSearchService {
       };
     });
   }
-  async defects(actor: Actor, tid: string) {
+  async defects(actor: Actor, tid: string, offset = 0) {
     await this.access.tenant(actor, tid);
     return this.db.$transaction(async (tx) => {
       const defects = {
@@ -386,16 +386,17 @@ export class WorkbenchSearchService {
       const defectRows = z
         .array(
           defectRow.extend({
+            rowNumber: n,
             groupName: z.enum(['assigned', 'reported', 'readyForRetest', 'reopened']),
             count: n,
           }),
         )
         .parse(
-          await tx.$queryRaw`SELECT id,code,projectId,projectName,title,status,severity,updatedAt,groupName,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT d.id,d.code,d.project_id AS projectId,p.name AS projectName,d.title,d.status,d.severity,d.updated_at AS updatedAt,CASE WHEN d.status='ready_for_retest' THEN 'readyForRetest' WHEN d.status='reopened' THEN 'reopened' WHEN d.assignee_id=${actor.userId} THEN 'assigned' ELSE 'reported' END AS groupName FROM defects d INNER JOIN projects p ON p.id=d.project_id WHERE d.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND (d.assignee_id=${actor.userId} OR d.reporter_id=${actor.userId}) AND d.status NOT IN ('closed')) x) ranked WHERE rowNumber<=5 ORDER BY groupName,rowNumber`,
+          await tx.$queryRaw`SELECT id,code,projectId,projectName,title,status,severity,updatedAt,groupName,rowNumber,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT d.id,d.code,d.project_id AS projectId,p.name AS projectName,d.title,d.status,d.severity,d.updated_at AS updatedAt,CASE WHEN d.status='ready_for_retest' THEN 'readyForRetest' WHEN d.status='reopened' THEN 'reopened' WHEN d.assignee_id=${actor.userId} THEN 'assigned' ELSE 'reported' END AS groupName FROM defects d INNER JOIN projects p ON p.id=d.project_id WHERE d.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND (d.assignee_id=${actor.userId} OR d.reporter_id=${actor.userId}) AND d.status NOT IN ('closed')) x) ranked WHERE rowNumber=1 OR (rowNumber>${offset} AND rowNumber<=${offset + 5}) ORDER BY groupName,rowNumber`,
         );
       for (const row of defectRows) {
         defects[row.groupName].count = row.count;
-        defects[row.groupName].items.push(defectDto(row));
+        if (row.rowNumber > offset) defects[row.groupName].items.push(defectDto(row));
       }
       return defects;
     });
@@ -509,7 +510,7 @@ export class WorkbenchSearchService {
       );
     return Prisma.join(branches, ' UNION ALL ');
   }
-  async search(actor: Actor, tid: string, input: SearchQuery) {
+  async search(actor: Actor, tid: string, input: SearchQuery, includeTotal = true) {
     return runHeavyQuery(tid, () =>
       this.db.$transaction(async (tx) => {
         await this.access.tenant(actor, tid, { tx, protect: false });
@@ -557,16 +558,21 @@ export class WorkbenchSearchService {
             .parse(
               await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (${source}) source ${cursor ? Prisma.sql`WHERE updatedAt<${cursor.at} OR(updatedAt=${cursor.at} AND id<${cursor.id}) OR(updatedAt=${cursor.at} AND id=${cursor.id} AND type>${cursor.type})` : Prisma.empty} ORDER BY updatedAt DESC,id DESC,type LIMIT ${input.limit + 1}`,
             );
-          total =
-            z
-              .array(z.object({ n }))
-              .parse(
-                await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM (${source}) source`,
-              )[0]?.n ?? 0;
+          total = includeTotal
+            ? (z
+                .array(z.object({ n }))
+                .parse(
+                  await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM (${source}) source`,
+                )[0]?.n ?? 0)
+            : 0;
         } else {
           const records = z
             .array(z.object({ total: n, id: z.string().nullable() }).passthrough())
-            .parse(await tx.$queryRaw(literalSearchQuery(actor.userId, tid, input, cursor)));
+            .parse(
+              await tx.$queryRaw(
+                literalSearchQuery(actor.userId, tid, input, cursor, includeTotal),
+              ),
+            );
           total = records[0]?.total ?? 0;
           rows = records.filter((row) => row.id !== null).map((row) => searchRow.parse(row));
         }

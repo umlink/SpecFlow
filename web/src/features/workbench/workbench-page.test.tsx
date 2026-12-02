@@ -133,6 +133,8 @@ describe('workbench presentation and scope isolation', () => {
     await waitFor(() =>
       expect(screen.getByTestId('task-location')).not.toHaveTextContent('wbSection='),
     );
+    expect(api.getWorkbenchDefects).not.toHaveBeenCalled();
+    expect(api.getWorkbenchRecentTasks).not.toHaveBeenCalled();
     fireEvent.click(tabs.getByRole('tab', { name: '我的缺陷' }));
     await screen.findByRole('table', { name: '我的缺陷列表' });
     await screen.findByText(/待我回归/);

@@ -100,13 +100,13 @@ export class TestCasesController {
   }
 
   @Get(':caseId')
-  @ApiEndpoint({ operationId: 'getTestCase', status: 200, response: dto.testCaseResponse })
+  @ApiEndpoint({ operationId: 'getTestCase', status: 200, response: dto.webTestCaseDetail })
   getTestCase(
     @CurrentActor() actor: Actor,
     @Param({ schema: caseIdParams })
     { tenantId, projectId, caseId }: z.infer<typeof caseIdParams>,
   ) {
-    return this.cases.get(actor, tenantId, projectId, caseId);
+    return this.cases.get(actor, tenantId, projectId, caseId, true);
   }
 
   @Patch(':caseId')

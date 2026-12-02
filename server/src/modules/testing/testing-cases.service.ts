@@ -258,15 +258,41 @@ export class TestingCasesService {
     });
   }
 
-  async get(actor: Actor, tenantId: string, projectId: string, caseId: string) {
+  async get(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    caseId: string,
+    includeExecutionAudit = false,
+  ) {
     return this.db.$transaction(async (tx) => {
-      await this.access.project(actor, tenantId, projectId, { tx });
+      const scope = await this.access.project(actor, tenantId, projectId, { tx });
       const row = await tx.testCases.findFirst({
         where: { tenantId, projectId, id: caseId },
         select: detailSelect,
       });
       if (!row) throw CASE_NOT_FOUND();
-      return detail(row);
+      const result = detail(row);
+      if (!includeExecutionAudit || !['owner', 'admin'].includes(scope.member.role)) return result;
+      const audit = await tx.auditLogs.findFirst({
+        where: {
+          tenantId,
+          objectType: 'test_case',
+          objectId: caseId,
+          action: 'test_case.execution',
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { createdAt: true, metadata: true },
+      });
+      if (!audit) return result;
+      const metadata = z.object({ summaryMd: z.string().nullish() }).safeParse(audit.metadata);
+      return {
+        ...result,
+        latestExecution: {
+          at: audit.createdAt.toISOString(),
+          summaryMd: metadata.success ? (metadata.data.summaryMd ?? null) : null,
+        },
+      };
     });
   }
 

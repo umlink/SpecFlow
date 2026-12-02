@@ -34,10 +34,11 @@ export const notificationTypeIcons: Record<NotificationType, LucideIcon> = {
 };
 export const notificationTypeOptions = Object.keys(notificationTypeLabels) as NotificationType[];
 export const notificationIcon = Bell;
-/** Comment targets carry the comment id, so they land on the project instead of the parent document. */
+/** Open the authorized source document. Older comment-only targets fall back to the project. */
 export function notificationTargetPath(tenantId: string, item: NotificationItem): string | null {
   if (!item.available || !item.target) return null;
-  const { projectId, documentType, documentId } = item.target;
+  const { projectId } = item.target;
+  const { documentType, documentId } = item.target.parent ?? item.target;
   if (documentType === 'task') return paths.task(tenantId, projectId, documentId);
   if (documentType === 'requirement') return paths.requirement(tenantId, projectId, documentId);
   if (documentType === 'defect') return paths.defect(tenantId, projectId, documentId);

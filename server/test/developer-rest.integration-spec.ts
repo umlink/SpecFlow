@@ -311,12 +311,40 @@ describe('SpecFlow dedicated developer REST', () => {
     const task = await post('tasks/context', {
       projectId: f.projectId,
       taskId: id,
-      includeRelatedTasks: false,
     });
     expect(task.statusCode, task.body).toBe(200);
     expect(
       z.object({ data: taskContextResponse }).parse(rawJson<unknown>(task)).data.availableActions,
     ).toContain('complete_my_task');
+
+    const context = z.object({ data: taskContextResponse }).parse(rawJson<unknown>(task)).data;
+    expect(context.requirement?.relatedTasksIncluded).toBe(false);
+    expect(context.requirement?.tasks).toBeNull();
+    const openQuestion = {
+      id: newId(),
+      question: '需要确认验收范围',
+      source: 'development',
+      raisedBy: f.member.userId,
+      raisedAt: new Date().toISOString(),
+      decision: null,
+      confirmedBy: null,
+      confirmedAt: null,
+      prdVersion: null,
+    };
+    await f.db.requirements.update({
+      where: { id: input.requirementId },
+      data: { clarifications: [openQuestion] },
+    });
+    const myTasks = await post('tasks/query', { projectId: f.projectId });
+    expect(
+      myTasks
+        .json<{ items: { id: string; needsClarification: boolean }[] }>()
+        .items.find((item) => item.id === id)?.needsClarification,
+    ).toBe(true);
+    await f.db.requirements.update({
+      where: { id: input.requirementId },
+      data: { clarifications: [] },
+    });
     const planRead = await post('tasks/technical-plan/query', {
       projectId: f.projectId,
       taskId: id,

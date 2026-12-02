@@ -1,3 +1,4 @@
+import { WorkbenchPageButtons } from './workbench-page-buttons';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -24,9 +25,13 @@ const groups = [
   ['reopened', '已重开'],
 ] as const;
 export function WorkbenchDefects({
+  offset,
+  onPage,
   data,
   tenantId,
 }: {
+  offset: number;
+  onPage: (offset: number) => void;
   data?: WorkbenchDefectsData;
   tenantId: string;
 }) {
@@ -115,6 +120,11 @@ export function WorkbenchDefects({
                   {label} {data[key].count} 项
                 </span>
               ))}
+              <WorkbenchPageButtons
+                offset={offset}
+                total={Math.max(...groups.map(([key]) => data[key].count))}
+                onPage={onPage}
+              />
             </div>
           )
         }

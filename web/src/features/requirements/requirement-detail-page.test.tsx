@@ -116,6 +116,7 @@ beforeEach(() => {
     pageInfo: { nextCursor: null, hasMore: false },
   });
   vi.mocked(workItems.listAttachments).mockResolvedValue({ items: [] });
+  vi.mocked(iterations.listIterationNames).mockResolvedValue({ items: [iterationOption()] });
   vi.mocked(iterations.listIterations).mockResolvedValue({
     items: [iterationOption()],
     total: 1,
@@ -457,7 +458,7 @@ describe('requirement detail page', () => {
     const input = screen.getByLabelText('需求标题');
     fireEvent.change(input, { target: { value: '需要保留的标题' } });
     fireEvent.blur(input);
-    await screen.findByText(/保存需求未完成/);
+    await screen.findByText(/保存结果待核对/);
     expect(input).toHaveValue('需要保留的标题');
     expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument();
   });
@@ -668,4 +669,20 @@ it('loads the latest requirement for comparison without replacing its conflictin
       2,
     ),
   );
+});
+
+it('recovers a lost transition response with the same body, version and key', async () => {
+  vi.mocked(api.getRequirement).mockResolvedValue(requirementDetailFixture({ status: 'draft' }));
+  vi.mocked(api.transitionRequirement)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(requirementDetailFixture({ status: 'confirmed' }));
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '状态（推进或回退）' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '已确认' }));
+  await screen.findByText('提交结果待确认，请核对最新需求或重试原提交。');
+  fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+  fireEvent.click(screen.getByRole('button', { name: '重试原提交' }));
+  await waitFor(() => expect(api.transitionRequirement).toHaveBeenCalledTimes(2));
+  const calls = vi.mocked(api.transitionRequirement).mock.calls;
+  expect(calls[1]).toEqual(calls[0]);
 });

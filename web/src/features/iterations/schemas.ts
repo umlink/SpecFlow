@@ -143,3 +143,15 @@ export type IterationList = z.infer<typeof iterationListSchema>;
 export type IterationDetail = z.infer<typeof iterationDetailSchema>;
 export type Burndown = z.infer<typeof burndownSchema>;
 export type IterationFormValues = z.infer<typeof iterationFormSchema>;
+
+export const pendingTransitionSchema = z.object({
+  key: z.uuid(),
+  body: z.object({
+    version: count,
+    to: iterationStatusSchema,
+    reasonMd: z.string().optional(),
+    confirmRisk: z.literal(true).optional(),
+    riskHash: z.string().optional(),
+  }),
+});
+export type PendingTransition = z.infer<typeof pendingTransitionSchema>;

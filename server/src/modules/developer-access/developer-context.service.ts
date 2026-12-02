@@ -10,7 +10,7 @@ import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { RequirementsService } from '../requirements/requirements.service.js';
 import { RequirementResourcesService } from '../requirements/requirement-resources.service.js';
-import { requirementQuery } from '../requirements/dto/requirements.dto.js';
+import { clarification, requirementQuery } from '../requirements/dto/requirements.dto.js';
 import { TasksService } from '../tasks/tasks.service.js';
 import { taskQuery } from '../tasks/dto/tasks.dto.js';
 import { CommentsService } from '../comments/comments.service.js';
@@ -381,7 +381,7 @@ export class DeveloperContextService {
             requirementId: true,
             version: true,
             updatedAt: true,
-            requirementIdRelation: { select: { status: true } },
+            requirementIdRelation: { select: { clarifications: true } },
           },
         }),
         tx.tasks.count({ where }),
@@ -394,7 +394,10 @@ export class DeveloperContextService {
           ...row,
           updatedAt: updatedAt.toISOString(),
           needsClarification: requirementIdRelation
-            ? ['draft', 'cancelled'].includes(requirementIdRelation.status)
+            ? z
+                .array(clarification)
+                .parse(requirementIdRelation.clarifications ?? [])
+                .some((item) => item.decision === null)
             : false,
         })),
         total,
@@ -506,7 +509,7 @@ export class DeveloperContextService {
           {
             projectId: input.projectId,
             requirementId: task.requirementId,
-            includeRelatedTasks: input.includeRelatedTasks,
+            includeRelatedTasks: input.includeRelatedTasks ?? false,
           },
           signal,
         )

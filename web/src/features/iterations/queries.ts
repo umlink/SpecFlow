@@ -5,6 +5,7 @@ import {
   getIterationBurndown,
   listIterationHistory,
   listIterations,
+  listIterationNames,
   previewIterationRelease,
 } from './api';
 import type { IterationFilters } from './api';
@@ -90,7 +91,7 @@ export const iterationReleasePreviewQuery = (
 export const projectIterationsQuery = (tenantId: string, projectId: string) =>
   queryOptions({
     queryKey: [...iterationScope(tenantId, projectId), 'options'] as const,
-    queryFn: ({ signal }) => listIterations(tenantId, projectId, {}, 0, 100, signal),
+    queryFn: ({ signal }) => listIterationNames(tenantId, projectId, signal),
     staleTime: 30000,
     retry: retryReadFailure,
   });

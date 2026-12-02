@@ -25,6 +25,19 @@ export class IterationsController {
   ) {
     return this.iterations.list(actor, tenantId, projectId, query);
   }
+  @Get('names')
+  @ApiEndpoint({
+    operationId: 'listIterationNames',
+    status: 200,
+    response: dto.iterationNamesResponse,
+  })
+  names(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams })
+    { tenantId, projectId }: z.infer<typeof projectScopeParams>,
+  ) {
+    return this.iterations.names(actor, tenantId, projectId);
+  }
   @Get(':id')
   @ApiEndpoint({ operationId: 'getIteration', status: 200, response: dto.iterationResponseSchema })
   getIteration(

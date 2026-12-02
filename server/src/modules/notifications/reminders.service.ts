@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { dbTransaction } from '../../common/utils/db-transaction.js';
 import { newId } from '../../common/utils/id.js';
 import { requestHash } from '../../common/utils/idempotency.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
@@ -88,31 +89,33 @@ export class RemindersService implements OnModuleInit {
     const at = new Date(Math.floor(now.getTime() / 60_000) * 60_000).toISOString();
     const day = at.slice(0, 10);
     // All replicas race on unique dedupe keys. No process-local scanner cursor.
-    await this.db.jobs.createMany({
-      skipDuplicates: true,
-      data: [
-        {
-          id: newId(),
-          type: 'due_reminder',
-          payloadJson: { kind: 'scan', at, cursor: null },
-          status: 'pending',
-          runAt: now,
-          dedupeKey: 'reminders.scan.' + at,
-        },
-        {
-          id: newId(),
-          type: 'job_retention_cleanup',
-          payloadJson: {
-            before: new Date(now.getTime() - 7 * 86400000).toISOString(),
-            round: day,
-            page: 0,
+    await dbTransaction(this.db, (tx) =>
+      tx.jobs.createMany({
+        skipDuplicates: true,
+        data: [
+          {
+            id: newId(),
+            type: 'due_reminder',
+            payloadJson: { kind: 'scan', at, cursor: null },
+            status: 'pending',
+            runAt: now,
+            dedupeKey: 'reminders.scan.' + at,
           },
-          status: 'pending',
-          runAt: now,
-          dedupeKey: 'jobs.retention.' + day + '.0',
-        },
-      ],
-    });
+          {
+            id: newId(),
+            type: 'job_retention_cleanup',
+            payloadJson: {
+              before: new Date(now.getTime() - 7 * 86400000).toISOString(),
+              round: day,
+              page: 0,
+            },
+            status: 'pending',
+            runAt: now,
+            dedupeKey: 'jobs.retention.' + day + '.0',
+          },
+        ],
+      }),
+    );
   }
 
   private async scan(tx: Sql, payload: z.infer<typeof scanPayloadSchema>) {

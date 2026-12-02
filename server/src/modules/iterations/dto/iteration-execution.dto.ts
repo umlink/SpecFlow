@@ -43,6 +43,8 @@ export const iterationHistory = z.strictObject({
   total: count,
 });
 export const historyQuery = z.strictObject({
+  recordId: z.uuid().optional(),
+  summary: z.enum(['true', 'false']).optional(),
   offset: z.coerce.number().int().nonnegative().default(0),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });

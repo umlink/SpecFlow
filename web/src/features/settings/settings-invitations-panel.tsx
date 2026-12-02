@@ -86,9 +86,11 @@ function InvitationActions({
   tenantId,
   invitation,
   onCreated,
+  onRevoked,
 }: {
   tenantId: string;
   invitation: InvitationListItem;
+  onRevoked: (id: string) => void;
   onCreated: (created: InvitationCreated) => void;
 }) {
   const queryClient = useQueryClient();
@@ -97,6 +99,7 @@ function InvitationActions({
   const revoke = useMutation({
     mutationFn: () => revokeTenantInvitation(tenantId, invitation.id),
     onSuccess: async () => {
+      onRevoked(invitation.id);
       setMessage(null);
       await invalidateInvitations(queryClient, tenantId);
     },
@@ -221,7 +224,7 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
           </form>
         </CardContent>
       </Card>
-      {created && <InviteLinkCard invitation={created} />}
+      {created && <InviteLinkCard key={created.id} invitation={created} />}
       {query.isError ? (
         <>
           <FeedbackDialog
@@ -302,6 +305,9 @@ export function InvitationsPanel({ tenantId }: { tenantId: string }) {
                     tenantId={tenantId}
                     invitation={row.original}
                     onCreated={setCreated}
+                    onRevoked={(id) =>
+                      setCreated((current) => (current?.id === id ? null : current))
+                    }
                   />
                 ),
               },

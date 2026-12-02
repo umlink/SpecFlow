@@ -201,14 +201,22 @@ export class IterationExecutionService {
     return this.db.$transaction(async (tx) => {
       await this.access.project(actor, tenantId, projectId, { tx });
       await this.row(tx, tenantId, projectId, id);
-      const where = { iterationId: id };
+      const where = { iterationId: id, ...(query.recordId ? { id: query.recordId } : {}) };
       const [rows, total] = await Promise.all([
         tx.iterationStatusHistories.findMany({
           where,
           orderBy: { version: 'desc' },
           skip: query.offset,
           take: query.limit,
-          include: { actor: { select: { id: true, displayName: true } } },
+          select: {
+            id: true,
+            fromStatus: true,
+            toStatus: true,
+            reasonMd: true,
+            createdAt: true,
+            risks: query.summary !== 'true',
+            actor: { select: { id: true, displayName: true } },
+          },
         }),
         tx.iterationStatusHistories.count({ where }),
       ]);
@@ -219,7 +227,7 @@ export class IterationExecutionService {
           to: row.toStatus,
           actor: row.actor,
           reasonMd: row.reasonMd,
-          risks: row.risks,
+          risks: row.risks ?? null,
           createdAt: row.createdAt.toISOString(),
         })),
         total,

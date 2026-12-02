@@ -1,3 +1,5 @@
+import { usePendingWrite } from '@/hooks/use-pending-write';
+import { pendingTransitionSchema } from './schemas';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DatePicker } from '@/components/common/date-picker';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -49,7 +51,12 @@ import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { formatHours, formatPercent } from '@/features/projects/format';
 import { projectQuery } from '@/features/projects';
-import { deleteIteration, transitionIteration, updateIterationFields } from './api';
+import {
+  listIterationHistory,
+  deleteIteration,
+  transitionIteration,
+  updateIterationFields,
+} from './api';
 import { iterationHistoryQuery, iterationDetailQuery, invalidateIterationScope } from './queries';
 import { iterationStatusLabels } from './format';
 import type { IterationDetail, IterationStatus } from './schemas';
@@ -228,8 +235,12 @@ function SummaryCards({ iteration }: { iteration: IterationDetail }) {
 }
 export function IterationDetailPage() {
   const { tenantId = '', projectId = '', iterationId = '' } = useParams();
+  return <IterationDetailContent key={JSON.stringify([tenantId, projectId, iterationId])} />;
+}
+function IterationDetailContent() {
+  const { tenantId = '', projectId = '', iterationId = '' } = useParams();
   const queryClient = useQueryClient();
-  const { canManage } = useProjectAccess(tenantId, projectId);
+  const { canManage, userId } = useProjectAccess(tenantId, projectId);
   const actionLock = useRef(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const [acting, setActing] = useState(false);
@@ -245,6 +256,35 @@ export function IterationDetailPage() {
   const [localError, setLocalError] = useState<string | null>(null);
   const [editing, setEditing] = useState<'title' | 'goalMd' | 'dates' | null>(null);
   const [preview, setPreview] = useState(false);
+  const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
+  const historyRisk = useQuery({
+    queryKey: [
+      'tenant',
+      tenantId,
+      'project',
+      projectId,
+      'iteration',
+      iterationId,
+      'history-risk',
+      expandedHistory,
+    ],
+    enabled: Boolean(expandedHistory),
+    queryFn: ({ signal }) =>
+      listIterationHistory(
+        tenantId,
+        projectId,
+        iterationId,
+        signal,
+        0,
+        expandedHistory ?? undefined,
+      ),
+    staleTime: 60000,
+  });
+  const risks = historyRisk.data?.items[0]?.risks;
+  const [pending, setPending] = usePendingWrite(
+    JSON.stringify([userId, tenantId, projectId, iterationId, 'iteration']),
+    pendingTransitionSchema,
+  );
   const [actionTarget, setActionTarget] = useState<IterationStatus | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [form, setForm] = useState({
@@ -304,7 +344,7 @@ export function IterationDetailPage() {
   const phaseIndex = iterationStatusValues.indexOf(iteration.status);
   const nextPhase = iterationStatusValues[phaseIndex + 1];
   const previousPhases = iterationStatusValues.slice(0, phaseIndex);
-  const operationsDisabled = acting || editing !== null;
+  const operationsDisabled = Boolean(pending) || acting || editing !== null;
   const disabledHint = editing ? '请先保存或取消当前编辑。' : '操作处理中，请稍候。';
   const hasIterationItems = iteration.requirementCount > 0 || iteration.taskCount > 0;
   const advancingToRelease = nextPhase === 'published';
@@ -429,6 +469,15 @@ export function IterationDetailPage() {
   return (
     <div className="flex min-w-0 w-full flex-col gap-4">
       <UnsavedNavigation dirty={dirty || acting} />
+      {pending && canManage && !archived && (
+        <Button
+          className="w-fit"
+          variant="secondary"
+          onClick={() => setActionTarget(pending.body.to)}
+        >
+          核对原阶段提交
+        </Button>
+      )}
       {conflict &&
         (editing ? (
           <ConflictReview
@@ -788,10 +837,39 @@ export function IterationDetailPage() {
                       </span>
                     </div>
                     {record.reasonMd && <MarkdownPreview source={record.reasonMd} />}
-                    {record.risks && (
-                      <details className="text-xs">
+                    {record.to === 'published' && (
+                      <details
+                        className="text-xs"
+                        open={expandedHistory === record.id}
+                        onToggle={(event) => {
+                          const opened = event.currentTarget.open;
+                          setExpandedHistory((previous) =>
+                            opened ? record.id : previous === record.id ? null : previous,
+                          );
+                        }}
+                      >
                         <summary className="cursor-pointer">查看发布时的风险</summary>
-                        <ReleaseRisks risks={record.risks} />
+                        {expandedHistory === record.id && historyRisk.isError && (
+                          <>
+                            <FeedbackDialog
+                              message="阶段风险记录读取失败。"
+                              eventKey={historyRisk.errorUpdatedAt}
+                            />
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => void historyRisk.refetch()}
+                            >
+                              重新加载风险记录
+                            </Button>
+                          </>
+                        )}
+                        {expandedHistory === record.id && historyRisk.isPending && (
+                          <p role="status">正在读取风险记录…</p>
+                        )}
+                        {expandedHistory === record.id && !historyRisk.isError && risks && (
+                          <ReleaseRisks tenantId={tenantId} projectId={projectId} risks={risks} />
+                        )}
                       </details>
                     )}
                   </li>
@@ -816,10 +894,18 @@ export function IterationDetailPage() {
           tenantId={tenantId}
           projectId={projectId}
           iterationId={iterationId}
+          pending={pending}
+          onPending={setPending}
           target={actionTarget}
           version={iteration.version}
           onOpenChange={(open) => {
-            if (!open) setActionTarget(null);
+            if (!open) {
+              setActionTarget(null);
+              if (pending) {
+                void query.refetch();
+                void history.refetch();
+              }
+            }
           }}
           onSaved={() =>
             void invalidateIterationScope(queryClient, tenantId, projectId, iterationId)

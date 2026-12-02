@@ -9,6 +9,7 @@ import type { Actor } from '../identity/actor.js';
 import { WorkbenchSearchService } from './workbench-search.service.js';
 import {
   workbenchQuerySchema,
+  workbenchPageQuery,
   workbenchResponseSchema,
   workbenchOverviewResponseSchema,
   workbenchRequirementsResponseSchema,
@@ -59,9 +60,9 @@ export class WorkbenchSearchController {
   requirements(
     @CurrentActor() actor: Actor,
     @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
-    @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
+    @Query({ schema: workbenchPageQuery }) query: z.infer<typeof workbenchPageQuery>,
   ) {
-    return this.service.requirements(actor, tid);
+    return this.service.requirements(actor, tid, query.offset);
   }
   @Get('workbench/defects')
   @ApiEndpoint({
@@ -72,9 +73,9 @@ export class WorkbenchSearchController {
   defects(
     @CurrentActor() actor: Actor,
     @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
-    @Query({ schema: workbenchQuerySchema }) _query: z.infer<typeof workbenchQuerySchema>,
+    @Query({ schema: workbenchPageQuery }) query: z.infer<typeof workbenchPageQuery>,
   ) {
-    return this.service.defects(actor, tid);
+    return this.service.defects(actor, tid, query.offset);
   }
   @Get('workbench/recent')
   @ApiEndpoint({
@@ -123,6 +124,21 @@ export class WorkbenchSearchController {
     @Query({ schema: myTasksQuerySchema }) query: z.infer<typeof myTasksQuerySchema>,
   ) {
     return this.service.myTasks(actor, tid, query);
+  }
+  @Get('search/preview')
+  @ApiEndpoint({
+    operationId: 'previewWorkspaceSearch',
+    status: 200,
+    response: searchResponseSchema.pick({ items: true }),
+  })
+  async previewSearch(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: searchQuerySchema.pick({ q: true }) })
+    query: Pick<z.infer<typeof searchQuerySchema>, 'q'>,
+  ) {
+    const { items } = await this.service.search(actor, tid, { q: query.q, limit: 8 }, false);
+    return { items };
   }
   @Get('search')
   @ApiEndpoint({ operationId: 'searchWorkspace', status: 200, response: searchResponseSchema })

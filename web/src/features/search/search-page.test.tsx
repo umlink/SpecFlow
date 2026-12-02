@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import * as api from './api';
+import { SearchCommand } from './search-command';
 import { SearchPage } from './search-page';
 import type { SearchResult } from './schemas';
 
@@ -132,4 +133,23 @@ it('rejects an overlong URL query before sending a search request', async () => 
   harness(`/organizations/${tenantId}/search?q=${'a'.repeat(101)}`);
   expect(await screen.findByText('搜索关键词过长')).toBeInTheDocument();
   expect(api.searchWorkspace).not.toHaveBeenCalled();
+});
+
+it('uses the current text when Enter precedes the next preview', async () => {
+  vi.mocked(api.previewWorkspaceSearch).mockResolvedValue({ items: result().items });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <SearchCommand tenantId={tenantId} open onOpenChange={() => {}} />
+        <LocationProbe />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const input = screen.getByRole('textbox', { name: '搜索关键词' });
+  fireEvent.change(input, { target: { value: '看板' } });
+  await screen.findByText('实现任务看板四列视图');
+  fireEvent.change(input, { target: { value: '发布' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(screen.getByTestId('location')).toHaveTextContent('?q=' + encodeURIComponent('发布'));
 });

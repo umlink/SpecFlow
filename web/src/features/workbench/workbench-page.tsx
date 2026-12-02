@@ -53,15 +53,31 @@ function mergeRecent(
 }
 function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
   const overview = useQuery(workbenchOverviewQuery(tenantId));
+  const [requirementOffset, setRequirementOffset] = useState(0);
+  const [defectOffset, setDefectOffset] = useState(0);
   const requirements = useQuery(workbenchRequirementsQuery(tenantId));
-  const defects = useQuery(workbenchDefectsQuery(tenantId));
-  const recentTasks = useQuery(workbenchRecentTasksQuery(tenantId));
-  const recentRequirements = useQuery(workbenchRecentRequirementsQuery(tenantId));
   const [target, setTarget] = useState<DetailTarget | null>(null);
   const [params, setParams] = useSearchParams();
   const requestedSection =
     workbenchSections.find((section) => section.value === params.get('wbSection'))?.value ??
     'tasks';
+  const requirementPage = useQuery({
+    ...workbenchRequirementsQuery(tenantId, requirementOffset),
+    enabled: requestedSection === 'requirements' && requirementOffset > 0,
+  });
+  const shownRequirements = requirementOffset === 0 ? requirements : requirementPage;
+  const defects = useQuery({
+    ...workbenchDefectsQuery(tenantId, defectOffset),
+    enabled: requestedSection === 'defects',
+  });
+  const recentTasks = useQuery({
+    ...workbenchRecentTasksQuery(tenantId),
+    enabled: requestedSection === 'recent',
+  });
+  const recentRequirements = useQuery({
+    ...workbenchRecentRequirementsQuery(tenantId),
+    enabled: requestedSection === 'recent',
+  });
   const showRequirements =
     requirements.isError ||
     (requirements.data?.total ?? 0) > 0 ||
@@ -113,6 +129,7 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
   const refreshing =
     overview.isFetching ||
     requirements.isFetching ||
+    shownRequirements.isFetching ||
     defects.isFetching ||
     recentTasks.isFetching ||
     recentRequirements.isFetching;
@@ -120,9 +137,11 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
     await Promise.all([
       overview.refetch(),
       requirements.refetch(),
-      defects.refetch(),
-      recentTasks.refetch(),
-      recentRequirements.refetch(),
+      ...(activeSection === 'requirements' && requirementOffset > 0
+        ? [requirementPage.refetch()]
+        : []),
+      ...(activeSection === 'defects' ? [defects.refetch()] : []),
+      ...(activeSection === 'recent' ? [recentTasks.refetch(), recentRequirements.refetch()] : []),
     ]);
   }
   return (
@@ -168,14 +187,17 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
           )}
         </TabsContent>
         <TabsContent value="requirements" className="min-w-0">
-          {requirements.isError ? (
+          {shownRequirements.isError ? (
             <WorkbenchError
-              error={requirements.error}
-              onRetry={() => void requirements.refetch()}
+              error={shownRequirements.error}
+              onRetry={() => void shownRequirements.refetch()}
             />
           ) : (
             <WorkbenchRequirements
-              data={requirements.data}
+              data={shownRequirements.data}
+              offset={requirementOffset}
+              total={requirements.data?.total ?? 0}
+              onPage={setRequirementOffset}
               tenantId={tenantId}
               timezone={data?.timezone ?? recentData?.timezone ?? 'Asia/Shanghai'}
               onOpen={openDetail}
@@ -186,7 +208,12 @@ function WorkbenchScope({ tenantId, userName }: WorkbenchPageProps) {
           {defects.isError ? (
             <WorkbenchError error={defects.error} onRetry={() => void defects.refetch()} />
           ) : (
-            <WorkbenchDefects data={defects.data} tenantId={tenantId} />
+            <WorkbenchDefects
+              offset={defectOffset}
+              onPage={setDefectOffset}
+              data={defects.data}
+              tenantId={tenantId}
+            />
           )}
         </TabsContent>
         <TabsContent value="recent" className="min-w-0">

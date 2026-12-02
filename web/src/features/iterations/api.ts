@@ -1,6 +1,8 @@
+import { z } from 'zod';
 import { apiClient, apiError, expectApi, idempotentWriteApi, readApi } from '@/lib/api/client';
 import type { operations } from '@/lib/api/schema';
 import {
+  iterationStatusSchema,
   burndownSchema,
   releasePreviewSchema,
   iterationHistorySchema,
@@ -195,11 +197,15 @@ export function listIterationHistory(
   id: string,
   signal: AbortSignal,
   offset: number,
+  recordId?: string,
 ) {
   return readApi(
     () =>
       apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/{id}/history', {
-        params: { path: { tenantId, projectId, id }, query: { offset, limit: 20 } },
+        params: {
+          path: { tenantId, projectId, id },
+          query: recordId ? { recordId, limit: 1 } : { offset, limit: 20, summary: 'true' },
+        },
         signal,
       }),
     iterationHistorySchema,
@@ -218,5 +224,18 @@ export function getIterationBurndown(
         params: { path: { tenantId, projectId, id: iterationId }, signal },
       }),
     burndownSchema,
+  );
+}
+
+export function listIterationNames(tenantId: string, projectId: string, signal: AbortSignal) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/projects/{projectId}/iterations/names', {
+        params: { path: { tenantId, projectId } },
+        signal,
+      }),
+    z.object({
+      items: z.array(z.object({ id: z.uuid(), name: z.string(), status: iterationStatusSchema })),
+    }),
   );
 }

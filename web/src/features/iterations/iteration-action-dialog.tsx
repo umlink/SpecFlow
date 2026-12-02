@@ -13,7 +13,8 @@ import {
 import { Field, FieldLabel } from '@/components/ui/field';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
-import { ApiError } from '@/lib/api/client';
+import { paths } from '@/lib/paths';
+import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { taskStatusLabels } from '@/lib/work-item-definitions';
 import { statusLabels as defectStatusLabels } from '@/features/defects/defect-definitions';
@@ -21,7 +22,12 @@ import { executionStatusLabels } from '@/features/testing/test-case-status';
 import { iterationStatusLabels } from './format';
 import { transitionIteration, type IterationTransition } from './api';
 import { iterationReleasePreviewQuery } from './queries';
-import type { IterationDetail, IterationRisks, IterationStatus } from './schemas';
+import type {
+  PendingTransition,
+  IterationDetail,
+  IterationRisks,
+  IterationStatus,
+} from './schemas';
 
 const groups: ReadonlyArray<
   readonly [keyof IterationRisks, string, Readonly<Record<string, string>>]
@@ -35,7 +41,21 @@ function hasRisk(risks: IterationRisks) {
   return groups.some(([field]) => risks[field].length > 0);
 }
 
-export function ReleaseRisks({ risks }: { risks: IterationRisks }) {
+export function ReleaseRisks({
+  risks,
+  tenantId,
+  projectId,
+}: {
+  risks: IterationRisks;
+  tenantId: string;
+  projectId: string;
+}) {
+  const links = {
+    tasks: (id: string) => paths.task(tenantId, projectId, id),
+    defects: (id: string) => paths.defect(tenantId, projectId, id),
+    testCases: (id: string) =>
+      paths.testCases(tenantId, projectId) + '?caseId=' + encodeURIComponent(id),
+  };
   if (!hasRisk(risks)) return <p className="text-sm text-muted-foreground">未发现发布风险。</p>;
   return (
     <div className="flex flex-col gap-3">
@@ -47,9 +67,14 @@ export function ReleaseRisks({ risks }: { risks: IterationRisks }) {
           <ul className="mt-1 flex flex-col gap-1 text-muted-foreground">
             {risks[field].map((item) => (
               <li key={item.id}>
-                <span>
+                <a
+                  href={links[field](item.id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2"
+                >
                   {item.code} · {item.title}
-                </span>
+                </a>
                 <span className="ml-2 text-xs">{statuses[item.status] ?? item.status}</span>
               </li>
             ))}
@@ -66,6 +91,8 @@ export function IterationActionDialog({
   iterationId,
   target,
   version,
+  pending,
+  onPending,
   onOpenChange,
   onSaved,
 }: {
@@ -74,23 +101,25 @@ export function IterationActionDialog({
   iterationId: string;
   target: IterationStatus;
   version: number;
+  pending: PendingTransition | null;
+  onPending: (value: PendingTransition | null) => void;
   onOpenChange: (open: boolean) => void;
   onSaved: (response: IterationDetail) => void;
 }) {
   const publishing = target === 'published';
   const preview = useQuery({
     ...iterationReleasePreviewQuery(tenantId, projectId, iterationId),
-    enabled: publishing,
+    enabled: publishing && !pending,
     refetchOnMount: 'always',
   });
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(pending?.body.reasonMd ?? '');
   const [saving, setSaving] = useState(false);
-  const [unknown, setUnknown] = useState(false);
+  const unknown = Boolean(pending);
   const [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
-  const attempt = useRef<{ body: IterationTransition; key: string } | null>(null);
+
   const risky = Boolean(preview.data && hasRisk(preview.data.risks));
-  const requiresReason = !publishing || risky;
+  const requiresReason = !publishing || risky || Boolean(pending?.body.reasonMd);
   const canSubmit =
     !saving &&
     (unknown ||
@@ -106,8 +135,8 @@ export function IterationActionDialog({
       ...(publishing && preview.data ? { riskHash: preview.data.riskHash } : {}),
       ...(publishing && risky ? { confirmRisk: true } : {}),
     };
-    const request = attempt.current ?? { body, key: crypto.randomUUID() };
-    attempt.current = request;
+    const request = pending ?? { body, key: crypto.randomUUID() };
+
     lock.current = true;
     setSaving(true);
     setError(null);
@@ -119,16 +148,12 @@ export function IterationActionDialog({
         request.body,
         request.key,
       );
+      onPending(null);
       onSaved(response);
       onOpenChange(false);
     } catch (cause) {
-      const rejected =
-        cause instanceof ApiError &&
-        cause.status !== null &&
-        cause.status >= 400 &&
-        cause.status < 500;
-      setUnknown(!rejected);
-      if (rejected) attempt.current = null;
+      const rejected = !isWriteOutcomeUnknown(cause);
+      onPending(rejected ? null : request);
       if (
         publishing &&
         cause instanceof ApiError &&
@@ -156,7 +181,7 @@ export function IterationActionDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!saving && !unknown) onOpenChange(open);
+        if (!saving) onOpenChange(open);
       }}
     >
       <DialogContent className="sm:max-w-lg">
@@ -170,7 +195,7 @@ export function IterationActionDialog({
               : '填写本次回退原因，操作将保留在阶段记录中。'}
           </DialogDescription>
         </DialogHeader>
-        {publishing && (
+        {publishing && !unknown && (
           <ScrollArea className="max-h-60">
             {preview.isFetching ? (
               <p className="text-sm text-muted-foreground">正在核对发布风险…</p>
@@ -185,7 +210,13 @@ export function IterationActionDialog({
                 </Button>
               </>
             ) : (
-              preview.data && <ReleaseRisks risks={preview.data.risks} />
+              preview.data && (
+                <ReleaseRisks
+                  tenantId={tenantId}
+                  projectId={projectId}
+                  risks={preview.data.risks}
+                />
+              )
             )}
           </ScrollArea>
         )}
@@ -209,10 +240,10 @@ export function IterationActionDialog({
           <Button
             type="button"
             variant="secondary"
-            disabled={saving || unknown}
+            disabled={saving}
             onClick={() => onOpenChange(false)}
           >
-            取消
+            {unknown ? '返回核对阶段记录' : '取消'}
           </Button>
           <Button
             type="button"

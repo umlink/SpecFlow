@@ -60,7 +60,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `groupBy`  | string                                                                                                                         |
 | `readOnly` | boolean                                                                                                                        |
 
-按 items/pageInfo 读取。needsClarification 表示关联需求需要澄清，不能据此擅自推进。选择任务后读 get-task/get-technical-plan。
+按 items/pageInfo 读取。needsClarification 表示关联需求存在尚未登记结论的问题；详情中按问题核对受影响的任务范围，不能据此擅自推进。选择任务后读 get-task/get-technical-plan。
 
 ## 失败与恢复
 

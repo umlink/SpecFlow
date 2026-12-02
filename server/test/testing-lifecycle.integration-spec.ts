@@ -171,7 +171,11 @@ describe('direct case execution', () => {
     const row = await createCase();
     expect(row.executionStatus).toBe('pending');
     const key = newId();
-    const body = { version: row.version, status: 'failed' };
+    const body = {
+      version: row.version,
+      status: 'failed',
+      summaryMd: '仅供审计角色复核的执行证据',
+    };
     const failed = await f.request(
       f.member,
       'POST',
@@ -182,6 +186,13 @@ describe('direct case execution', () => {
     expect(failed.statusCode, failed.body).toBe(200);
     const next = dto.testCaseResponse.parse(failed.json<unknown>());
     expect(next.executionStatus).toBe('failed');
+    const detailPath = `/test-cases/${row.id}`;
+    expect((await f.request(f.member, 'GET', detailPath)).json()).not.toHaveProperty(
+      'latestExecution',
+    );
+    expect((await f.request(f.leader, 'GET', detailPath)).json()).toMatchObject({
+      latestExecution: { summaryMd: body.summaryMd },
+    });
     const stale = await f.request(f.member, 'POST', `/test-cases/${row.id}/execution-status`, {
       version: 0,
       status: 'passed',

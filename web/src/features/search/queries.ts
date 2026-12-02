@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { retryReadFailure } from '@/lib/api/client';
-import { searchWorkspace } from './api';
+import { previewWorkspaceSearch, searchWorkspace } from './api';
 import type { SearchType } from './schemas';
 
 export const searchKeys = {
@@ -28,8 +28,8 @@ export const searchResultsQuery = (
 /** The command palette only ever needs the first page. */
 export const searchPreviewQuery = (tenantId: string, q: string, enabled: boolean) =>
   queryOptions({
-    queryKey: searchKeys.results(tenantId, q, undefined, 8),
-    queryFn: ({ signal }) => searchWorkspace(tenantId, { q, limit: 8 }, signal),
+    queryKey: ['tenant', tenantId, 'search-preview', q],
+    queryFn: ({ signal }) => previewWorkspaceSearch(tenantId, q, signal),
     enabled: enabled && q.trim().length > 0 && q.trim().length <= 100,
     staleTime: 10000,
     retry: retryReadFailure,

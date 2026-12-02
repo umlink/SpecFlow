@@ -73,6 +73,16 @@ export class IterationsService {
       taskCount,
     });
   }
+  async names(actor: Actor, tenantId: string, projectId: string) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.project(actor, tenantId, projectId, { tx });
+      const items = await tx.iterations.findMany({
+        where: { tenantId, projectId },
+        select: { id: true, name: true, status: true },
+      });
+      return { items };
+    });
+  }
   async list(
     actor: Actor,
     tenantId: string,

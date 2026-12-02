@@ -98,7 +98,7 @@ export class ExportsService {
     actor: Actor,
     tid: string,
     pid: string,
-    input: ExportInput,
+    input: ExportInput | { kind: 'xmind'; query: z.infer<typeof testCaseExportQuery> },
     after: string | null,
     createdBefore: Date,
   ): Promise<Row[]> {
@@ -111,8 +111,13 @@ export class ExportsService {
       const common = Prisma.sql`x.tenant_id=${tid} AND x.project_id=${pid} AND x.created_at<=${createdBefore} ${after ? Prisma.sql`AND x.id>${after}` : Prisma.empty}`;
       const context = { tx, actor, tid, pid, after, createdBefore, common };
       switch (input.kind) {
+        case 'xmind':
         case 'test-cases':
-          return this.testCaseBatch(context, input.query);
+          return this.testCaseBatch(
+            context,
+            input.query,
+            input.kind === 'xmind' ? 'xmind' : 'xlsx',
+          );
         case 'defects':
           return this.defectBatch(context, input.query);
         case 'time-entries':
@@ -127,6 +132,7 @@ export class ExportsService {
   private async testCaseBatch(
     { tx, tid, pid, after, createdBefore }: ExportBatchContext,
     q: z.infer<typeof testCaseExportQuery>,
+    format: 'xmind' | 'xlsx',
   ): Promise<Row[]> {
     const requirement = await tx.requirements.findFirst({
       where: { id: q.requirementId, tenantId: tid, projectId: pid },
@@ -198,7 +204,7 @@ export class ExportsService {
         row.createdAt.toISOString(),
         row.updatedAt.toISOString(),
       ];
-      if (cells.some((cell) => cell !== null && cell.length > 32767))
+      if (format === 'xlsx' && cells.some((cell) => cell !== null && cell.length > 32767))
         throw new BusinessError(
           413,
           'EXPORT_TOO_LARGE',
@@ -412,7 +418,7 @@ export class ExportsService {
           actor,
           tid,
           pid,
-          { kind: 'test-cases', query },
+          { kind: 'xmind', query },
           after,
           createdBefore,
         );
@@ -541,6 +547,15 @@ export class ExportsService {
         while (rows.length) {
           for (const row of rows) {
             if (stream?.destroyed) return;
+            if (
+              kind === 'test-cases' &&
+              row.cells.some((cell) => typeof cell === 'string' && cell.length > 32767)
+            )
+              throw new BusinessError(
+                413,
+                'EXPORT_TOO_LARGE',
+                'A test case exceeds the Excel cell text limit.',
+              );
             yield row.cells;
           }
           if (rows.length < q.limit) return;

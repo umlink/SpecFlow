@@ -312,7 +312,9 @@ describe('workbench and search real Fastify/MySQL', () => {
         else if (group === 'today') expect(row.dueDate, row.id).toBe(today);
         else
           expect(
-            row.dueDate && row.dueDate > today && row.dueDate <= shift(7).toISOString().slice(0, 10),
+            row.dueDate &&
+              row.dueDate > today &&
+              row.dueDate <= shift(7).toISOString().slice(0, 10),
             row.id,
           ).toBe(true);
       }
@@ -323,6 +325,15 @@ describe('workbench and search real Fastify/MySQL', () => {
       (await get('/my-tasks?limit=1&group=overdue&cursor=' + plain.pageInfo.nextCursor)).statusCode,
     ).toBe(400);
     expect((await get('/my-tasks?group=week')).statusCode).toBe(400);
+  });
+  it('returns the same first eight matches without totals in the command palette', async () => {
+    for (const term of ['敏捷', '敏']) {
+      const q = encodeURIComponent(term);
+      const full = searchResponseSchema.parse((await get('/search?q=' + q + '&limit=8')).json());
+      const preview = await get('/search/preview?q=' + q);
+      expect(preview.statusCode, preview.body).toBe(200);
+      expect(preview.json()).toEqual({ items: full.items });
+    }
   });
   it('uses real Chinese FULLTEXT with exact total and includes accessible archived content', async () => {
     const response = await get('/search?q=' + encodeURIComponent('敏捷') + '&limit=2');
@@ -455,4 +466,50 @@ describe('workbench and search real Fastify/MySQL', () => {
       data: { status: 'active' },
     });
   });
+});
+
+it('pages the remaining assigned requirements and per-group defects', async () => {
+  const ids = Array.from({ length: 7 }, () => newId());
+  try {
+    await db.requirements.createMany({
+      data: ids.map((id) => ({
+        id,
+        tenantId,
+        projectId: p1,
+        title: '分页需求',
+        code: fixtureCode('R'),
+        priority: 'P1',
+        createdBy: owner,
+        assigneeId: userId,
+      })),
+    });
+    await db.defects.createMany({
+      data: ids.map((id) => ({
+        id,
+        tenantId,
+        projectId: p1,
+        title: '分页缺陷',
+        code: fixtureCode('D'),
+        createdBy: owner,
+        reporterId: owner,
+        assigneeId: userId,
+        requirementId: requirement,
+      })),
+    });
+    const first = workbenchRequirementsResponseSchema.parse(
+      (await get('/workbench/requirements')).json(),
+    );
+    const tail = workbenchRequirementsResponseSchema.parse(
+      (await get('/workbench/requirements?offset=5')).json(),
+    );
+    expect(new Set([...first.items, ...tail.items].map((item) => item.id)).size).toBe(first.total);
+    const defects = workbenchDefectsResponseSchema.parse(
+      (await get('/workbench/defects?offset=5')).json(),
+    );
+    expect(defects.assigned.count).toBe(7);
+    expect(defects.assigned.items).toHaveLength(2);
+  } finally {
+    await db.defects.deleteMany({ where: { tenantId, id: { in: ids } } });
+    await db.requirements.deleteMany({ where: { tenantId, id: { in: ids } } });
+  }
 });

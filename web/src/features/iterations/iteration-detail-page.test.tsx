@@ -322,3 +322,25 @@ it('locks a pending start command so repeated clicks cannot dispatch twice', asy
   expect(api.transitionIteration).toHaveBeenCalledTimes(1);
   expect(start).toBeDisabled();
 });
+
+it('keeps a timed-out release request while the user reviews history', async () => {
+  vi.mocked(api.getIteration).mockResolvedValue(
+    iterationDetailFixture({ status: 'pending_release' }),
+  );
+  vi.mocked(api.previewIterationRelease).mockResolvedValue(releasePreviewFixture());
+  vi.mocked(api.transitionIteration)
+    .mockRejectedValueOnce(new ApiError(408, 408, 'Timeout'))
+    .mockResolvedValueOnce(iterationDetailFixture({ status: 'published', version: 1 }));
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '标记已发布' }));
+  await screen.findByText('FLOW-T-1 · 尚未完成');
+  fireEvent.change(screen.getByLabelText('风险说明（必填）'), { target: { value: '已检查' } });
+  fireEvent.click(screen.getByRole('button', { name: '确认已发布' }));
+  fireEvent.click(await screen.findByRole('button', { name: '知道了' }));
+  fireEvent.click(screen.getByRole('button', { name: '返回核对阶段记录' }));
+  fireEvent.click(await screen.findByRole('button', { name: '核对原阶段提交' }));
+  fireEvent.click(await screen.findByRole('button', { name: '重试原提交' }));
+  await waitFor(() => expect(api.transitionIteration).toHaveBeenCalledTimes(2));
+  const calls = vi.mocked(api.transitionIteration).mock.calls;
+  expect(calls[1]).toEqual(calls[0]);
+});

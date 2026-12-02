@@ -94,10 +94,15 @@ export function SearchCommand({
                 event.preventDefault();
                 setActive((index) => Math.max(index - 1, 0));
               } else if (event.key === 'Enter') {
-                const hit = hits[active];
+                if (event.nativeEvent.isComposing) return;
+                const term = value.trim();
+                if (!term) return;
+                const hit = term === debounced ? hits[active] : undefined;
                 if (hit) go(hit);
-                else if (debounced)
-                  void navigate(`${paths.search(tenantId)}?q=${encodeURIComponent(debounced)}`);
+                else {
+                  changeOpen(false);
+                  void navigate(`${paths.search(tenantId)}?q=${encodeURIComponent(term)}`);
+                }
               }
             }}
             placeholder="需求、任务或评论关键词"
@@ -106,11 +111,11 @@ export function SearchCommand({
           />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3">
-          {!debounced ? (
+          {!value.trim() ? (
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">
               输入关键词开始搜索；范围限当前组织中有权访问的项目。
             </p>
-          ) : query.isPending ? (
+          ) : value.trim() !== debounced || query.isPending ? (
             <div className="flex flex-col gap-2 p-1">
               {Array.from({ length: 3 }, (_, index) => (
                 <Skeleton key={index} className="h-12 w-full rounded-lg" />
@@ -182,13 +187,13 @@ export function SearchCommand({
         </div>
         <div className="flex shrink-0 items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
           <span>↑↓ 选择 · Enter 打开</span>
-          {debounced && (
+          {value.trim() && (
             <button
               type="button"
               className="underline underline-offset-4"
               onClick={() => {
                 changeOpen(false);
-                void navigate(`${paths.search(tenantId)}?q=${encodeURIComponent(debounced)}`);
+                void navigate(`${paths.search(tenantId)}?q=${encodeURIComponent(value.trim())}`);
               }}
             >
               查看全部结果

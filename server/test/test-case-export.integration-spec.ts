@@ -92,7 +92,7 @@ it('exports all requirement cases across batches with complete steps and literal
   expect(row?.getCell(2).value).toBe('=1+1');
   expect(row?.getCell(12).value).toBe('1. 打开页面\n2. 点击按钮');
   expect(row?.getCell(13).value).toBe('1. 显示页面内容\n2. 显示成功反馈');
-  expect(row?.getCell(9).value).toBe('验证中文内容');
+  expect(row?.getCell(11).value).toBe('已登录');
 });
 it('uses the same state, execution, method, priority and code filters as the list', async () => {
   const data = await sheet(
@@ -140,8 +140,19 @@ it('rejects project outsiders and requirements in a different project', async ()
 it('rejects overlong cells rather than truncating case contents', async () => {
   await f.db.testCases.update({
     where: { id: caseIds[0] },
-    data: { objectiveMd: 'a'.repeat(32768) },
+    data: { preconditionMd: 'a'.repeat(32768) },
   });
   const response = await f.request(f.member, 'GET', `${endpoint}?requirementId=${requirementId}`);
   expect(response.statusCode).toBe(413);
+  const xmind = await f.request(
+    f.member,
+    'GET',
+    `/exports/test-cases.xmind?requirementId=${requirementId}`,
+  );
+  expect(xmind.statusCode).toBe(200);
+  expect(
+    (await parseXmindCases(xmind.rawPayload)).some(
+      (item) => item.preconditionMd === 'a'.repeat(32768),
+    ),
+  ).toBe(true);
 });

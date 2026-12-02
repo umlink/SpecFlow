@@ -81,6 +81,7 @@ beforeEach(() => {
       total: 1,
       pageInfo: { nextCursor: null, hasMore: false },
     });
+  vi.mocked(iterations.listIterationNames).mockResolvedValue({ items: [iterationOption()] });
   vi.mocked(iterations.listIterations).mockResolvedValue({
     items: [iterationOption()],
     total: 1,

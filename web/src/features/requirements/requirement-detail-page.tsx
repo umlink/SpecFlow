@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { usePendingWrite } from '@/hooks/use-pending-write';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { requirementUnfinishedStatusValues } from '@/lib/work-item-definitions';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
@@ -54,7 +56,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Skeleton } from '@/components/ui/skeleton';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { uploadAttachment } from '@/features/work-items/api';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import {
@@ -196,11 +198,31 @@ function DetailError({
     </div>
   );
 }
+const requirementCommand = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('status'),
+    to: z.enum(['draft', 'confirmed', 'in_progress', 'done']),
+    confirm: z.boolean().optional(),
+  }),
+  z.object({ kind: z.literal('move'), iterationId: z.uuid().nullable() }),
+  z.object({ kind: z.literal('cancel') }),
+  z.object({ kind: z.literal('reopen'), to: z.enum(['draft', 'confirmed', 'in_progress']) }),
+  z.object({ kind: z.literal('delete') }),
+]);
+const pendingCommandSchema = z.object({
+  command: requirementCommand,
+  version: z.number().int(),
+  key: z.uuid(),
+});
 function RequirementDetailPageBody() {
   const { tenantId = '', projectId = '', requirementId = '' } = useParams();
   const queryClient = useQueryClient();
   const { canManage, canWrite, userId } = useProjectAccess(tenantId, projectId);
   const navigate = useNavigate();
+  const [pending, setPending] = usePendingWrite(
+    JSON.stringify([userId, tenantId, projectId, requirementId, 'requirement']),
+    pendingCommandSchema,
+  );
   const actionLock = useRef(false);
   const query = useQuery(requirementDetailQuery(tenantId, projectId, requirementId));
   const history = useQuery(requirementHistoryQuery(tenantId, projectId, requirementId));
@@ -251,6 +273,7 @@ function RequirementDetailPageBody() {
   const [commentDirty, setCommentDirty] = useState(false);
   const [commentSaving, setCommentSaving] = useState(false);
   const [acting, setActing] = useState(false);
+  const [fieldUncertain, setFieldUncertain] = useState(false);
   const [conflict, setConflict] = useState(false);
   const dirty =
     Boolean(editing) &&
@@ -286,7 +309,6 @@ function RequirementDetailPageBody() {
       () => undefined,
     );
   }
-  // Status commands are idempotent by current-state checks, so each click may use a fresh key.
   async function run(
     action: () => Promise<RequirementWriteResult>,
     fallback: string,
@@ -295,6 +317,7 @@ function RequirementDetailPageBody() {
     actionLock.current = true;
     setActing(true);
     setError(null);
+    setFieldUncertain(false);
     try {
       await cancelRequirementReads();
       const updated = await action();
@@ -302,67 +325,80 @@ function RequirementDetailPageBody() {
       setConflict(false);
       return updated;
     } catch (cause) {
-      setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
-      setError(`${fallback} ${message(cause, fallback)}`);
+      const uncertain = isWriteOutcomeUnknown(cause);
+      setFieldUncertain(uncertain);
+      setConflict(
+        uncertain ||
+          (cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT),
+      );
+      setError(uncertain ? '保存结果待核对，请加载最新需求确认。' : message(cause, fallback));
       return null;
     } finally {
       actionLock.current = false;
       setActing(false);
     }
   }
-  async function complete(): Promise<void> {
-    if (actionLock.current) return;
+  async function submitCommand(
+    command: z.infer<typeof requirementCommand>,
+    original?: z.infer<typeof pendingCommandSchema>,
+  ) {
+    if (actionLock.current || (pending && !original)) return;
+    const request = original ?? { command, version: requirement.version, key: crypto.randomUUID() };
+    const { version, key } = request;
+    const scope = [tenantId, projectId, requirementId] as const;
+    setFieldUncertain(false);
     actionLock.current = true;
     setActing(true);
     setError(null);
     try {
       await cancelRequirementReads();
-      const updated = await transitionRequirement(
-        tenantId,
-        projectId,
-        requirementId,
-        'done',
-        requirement.version,
-        {
-          idempotencyKey: crypto.randomUUID(),
-        },
-      );
-      await commitResult(updated);
+      let result: RequirementWriteResult;
+      switch (command.kind) {
+        case 'status':
+          result = await transitionRequirement(...scope, command.to, version, {
+            idempotencyKey: key,
+            ...(command.confirm ? { confirmCompletion: true } : {}),
+          });
+          break;
+        case 'move':
+          result = await moveRequirementIteration(...scope, command.iterationId, version, key);
+          break;
+        case 'cancel':
+          result = await cancelRequirement(...scope, version, key);
+          break;
+        case 'reopen':
+          result = await reopenRequirement(...scope, command.to, version, key);
+          break;
+        case 'delete':
+          await deleteRequirement(...scope, version, key);
+          setPending(null);
+          void invalidateRequirementScope(queryClient, tenantId, projectId, requirementId);
+          void navigate(returnPath ?? paths.project(tenantId, projectId) + '/requirements');
+          return;
+      }
+      setPending(null);
+      await commitResult(result);
+      setConflict(false);
     } catch (cause) {
-      if (cause instanceof ApiError && cause.code === serverErrorCodes.CONFIRMATION_REQUIRED) {
+      if (isWriteOutcomeUnknown(cause)) {
+        setPending(request);
+        setError('提交结果待确认，请核对最新需求或重试原提交。');
+        return;
+      }
+      setPending(null);
+      if (
+        command.kind === 'status' &&
+        command.to === 'done' &&
+        !command.confirm &&
+        cause instanceof ApiError &&
+        cause.code === serverErrorCodes.CONFIRMATION_REQUIRED
+      ) {
         await summary.refetch();
         setCompletionOpen(true);
         return;
       }
       setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
-      setError(message(cause, '标记完成未完成，请重试。'));
-    } finally {
-      actionLock.current = false;
-      setActing(false);
-    }
-  }
-  async function confirmComplete(): Promise<void> {
-    if (actionLock.current) return;
-    actionLock.current = true;
-    setActing(true);
-    setCompletionOpen(false);
-    try {
-      await cancelRequirementReads();
-      const updated = await transitionRequirement(
-        tenantId,
-        projectId,
-        requirementId,
-        'done',
-        requirement.version,
-        {
-          confirmCompletion: true,
-          idempotencyKey: crypto.randomUUID(),
-        },
-      );
-      await commitResult(updated);
-    } catch (cause) {
-      setConflict(cause instanceof ApiError && cause.code === serverErrorCodes.VERSION_CONFLICT);
-      setError(message(cause, '标记完成未完成，请重试。'));
+      setError(message(cause, '需求操作未完成。'));
     } finally {
       actionLock.current = false;
       setActing(false);
@@ -383,7 +419,8 @@ function RequirementDetailPageBody() {
   const currentIterationName = (iterations.data?.items ?? []).find(
     (item) => item.id === requirement.iterationId,
   )?.name;
-  const attributeDisabled = !canWrite || archived || Boolean(editing) || acting || saving;
+  const attributeDisabled =
+    !canWrite || archived || Boolean(editing) || Boolean(pending) || acting || saving;
   const taskCounts = summary.data?.counts;
   const totalTasks = taskCounts
     ? taskCounts.todo + taskCounts.in_progress + taskCounts.blocked + taskCounts.done
@@ -391,7 +428,8 @@ function RequirementDetailPageBody() {
   const needsManualTask =
     requirement.status === 'confirmed' && Boolean(taskCounts) && totalTasks === 0;
   const canComplete = actions.canComplete && !archived;
-  const editDisabled = !canWrite || archived || Boolean(editing) || acting || saving;
+  const editDisabled =
+    !canWrite || archived || Boolean(editing) || Boolean(pending) || acting || saving;
   function beginEdit(target: EditTarget): void {
     if (editDisabled) return;
     const initial = {
@@ -699,26 +737,15 @@ function RequirementDetailPageBody() {
               {actions.transitions.map((value) => (
                 <DropdownMenuItem
                   key={value}
-                  onClick={() =>
-                    void run(
-                      () =>
-                        transitionRequirement(
-                          tenantId,
-                          projectId,
-                          requirementId,
-                          value,
-                          requirement.version,
-                          { idempotencyKey: crypto.randomUUID() },
-                        ),
-                      `拟将状态设为 ${requirementStatusLabels[value]}，尚未保存。`,
-                    )
-                  }
+                  onClick={() => void submitCommand({ kind: 'status', to: value })}
                 >
                   <StatusBadge status={value} label={requirementStatusLabels[value]} />
                 </DropdownMenuItem>
               ))}
               {canComplete && (
-                <DropdownMenuItem onClick={() => void complete()}>
+                <DropdownMenuItem
+                  onClick={() => void submitCommand({ kind: 'status', to: 'done' })}
+                >
                   <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
                   标记完成
                 </DropdownMenuItem>
@@ -738,18 +765,7 @@ function RequirementDetailPageBody() {
             }
             onChange={(value) => {
               if (value === (requirement.iterationId ?? null)) return;
-              void run(
-                () =>
-                  moveRequirementIteration(
-                    tenantId,
-                    projectId,
-                    requirementId,
-                    value,
-                    requirement.version,
-                    crypto.randomUUID(),
-                  ),
-                `拟将迭代设为 ${value ? (currentIterationName ?? '所选迭代') : '未规划'}，尚未保存。`,
-              );
+              void submitCommand({ kind: 'move', iterationId: value });
             }}
           />
           {requirement.status === 'in_progress' && !requirement.iterationId && (
@@ -829,7 +845,24 @@ function RequirementDetailPageBody() {
             <AlertDescription>业务内容只读；如需修改请先恢复项目。</AlertDescription>
           </Alert>
         )}
-        <FeedbackDialog message={error} onClose={() => setError(null)} />
+        {pending && (
+          <div className="flex gap-2">
+            <Button variant="secondary" disabled={acting} onClick={() => void query.refetch()}>
+              核对最新需求
+            </Button>
+            <Button
+              disabled={acting || !canWrite || archived}
+              onClick={() => void submitCommand(pending.command, pending)}
+            >
+              重试原提交
+            </Button>
+          </div>
+        )}
+        <FeedbackDialog
+          type={pending || fieldUncertain ? 'warning' : 'error'}
+          message={error}
+          onClose={() => setError(null)}
+        />
         {validationError && (
           <p role="alert" className="text-sm text-destructive">
             {validationError}
@@ -1139,7 +1172,10 @@ function RequirementDetailPageBody() {
         }
         message={completionOpen ? completionMessage : null}
         onClose={() => setCompletionOpen(false)}
-        onConfirm={() => void confirmComplete()}
+        onConfirm={() => {
+          setCompletionOpen(false);
+          void submitCommand({ kind: 'status', to: 'done', confirm: true });
+        }}
         confirmLabel="确认完成需求"
         cancelLabel="返回处理任务"
         pending={acting}
@@ -1158,17 +1194,7 @@ function RequirementDetailPageBody() {
         onClose={() => setCancelOpen(false)}
         onConfirm={() => {
           setCancelOpen(false);
-          void run(
-            () =>
-              cancelRequirement(
-                tenantId,
-                projectId,
-                requirementId,
-                requirement.version,
-                crypto.randomUUID(),
-              ),
-            '取消需求未完成，请重试。',
-          );
+          void submitCommand({ kind: 'cancel' });
         }}
       />
       <Dialog open={reopenOpen} onOpenChange={setReopenOpen}>
@@ -1189,18 +1215,7 @@ function RequirementDetailPageBody() {
                 variant="secondary"
                 onClick={() => {
                   setReopenOpen(false);
-                  void run(
-                    () =>
-                      reopenRequirement(
-                        tenantId,
-                        projectId,
-                        requirementId,
-                        target,
-                        requirement.version,
-                        crypto.randomUUID(),
-                      ),
-                    '重开需求未完成，请重试。',
-                  );
+                  void submitCommand({ kind: 'reopen', to: target });
                 }}
               >
                 重开为{requirementStatusLabels[target]}
@@ -1223,20 +1238,7 @@ function RequirementDetailPageBody() {
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => {
           setDeleteOpen(false);
-          void run(
-            () =>
-              deleteRequirement(
-                tenantId,
-                projectId,
-                requirementId,
-                requirement.version,
-                crypto.randomUUID(),
-              ).then(() => requirement),
-            '删除需求未完成，请重试。',
-          ).then((deleted) => {
-            if (deleted)
-              void navigate(returnPath ?? paths.project(tenantId, projectId) + '/requirements');
-          });
+          void submitCommand({ kind: 'delete' });
         }}
       />
     </div>

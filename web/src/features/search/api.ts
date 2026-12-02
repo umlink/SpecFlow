@@ -24,3 +24,14 @@ export function searchWorkspace(
     searchResultSchema,
   );
 }
+
+export function previewWorkspaceSearch(tenantId: string, q: string, signal: AbortSignal) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/search/preview', {
+        params: { path: { tenantId }, query: { q } },
+        signal,
+      }),
+    searchResultSchema.pick({ items: true }),
+  );
+}

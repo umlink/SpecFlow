@@ -806,6 +806,17 @@ function ScopedDetail({
                 </p>
               )
             )}
+            {query.data.latestExecution && (
+              <section className="space-y-1 text-sm">
+                <h3 className="font-medium">最近一次正式执行</h3>
+                <time dateTime={query.data.latestExecution.at}>
+                  {new Date(query.data.latestExecution.at).toLocaleString()}
+                </time>
+                <p className="whitespace-pre-wrap wrap-break-word">
+                  {query.data.latestExecution.summaryMd ?? '本次未填写执行摘要。'}
+                </p>
+              </section>
+            )}
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
               <span className="shrink-0 text-muted-foreground">需求：</span>
               {requirement.isError ? (

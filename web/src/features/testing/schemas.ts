@@ -43,6 +43,7 @@ export const testCaseSummarySchema = z.object({
   updatedAt: instant,
 });
 export const testCaseSchema = testCaseSummarySchema.extend({
+  latestExecution: z.object({ at: z.iso.datetime(), summaryMd: z.string().nullable() }).optional(),
   smokeNote: z.string().nullable(),
   basisText: z.string().nullable(),
   preconditionMd: z.string().nullable(),

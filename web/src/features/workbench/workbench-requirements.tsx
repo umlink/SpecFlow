@@ -1,3 +1,4 @@
+import { WorkbenchPageButtons } from './workbench-page-buttons';
 import { TruncatedText } from '@/components/common/truncated-text';
 import { useMemo } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -10,11 +11,17 @@ import type { DetailTarget, WorkbenchRequirements as WorkbenchRequirementsData }
 
 type Requirement = WorkbenchRequirementsData['items'][number];
 export function WorkbenchRequirements({
+  offset,
+  onPage,
+  total,
   data,
   tenantId,
   timezone,
   onOpen,
 }: {
+  total: number;
+  offset: number;
+  onPage: (offset: number) => void;
   data?: WorkbenchRequirementsData;
   tenantId: string;
   timezone: string;
@@ -98,9 +105,10 @@ export function WorkbenchRequirements({
         fitContent
         footer={
           data && (
-            <span>
-              显示最近更新的前 {data.items.length} 项，共 {data.total} 项
-            </span>
+            <div className="flex items-center gap-3">
+              <span>共 {total} 项</span>
+              <WorkbenchPageButtons offset={offset} total={total} onPage={onPage} />
+            </div>
           )
         }
         emptyState={

@@ -41,7 +41,7 @@ const splitWorkbenchQuery = <TData>(
   queryOptions({
     queryKey,
     queryFn: ({ signal }) => queryFn(signal),
-    gcTime: 0,
+    gcTime: 15000,
     staleTime: 15000,
     retry: retryReadFailure,
   });
@@ -49,13 +49,13 @@ export const workbenchOverviewQuery = (tenantId: string) =>
   splitWorkbenchQuery(workbenchKeys.overview(tenantId), (signal) =>
     getWorkbenchOverview(tenantId, signal),
   );
-export const workbenchRequirementsQuery = (tenantId: string) =>
-  splitWorkbenchQuery(workbenchKeys.requirements(tenantId), (signal) =>
-    getWorkbenchRequirements(tenantId, signal),
+export const workbenchRequirementsQuery = (tenantId: string, offset = 0) =>
+  splitWorkbenchQuery([...workbenchKeys.requirements(tenantId), offset], (signal) =>
+    getWorkbenchRequirements(tenantId, signal, offset),
   );
-export const workbenchDefectsQuery = (tenantId: string) =>
-  splitWorkbenchQuery(workbenchKeys.defects(tenantId), (signal) =>
-    getWorkbenchDefects(tenantId, signal),
+export const workbenchDefectsQuery = (tenantId: string, offset = 0) =>
+  splitWorkbenchQuery([...workbenchKeys.defects(tenantId), offset], (signal) =>
+    getWorkbenchDefects(tenantId, signal, offset),
   );
 export const workbenchRecentQuery = (tenantId: string) =>
   splitWorkbenchQuery(workbenchKeys.recent(tenantId), (signal) =>

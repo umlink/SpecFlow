@@ -30,6 +30,8 @@ const rowSchema = z.object({
   projectId: z.string(),
   documentType: notificationDocumentType,
   documentId: z.string(),
+  parentType: z.enum(['requirement', 'task', 'defect']).nullable(),
+  parentId: z.string().nullable(),
   readAt: z.date().nullable(),
   createdAt: z.date(),
 });
@@ -59,7 +61,7 @@ export class NotificationReadsService {
       const rows = z.array(rowSchema).parse(
         await tx.$queryRaw`
         SELECT /*+ MAX_EXECUTION_TIME(1500) */ n.id,n.type,n.title_snapshot AS title,n.body_snapshot AS body,
-          n.project_id AS projectId,n.document_type AS documentType,n.document_id AS documentId,
+          n.project_id AS projectId,n.document_type AS documentType,n.document_id AS documentId,c.document_type AS parentType,c.document_id AS parentId,
           n.read_at AS readAt,n.created_at AS createdAt,
           (n.source_deleted_at IS NULL AND EXISTS(
             SELECT 1 FROM project_members pm INNER JOIN projects p ON p.id=pm.project_id AND p.tenant_id=pm.tenant_id
@@ -74,7 +76,7 @@ export class NotificationReadsService {
               (d.document_type='defect' AND EXISTS(SELECT 1 FROM defects parent WHERE parent.id=d.document_id AND parent.tenant_id=d.tenant_id AND parent.project_id=d.project_id))
             )))
           )) AS available
-        FROM notifications n WHERE ${filters}
+        FROM notifications n LEFT JOIN comments c ON n.document_type='comment' AND c.id=n.document_id AND c.project_id=n.project_id AND c.tenant_id=n.tenant_id WHERE ${filters}
         ${cursor ? Prisma.sql`AND (n.created_at<${cursor.at} OR (n.created_at=${cursor.at} AND n.id<${cursor.id}))` : Prisma.empty}
         ORDER BY n.created_at DESC,n.id DESC LIMIT ${query.limit + 1}`,
       );
@@ -95,6 +97,9 @@ export class NotificationReadsService {
                 projectId: row.projectId,
                 documentType: row.documentType,
                 documentId: row.documentId,
+                ...(row.parentType && row.parentId
+                  ? { parent: { documentType: row.parentType, documentId: row.parentId } }
+                  : {}),
               }
             : null,
           readAt: row.readAt?.toISOString() ?? null,

@@ -169,3 +169,7 @@ export const testCaseList = z.strictObject({
   total: z.number().int().nonnegative(),
   pageInfo: z.strictObject({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
 });
+
+export const webTestCaseDetail = testCaseResponse.extend({
+  latestExecution: z.object({ at: z.iso.datetime(), summaryMd: z.string().nullable() }).optional(),
+});

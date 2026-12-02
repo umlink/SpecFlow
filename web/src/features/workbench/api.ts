@@ -50,11 +50,12 @@ export function getWorkbenchOverview(
 export function getWorkbenchRequirements(
   tenantId: string,
   signal: AbortSignal,
+  offset = 0,
 ): Promise<WorkbenchRequirements> {
   return readApi(
     () =>
       apiClient.GET('/api/tenants/{tenantId}/workbench/requirements', {
-        params: { path: { tenantId } },
+        params: { path: { tenantId }, query: { offset } },
         signal,
       }),
     workbenchRequirementsSchema,
@@ -63,11 +64,12 @@ export function getWorkbenchRequirements(
 export function getWorkbenchDefects(
   tenantId: string,
   signal: AbortSignal,
+  offset = 0,
 ): Promise<WorkbenchDefects> {
   return readApi(
     () =>
       apiClient.GET('/api/tenants/{tenantId}/workbench/defects', {
-        params: { path: { tenantId } },
+        params: { path: { tenantId }, query: { offset } },
         signal,
       }),
     workbenchDefectsSchema,

@@ -69,3 +69,7 @@ export const iterationListResponse = z.strictObject({
 });
 export type IterationCreate = z.infer<typeof iterationCreateSchema>;
 export type IterationPatch = z.infer<typeof iterationPatchSchema>;
+
+export const iterationNamesResponse = z.strictObject({
+  items: z.array(z.strictObject({ id: z.uuid(), name: z.string(), status: iterationStatus })),
+});

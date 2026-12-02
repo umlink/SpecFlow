@@ -22,6 +22,9 @@ export const searchQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(100),
   type: searchTypeSchema.optional(),
 });
+export const workbenchPageQuery = z.strictObject({
+  offset: z.coerce.number().int().min(0).max(2147483647).default(0),
+});
 export const workbenchQuerySchema = z.strictObject({});
 const project = z.strictObject({ id: z.uuid(), name: z.string() });
 export const myTaskSchema = z.strictObject({

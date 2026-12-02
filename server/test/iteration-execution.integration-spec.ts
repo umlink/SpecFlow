@@ -190,10 +190,33 @@ describe('parallel iterations, release and burndown', () => {
       iterationId: first.id,
       status: 'done',
     });
+    const names = await f.request(f.member, 'GET', '/iterations/names');
+    expect(
+      names
+        .json<{ items: { id: string; name: string; status: string }[] }>()
+        .items.find((row) => row.id === first.id),
+    ).toMatchObject({ id: first.id, status: 'published' });
     const records = await f.request(f.member, 'GET', `/iterations/${first.id}/history`);
     expect(records.statusCode, records.body).toBe(200);
     const history = dto.iterationHistory.parse(records.json<unknown>());
     expect(history.items.filter((item) => item.to === 'published')).toHaveLength(1);
+    const historySummary = await f.request(
+      f.member,
+      'GET',
+      `/iterations/${first.id}/history?summary=true`,
+    );
+    expect(dto.iterationHistory.parse(historySummary.json()).items[0]).toMatchObject({
+      to: 'published',
+      risks: null,
+    });
+    const record = history.items[0];
+    if (!record) throw new Error('Missing published history');
+    const selected = await f.request(
+      f.member,
+      'GET',
+      `/iterations/${first.id}/history?recordId=${record.id}`,
+    );
+    expect(dto.iterationHistory.parse(selected.json()).items).toEqual([record]);
     expect(history.items[0]).toMatchObject({
       to: 'published',
       reasonMd: 'Known issue',

@@ -322,6 +322,12 @@ describe('notification HTTP/DB and durable reminder rules', () => {
       where: { projectId_userId: { projectId: pid, userId: member } },
       data: { status: 'active' },
     });
+    list = notificationListSchema.parse((await http('GET', '/notifications')).json<unknown>());
+    expect(list.items.find((row) => row.id === comment)?.target).toMatchObject({
+      documentType: 'comment',
+      documentId: cid,
+      parent: { documentType: 'task', documentId: tid },
+    });
     await db.tasks.delete({ where: { id: tid } });
     list = notificationListSchema.parse((await http('GET', '/notifications')).json<unknown>());
     expect(list.items.find((row) => row.id === comment)).toMatchObject({

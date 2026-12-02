@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   defectCiCallback,
   defectQuery,
+  defectResponse,
   defectTransition,
   defectScene,
   defectCategory,
@@ -19,6 +20,7 @@ export const getDefectContextInput = z.strictObject({
   projectId: z.uuid(),
   defectId: z.uuid(),
 });
+export const developerDefectContextResponse = defectResponse.extend({ readOnly: z.boolean() });
 export const updateMyDefectWorkInput = defectTransition.extend({
   to: defectStatus.exclude(['closed']),
   projectId: z.uuid(),

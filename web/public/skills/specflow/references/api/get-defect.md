@@ -31,7 +31,7 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 ## 调用前
 
-明确缺陷时直接查详情；自动修复先核对当前仍分配给本人和目标仓库匹配。开发者 REST 的字段更新、状态和修复回写均要求当前负责人是本人；仅为报告人或项目管理者不能绕过。只读详情沿项目访问规则，不等于取得修复授权。
+明确缺陷时直接查详情。执行修复前核对 `readOnly=false`，当前负责人、状态及目标仓库也须符合本次修复范围。开发者 REST 的字段更新、状态和修复回写均要求当前负责人是本人。每次写入仍由服务端重验。
 
 ## 请求字段
 
@@ -51,6 +51,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `projectId`           | string (uuid)                                                                                       |
 | `title`               | string                                                                                              |
 | `status`              | string                                                                                              |
+| `readOnly`            | boolean。归档项目、其他人负责或未分配，以及待复测或已关闭时为 true。                                   |
 | `resolution`          | string / null                                                                                       |
 | `scene`               | string；`online`（线上）/ `offline`（线下）                                                         |
 | `severity`            | string                                                                                              |
@@ -79,4 +80,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerDefectContext; sha256: 13e72cff9bb18810fda7681afe6b547e6b3fb070d2892593025c4412b313f0bd; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerDefectContext; sha256: 94a419e934b6587a941624ddd039e9a42351af0bc853f50d3c5a0cccfcd5a697; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

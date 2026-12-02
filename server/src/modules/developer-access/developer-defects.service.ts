@@ -128,8 +128,17 @@ export class DeveloperDefectsService {
     });
   }
 
-  get(actor: Actor, input: { projectId: string; defectId: string }) {
-    return this.defects.get(actor, this.tenant(actor), input.projectId, input.defectId);
+  async get(actor: Actor, input: { projectId: string; defectId: string }) {
+    const tenantId = this.tenant(actor);
+    const defect = await this.defects.get(actor, tenantId, input.projectId, input.defectId);
+    const scope = await this.access.project(actor, tenantId, input.projectId);
+    return {
+      ...defect,
+      readOnly:
+        scope.project.status !== 'active' ||
+        defect.assignee?.id !== actor.userId ||
+        !openDefectStatuses.includes(defect.status),
+    };
   }
 
   async update(actor: Actor, input: UpdateMyDefectWorkInput, origin?: 'developer-rest') {

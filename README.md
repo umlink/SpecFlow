@@ -1,10 +1,23 @@
-# SpecFlow
+<h1 align="center">SpecFlow</h1>
 
-**可自托管的研发协作平台，支持从需求到交付的编码助手工作流。**
+<p align="center"><strong>可自托管的研发协作平台，支持从需求到交付的编码助手工作流。</strong></p>
+
+<p align="center">
+  <a href="#specflow-skill-工作流"><img src="docs/assets/readme/specflow-skill.svg" alt="SpecFlow Skill 5.2.1"></a>
+  <a href="#本地启动"><img src="docs/assets/readme/nodejs.svg" alt="Node.js 22.23.4"></a>
+  <a href="#本地启动"><img src="docs/assets/readme/pnpm.svg" alt="pnpm 10.33.4"></a>
+  <a href="deploy/README.md"><img src="docs/assets/readme/docker-compose.svg" alt="Docker Compose 部署"></a>
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#specflow-skill-工作流">SpecFlow Skill 工作流</a> ·
+  <a href="#部署与运行">部署与运行</a> ·
+  <a href="#开发指南">开发指南</a> ·
+  <a href="#文档导航">文档导航</a>
+</p>
 
 产品、开发和测试在同一项目中管理需求、PRD、任务、迭代、用例、缺陷和工时。SpecFlow Skills 让编码助手读取当前需求和采用的资料，在目标代码仓库执行已授权的工作，再把技术方案、验证结果和交付记录写回平台。
-
-[快速开始](#快速开始) · [SpecFlow Skill 工作流](#specflow-skill-工作流) · [部署与运行](#部署与运行) · [开发指南](#开发指南) · [文档导航](#文档导航)
 
 ## 核心能力
 

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scopedFixture, type ScopedFixture } from './support/scoped-fixture.js';
+import { fixtureCode } from './support/business-code.js';
 import { newId } from '../src/common/utils/id.js';
 import { requestHash } from '../src/common/utils/idempotency.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
@@ -7,6 +8,10 @@ import { sessionResponse } from '../src/modules/developer-access/developer-rest.
 import * as cases from '../src/modules/testing/dto/testing.dto.js';
 import { taskResponse } from '../src/modules/tasks/dto/tasks.dto.js';
 import { defectResponse } from '../src/modules/defects/dto/defects.dto.js';
+import { developerDefectContextResponse } from '../src/modules/developer-access/developer-defects.dto.js';
+import { requirementResponse } from '../src/modules/requirements/dto/requirements.dto.js';
+import { sourceSnapshotResponse } from '../src/modules/requirements/dto/requirement-changes.dto.js';
+import { businessModuleList } from '../src/modules/requirements/dto/business-modules.dto.js';
 
 let f: ScopedFixture;
 let member: string, manager: string, outsider: string;
@@ -72,7 +77,7 @@ beforeAll(async () => {
       id: requirementId,
       tenantId: f.tenantId,
       projectId: f.projectId,
-      code: 'SCOPED-R-1',
+      code: fixtureCode('R'),
       title: '独立进入测试',
       acceptanceCriteriaMd: basisText,
       priority: 'P2',
@@ -114,21 +119,65 @@ afterAll(async () => {
 });
 
 describe('developer work item maintenance', () => {
-  it('reads case generation sources with the same developer session as requirement context', async () => {
-    for (const path of [
-      'requirements/context',
-      'requirements/sources/query',
-      'requirements/business-modules/query',
-      'test-cases/query',
-    ]) {
-      const result = await post(
-        path,
-        path === 'test-cases/query'
-          ? { projectId: f.projectId, query: { requirementId } }
-          : { projectId: f.projectId, requirementId },
-      );
-      expect(result.statusCode, path + ' ' + result.body).toBe(200);
-    }
+  it('creates the first business module and case using the same developer session as the source reads', async () => {
+    const created = await f.request(f.member, 'POST', '/requirements', {
+      title: '首次生成测试用例',
+      acceptanceCriteriaMd: basisText,
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const requirement = requirementResponse.parse(created.json<unknown>());
+    const locator = { projectId: f.projectId, requirementId: requirement.id };
+    const context = await post('requirements/context', { ...locator, includeRelatedTasks: false });
+    expect(context.statusCode, context.body).toBe(200);
+    const snapshot = await post('requirements/sources/query', locator);
+    expect(snapshot.statusCode, snapshot.body).toBe(200);
+    const baseline = sourceSnapshotResponse.parse(snapshot.json<unknown>());
+    expect(baseline.requirement?.acceptanceCriteriaMd).toBe(basisText);
+    const casesBefore = await post('test-cases/query', {
+      projectId: f.projectId,
+      query: { requirementId: requirement.id },
+    });
+    expect(casesBefore.statusCode, casesBefore.body).toBe(200);
+    expect(cases.testCaseList.parse(casesBefore.json<unknown>()).items).toEqual([]);
+
+    const getModules = async () => {
+      const response = await post('requirements/business-modules/query', locator);
+      expect(response.statusCode, response.body).toBe(200);
+      return businessModuleList.parse(response.json<unknown>());
+    };
+    const empty = await getModules();
+    expect(empty.items).toEqual([]);
+    const added = await post('requirements/business-modules', {
+      ...locator,
+      version: empty.version,
+      sourceVersion: empty.sourceVersion,
+      prdVersion: empty.prdVersion,
+      names: ['权限验证'],
+      idempotencyKey: newId(),
+    });
+    expect(added.statusCode, added.body).toBe(200);
+    const modules = await getModules();
+    const module = modules.items[0];
+    if (!module) throw new Error('Missing confirmed module');
+    const saved = await createCase({
+      ...locator,
+      data: { ...caseInput, businessModuleId: module.id, basisText },
+      sources: {
+        requirementVersion: modules.sourceVersion,
+        prdVersion: modules.prdVersion,
+        modulesVersion: modules.version,
+        snapshotId: baseline.snapshotId,
+      },
+    });
+    const read = await post('test-cases/context', { projectId: f.projectId, caseId: saved.id });
+    expect(read.statusCode, read.body).toBe(200);
+    expect(cases.testCaseResponse.parse(read.json<unknown>())).toMatchObject({
+      id: saved.id,
+      requirementId: requirement.id,
+      sourceSnapshotId: baseline.snapshotId,
+      basisText,
+      businessModule: { id: module.id },
+    });
   });
   it('records confirmed clarifications with requirement changes and rejects stale confirmation', async () => {
     const id = newId();
@@ -137,7 +186,7 @@ describe('developer work item maintenance', () => {
         id,
         tenantId: f.tenantId,
         projectId: f.projectId,
-        code: 'SCOPED-R-2',
+        code: fixtureCode('R'),
         title: 'Clarification',
         priority: 'P2',
         status: 'confirmed',
@@ -237,9 +286,18 @@ describe('developer work item maintenance', () => {
     expect(updated.statusCode, updated.body).toBe(200);
     const next = cases.testCaseResponse.parse(updated.json<unknown>());
     expect(next.steps).toEqual(row.steps);
-    const execution = target(next, {
+    const started = await post(
+      'test-cases/execution-status',
+      target(next, {
+        data: { version: next.version, status: 'pending', summaryMd: '开始验证 API 查询。' },
+      }),
+    );
+    expect(started.statusCode, started.body).toBe(200);
+    const start = cases.testCaseResponse.parse(started.json<unknown>());
+    expect(start.executionStatus).toBe('pending');
+    const execution = target(start, {
       data: {
-        version: next.version,
+        version: start.version,
         status: 'passed',
         summaryMd: 'API 查询返回目标对象，身份与版本符合预期。',
       },
@@ -251,11 +309,16 @@ describe('developer work item maintenance', () => {
     const audit = await f.db.auditLogs.findMany({
       where: { objectId: row.id, action: 'test_case.execution' },
     });
-    expect(audit).toHaveLength(1);
-    expect(audit[0]?.metadata).toMatchObject({
-      status: 'passed',
-      summaryMd: 'API 查询返回目标对象，身份与版本符合预期。',
-    });
+    expect(audit).toHaveLength(2);
+    expect(audit.map((entry) => entry.metadata)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ status: 'pending', summaryMd: '开始验证 API 查询。' }),
+        expect.objectContaining({
+          status: 'passed',
+          summaryMd: 'API 查询返回目标对象，身份与版本符合预期。',
+        }),
+      ]),
+    );
     const read = await post('test-cases/context', { projectId: f.projectId, caseId: row.id });
     const current = cases.testCaseResponse.parse(read.json<unknown>());
     expect(current).toMatchObject({
@@ -458,6 +521,85 @@ describe('developer work item maintenance', () => {
       category: change.data.category,
     });
   });
+  it('reads, resumes and reports a copied defect while leaving closure to manual retest', async () => {
+    const sourceCase = await createCase();
+    const created = await post('defects', {
+      projectId: f.projectId,
+      data: {
+        title: '复制缺陷处理',
+        requirementId,
+        category: 'FUNCTIONAL',
+        sourceTestCaseId: sourceCase.id,
+      },
+      idempotencyKey: newId(),
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const issue = defectResponse.parse(created.json<unknown>());
+    const locator = { projectId: f.projectId, defectId: issue.id };
+    const read = async (token = member) => {
+      const response = await post('defects/context', locator, token);
+      expect(response.statusCode, response.body).toBe(200);
+      return developerDefectContextResponse.parse(response.json<unknown>());
+    };
+    const transition = async (version: number, to: string, extra = {}) => {
+      const response = await post('defects/state', {
+        ...locator,
+        version,
+        to,
+        idempotencyKey: newId(),
+        ...extra,
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return defectResponse.parse(response.json<unknown>());
+    };
+    const detail = await read();
+    expect(detail).toMatchObject({ readOnly: false, source: { testCaseId: sourceCase.id } });
+    expect((await read(manager)).readOnly).toBe(true);
+    const started = await transition(detail.version, 'in_progress');
+    await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
+    try {
+      expect(await read()).toMatchObject({ status: 'in_progress', readOnly: true });
+    } finally {
+      await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'active' } });
+    }
+    const waiting = await transition(started.version, 'waiting_design', {
+      resolution: 'design_change_required',
+    });
+    const resumed = await transition(waiting.version, 'in_progress');
+    const report = {
+      ...locator,
+      version: resumed.version,
+      result: 'fix_available',
+      summaryMd: '使用测试库记录同场景的修复证据。',
+      checks: [{ name: '修复后验证', status: 'passed' }],
+      idempotencyKey: newId(),
+    };
+    expect((await post('defects/fix', { ...report, checks: [] })).statusCode).toBe(400);
+    const fixed = await post('defects/fix', report);
+    expect(fixed.statusCode, fixed.body).toBe(200);
+    const retest = await read();
+    expect(retest).toMatchObject({
+      status: 'ready_for_retest',
+      resolution: 'fixed',
+      readOnly: true,
+    });
+    const close = { version: retest.version, to: 'closed' };
+    expect(
+      (await post('defects/state', { ...locator, ...close, idempotencyKey: newId() })).statusCode,
+    ).toBe(400);
+    const closed = await f.request(f.member, 'POST', `/defects/${issue.id}/transition`, close);
+    expect(closed.statusCode, closed.body).toBe(200);
+    expect((await read()).status).toBe('closed');
+    const caseAfter = await post('test-cases/context', {
+      projectId: f.projectId,
+      caseId: sourceCase.id,
+    });
+    expect(caseAfter.statusCode, caseAfter.body).toBe(200);
+    expect(cases.testCaseResponse.parse(caseAfter.json<unknown>()).executionStatus).toBe(
+      sourceCase.executionStatus,
+    );
+  });
+
   it('renames a module without changing its identity or linked cases', async () => {
     const row = await createCase();
     const result = await post('requirements/business-modules/update', {

@@ -35,7 +35,7 @@ it('shows a check and copied label for three seconds after the latest successful
   expect(button).toHaveTextContent('已复制');
   await act(() => vi.advanceTimersByTime(1));
   expect(button).toHaveTextContent('复制给 AI');
-  expect(button.querySelector('.lucide-copy')).toBeInTheDocument();
+  expect(button.querySelector('.lucide-sparkles')).toBeInTheDocument();
 });
 it('copies the request only on click and clears success when the object changes', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);

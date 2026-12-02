@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="159" height="24" viewBox="0 0 159 24" role="img" aria-label="Deploy: Docker Compose">
+  <title>Deploy: Docker Compose</title>
+  <rect width="54" height="24" fill="#242C3A"/>
+  <rect x="54" width="105" height="24" fill="#1762AA"/>
+  <g fill="#FFFFFF" font-family="Verdana, Geneva, sans-serif" font-size="11" text-anchor="middle">
+    <text x="27" y="16">Deploy</text>
+    <text x="106.5" y="16">Docker Compose</text>
+  </g>
+</svg>

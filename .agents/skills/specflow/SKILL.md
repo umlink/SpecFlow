@@ -2,16 +2,16 @@
 name: specflow
 description: SpecFlow 总入口，选择初始化、登录、分析或维护需求与 PRD、规划任务、生成或执行测试用例、执行本人任务或修复缺陷；也用于查看版本、检查更新、只读查看状态和退出当前项目登录。
 metadata:
-  version: 5.2.0
+  version: 5.2.1
 ---
 
-版本：`5.2.0`。
+版本：`5.2.1`。
 
 # SpecFlow
 
 按 [执行边界](references/execution.md#按需读取与复用) 只读当前分支所需说明；上下文已有且未变化的内容复用。
 
-如有语义不明、逻辑不确定、规则冲突或扩散性假设，必须按执行边界中的强制澄清规则停下来，列清单并向用户确认，直至语义与方案明确。
+按执行边界的强制澄清规则，只暂停依赖未决结论的步骤，并向用户确认受影响的规则。
 
 平台维护需求、任务和业务状态，目标仓库提供代码与工程约定，宿主负责分析、代码修改和实际验证。安装完整包内所有同级 `specflow*` 目录；共享协议、Markdown 与每接口一文件的结构保留在 `specflow/references/`，按当前步骤读取，不一次加载全部接口。
 
@@ -26,7 +26,7 @@ metadata:
 | [specflow-prd](../specflow-prd/SKILL.md)       | 按明确目标分析、澄清、创建或更新需求及资料；仅分析不写入。                                  |
 | [specflow-plan](../specflow-plan/SKILL.md)     | 读取需求/PRD/完整关联任务，规划增量任务，确认清单后分批导入。                              |
 | [specflow-test](../specflow-test/SKILL.md)     | 生成增量用例、正式执行或冒烟自测、仅登记已有结果，也可直接维护用例。                                  |
-| [specflow-task](../specflow-task/SKILL.md)     | 本人任务的方案、开始、本地执行、验证和确认交付连续完成。                                   |
+| [specflow-task](../specflow-task/SKILL.md)     | 执行已选的本人任务，验收和复核通过后直接回写完成。单独补录既有交付时核对具体授权。                                   |
 | [specflow-defect](../specflow-defect/SKILL.md) | 本人缺陷查询、复现、修复、验证或仅回写已有证据，等待网页人工复测。                               |
 
 旧 `specFlow-author` 对应 `specflow-prd`；`plan/import` 对应 `specflow-plan`；`apply/verify/finish` 按目标为任务或缺陷读取相应入口，保留“仅分析/仅验证”的原范围。原 `specFlow-init/login` 采用新的本地文件流程。

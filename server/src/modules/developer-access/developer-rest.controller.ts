@@ -9,6 +9,7 @@ import {
   myDefectsInput,
   myDefectsResponse,
   getDefectContextInput,
+  developerDefectContextResponse,
   developerDefectStateInput,
   developerDefectFixInput,
 } from './developer-defects.dto.js';
@@ -368,7 +369,11 @@ export class DeveloperRestController {
   }
   @Post('defects/context')
   @Header('Cache-Control', 'private, no-store')
-  @ApiEndpoint({ operationId: 'developerDefectContext', status: 200, response: defectResponse })
+  @ApiEndpoint({
+    operationId: 'developerDefectContext',
+    status: 200,
+    response: developerDefectContextResponse,
+  })
   defect(
     @CurrentActor() actor: Actor,
     @Body({ schema: getDefectContextInput }) input: z.infer<typeof getDefectContextInput>,

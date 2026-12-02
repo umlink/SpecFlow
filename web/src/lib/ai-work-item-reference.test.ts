@@ -75,6 +75,12 @@ describe('structured AI work item request', () => {
     expect(text).toContain('确认后只回写冒烟状态');
     expect(reference(text)).toEqual(selected);
   });
+  it('waits for an explicit decision before saving a clarification', () => {
+    const text = buildAiWorkItemRequest({ ...item, type: 'requirement' }, 'clarify');
+    expect(text).toContain('经我确认具体结论后登记说明');
+    expect(text).toContain('仅在必要且已确认时修改需求或采用的 PRD');
+    expect(text).toContain('回读确认结果');
+  });
   it('copies only the four allowlisted fields even when the source contains additional metadata', () => {
     const source = {
       ...item,

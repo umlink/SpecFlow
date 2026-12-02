@@ -42,7 +42,7 @@ SpecFlow 是面向研发团队的私有化、多租户协作平台，以桌面 W
 - 修改后端：读 [server/AGENTS.md](server/AGENTS.md) 及 [后端开发规范](server/docs/development.md) 的相关章节。
 - 新增能力或涉及权限、数据范围、对象操作及入口变化：先读 [权限体系速览](docs/permissions.md)，再按其入口核对产品权限矩阵和对应实现。
 - 修改接口：核对 Controller/Zod 与 [服务端 OpenAPI](server/openapi.json)，按 [契约同步流程](README.md#接口契约) 导出快照、生成类型并检查一致性。
-- 修改 SpecFlow 接入、开发者 REST 或 Skill 分发：读 [接入说明](web/docs/developer-access.md) 的相关章节；仅使用某个 Skill 时直接按其入口执行，普通代码开发不额外加载接入文档。全部项目与分发 SpecFlow Skill 遇到语义不明、逻辑不确定、规则冲突或扩散性假设必须停止、列清单并确认至明确；模块、任务、用例清单先确认再保存，关键步骤精简回写。
+- 修改 SpecFlow 接入、开发者 REST 或 Skill 分发：读 [接入说明](web/docs/developer-access.md) 的相关章节；仅使用某个 Skill 时直接按其入口执行，普通代码开发不额外加载接入文档。全部项目与分发 SpecFlow Skill 按 [共享执行边界](web/public/skills/specflow/references/execution.md) 处理未决规则，只暂停依赖该结论的步骤；身份、对象范围或权限无法核实时，停止该对象的操作。模块、任务、用例清单先确认再保存，关键步骤精简回写。
 - 涉及环境、文件存储或发布：读 [后端 README](server/README.md)、[环境示例](server/.env.example) 与 [部署说明](deploy/README.md) 的相关部分。
 - 调整依赖：核对所属应用的 `package.json`、锁文件和 `.nvmrc`；SDK 按已选主版本使用，升级须属于本次任务范围。
 

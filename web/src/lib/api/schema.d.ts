@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: b3c34f1fd30686ffc0278f06fc5a8782e7fe937c256b9203932701dde40e1e55
+// Generated from web/openapi.json; SHA-256: bef065fa81653e9945e3a174c78d093141c3d06b8b795af229147c92dbbaf899
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -30275,6 +30275,7 @@ export interface operations {
                             fixedAt: string | null;
                             /** Format: date-time */
                             closedAt: string | null;
+                            readOnly: boolean;
                         };
                         message: string;
                         /** @enum {boolean} */

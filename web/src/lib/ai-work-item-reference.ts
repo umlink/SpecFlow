@@ -21,7 +21,7 @@ const instructions: Record<AiWorkItemReference['type'], AiInstruction> = {
   },
   defect: {
     instruction:
-      '请使用 specflow-defect Skill，复现并修复此缺陷：直接读取详情、按线索定位根因并做最小充分验证，无需重复选择项目或确认开始。语义或逻辑不明必须停止确认；展示修复与证据，经我确认后精简回写，缺陷由网页人工复测关闭。',
+      '请使用 specflow-defect Skill，复现并修复此缺陷。直接读取详情，确认本人可处理后定位根因并验证；只读或规则不明时停止执行。展示修复与证据，经我确认后回写，缺陷由网页人工复测关闭。',
     hint: '使用 specflow-defect 复现并修复此缺陷。',
   },
   test_case: {
@@ -34,7 +34,7 @@ const instructions: Record<AiWorkItemReference['type'], AiInstruction> = {
 const requirementInstructions = {
   clarify: {
     instruction:
-      '请使用 specflow-prd Skill 读取此需求的待明确清单，逐项复核。按确认结论更新需求及采用的 PRD，成功后登记确认说明。',
+      '请使用 specflow-prd Skill 读取此需求的待明确清单并逐项复核。经我确认具体结论后登记说明，仅在必要且已确认时修改需求或采用的 PRD。提交后回读确认结果。',
     hint: '使用 specflow-prd 处理需求待明确项。',
   },
   plan_tasks: {

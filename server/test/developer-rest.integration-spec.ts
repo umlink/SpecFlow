@@ -83,6 +83,20 @@ afterAll(async () => {
 });
 
 describe('SpecFlow dedicated developer REST', () => {
+  it('checks project coding rules by version within the developer session scope', async () => {
+    const path = 'projects/coding-rules/query';
+    const query = (knownVersion?: number) => post(path, { projectId: f.projectId, knownVersion });
+    expect((await query()).json()).toEqual({ version: 0, contentMd: '' });
+    await f.request(f.leader, 'PATCH', '/coding-rules', { version: 0, contentMd: '# Rules' });
+    expect((await query(0)).json()).toEqual({ version: 1, contentMd: '# Rules' });
+    expect((await query(1)).json()).toEqual({ version: 1, contentMd: null });
+    await f.request(f.leader, 'PATCH', '/coding-rules', { version: 1, contentMd: '' });
+    expect((await query(1)).json()).toEqual({ version: 2, contentMd: '' });
+    expect((await post(path, { projectId: other.projectId, knownVersion: 0 })).statusCode).toBe(
+      404,
+    );
+  });
+
   it('pages only selectable iterations with stable scoped cursors and blocks foreign projects', async () => {
     const plannedId = newId(),
       activeId = newId();
@@ -293,7 +307,7 @@ describe('SpecFlow dedicated developer REST', () => {
     const result = z
       .object({
         data: z.object({
-          createdTasks: z.array(z.object({ id: z.string() })),
+          createdTasks: z.array(z.object({ id: z.string(), code: z.string() })),
           replayed: z.boolean(),
         }),
       })
@@ -401,6 +415,18 @@ describe('SpecFlow dedicated developer REST', () => {
       (await f.db.requirements.findUniqueOrThrow({ where: { id: requirement.id } })).status,
     ).toBe('confirmed');
     expect((await post('projects/query')).statusCode).toBe(200);
+    const lookup = { projectId: f.projectId, code: context.task.code };
+    for (const [filter, expected] of [
+      [lookup, [id]],
+      [{ ...lookup, status: 'todo' }, []],
+      [{ ...lookup, code: result.createdTasks[1]?.code }, []],
+    ] as const) {
+      const response = await post('tasks/query', filter);
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json<{ items: { id: string }[] }>().items.map((item) => item.id)).toEqual(
+        expected,
+      );
+    }
     expect((await post('tasks/query', { projectId: f.projectId, status: 'done' })).statusCode).toBe(
       200,
     );

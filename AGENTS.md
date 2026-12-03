@@ -1,6 +1,6 @@
 # SpecFlow 工作区编码约定
 
-适用根目录及 `web/`、`server/`；进入应用目录时同时遵循其 AGENTS.md。前后端由根 Git 仓库统一管理，各自维护依赖和脚本。用户本轮明确指令优先；文档与实现冲突时指出具体位置，只处理本次授权范围。
+根目录维护产品、权限和部署文档，Skill 分发源在 `web/public/skills/`。适用根目录及 `web/`、`server/`；进入应用目录时同时遵循其 AGENTS.md。前后端由根 Git 仓库统一管理，各自维护依赖和脚本。用户本轮明确指令优先；文档与实现冲突时指出具体位置，只处理本次授权范围。
 
 ## 接口反馈契约（项目内最高优先级）
 
@@ -21,6 +21,8 @@ SpecFlow 是面向研发团队的私有化、多租户协作平台，以桌面 W
 - 对象关系：项目承载协作数据；需求组织描述、验收标准、资料和关联任务；任务可关联需求与迭代；用例保存当前测试状态并可关联多个缺陷；工时绑定成员、日期和项目，可关联任务。
 - 执行与交付：迭代支持并行五态和发布风险确认，记录阶段操作；缺陷使用统一处理记录，修复后进入人工复测；分析、生成与代码执行由外部宿主通过 SpecFlow 完成，确认后经开发者 REST 写入正式成果；平台不提供模型调用。
 - 架构：React/TypeScript/Vite 前端 → NestJS/Fastify 模块化单体 → Prisma/MySQL；七牛私有文件存储由服务端管理，模型由外部 Skill 宿主提供，具体版本见各应用依赖与锁文件。
+- 项目 AI 编程规则：项目详情独立维护带版本的 Markdown。任务开发和缺陷修复开始或恢复时同步规则；使用范围与缓存位置见[规则同步约定](web/public/skills/specflow/references/api/get-project-coding-rules.md)。
+- 交付复核：`specflow-review` 可独立只读审查，`specflow-task` 在开发验证后复用同一规则，完成前核对方案修订与代码基线。
 - 接入：网页业务 API、SpecFlow 开发者 REST 共用业务服务和实时授权；历史 MCP 路由已移除。
 - 关键边界：全局账号、平台、组织与项目分别授权；写入重验权限与源状态，沿用版本、幂等和原子提交；前端展示与历史 JWT 角色不能代替实时授权。
 
@@ -42,7 +44,7 @@ SpecFlow 是面向研发团队的私有化、多租户协作平台，以桌面 W
 - 修改后端：读 [server/AGENTS.md](server/AGENTS.md) 及 [后端开发规范](server/docs/development.md) 的相关章节。
 - 新增能力或涉及权限、数据范围、对象操作及入口变化：先读 [权限体系速览](docs/permissions.md)，再按其入口核对产品权限矩阵和对应实现。
 - 修改接口：核对 Controller/Zod 与 [服务端 OpenAPI](server/openapi.json)，按 [契约同步流程](README.md#接口契约) 导出快照、生成类型并检查一致性。
-- 修改 SpecFlow 接入、开发者 REST 或 Skill 分发：读 [接入说明](web/docs/developer-access.md) 的相关章节；仅使用某个 Skill 时直接按其入口执行，普通代码开发不额外加载接入文档。全部项目与分发 SpecFlow Skill 按 [共享执行边界](web/public/skills/specflow/references/execution.md) 处理未决规则，只暂停依赖该结论的步骤；身份、对象范围或权限无法核实时，停止该对象的操作。模块、任务、用例清单先确认再保存，关键步骤精简回写。
+- 修改 SpecFlow 接入、开发者 REST 或 Skill 分发：读 [接入说明](web/docs/developer-access.md) 的相关章节；仅使用某个 Skill 时直接按其入口执行，普通代码开发不额外加载接入文档。全部项目与分发 SpecFlow Skill 按 [共享执行边界](web/public/skills/specflow/references/execution.md) 处理未决规则，只暂停依赖该结论的步骤；身份、对象范围或权限无法核实时，停止该对象的操作。模块、任务、用例清单先确认再保存，关键步骤精简回写。变更分发文档时同步本仓库 `.agents/skills/` 和 `.claude/skills/` 的 SpecFlow 副本，按[维护与验证边界](web/docs/developer-access.md#维护与验证边界)更新安装包。
 - 涉及环境、文件存储或发布：读 [后端 README](server/README.md)、[环境示例](server/.env.example) 与 [部署说明](deploy/README.md) 的相关部分。
 - 调整依赖：核对所属应用的 `package.json`、锁文件和 `.nvmrc`；SDK 按已选主版本使用，升级须属于本次任务范围。
 

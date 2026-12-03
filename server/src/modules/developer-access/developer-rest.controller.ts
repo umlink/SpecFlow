@@ -65,6 +65,8 @@ const modulesBatchInput = businessModuleBatch.extend({
   requirementId: z.uuid(),
   idempotencyKey: z.string().regex(/^[\x21-\x7e]{1,64}$/),
 });
+import { ProjectCodingRulesService } from '../projects/project-coding-rules.service.js';
+import { codingRulesQuery, codingRulesSnapshot } from '../projects/dto/project-coding-rules.dto.js';
 import { TaskTechnicalPlansService } from '../tasks/task-technical-plans.service.js';
 import {
   developerPlanQuery,
@@ -110,6 +112,7 @@ export class DeveloperRestController {
     private readonly tasks: DeveloperTasksService,
     private readonly defects: DeveloperDefectsService,
     private readonly authoring: DeveloperAuthoringService,
+    private readonly codingRules: ProjectCodingRulesService,
     private readonly plans: TaskTechnicalPlansService,
   ) {}
   private async read<T>(actor: Actor, action: () => Promise<T>) {
@@ -143,6 +146,26 @@ export class DeveloperRestController {
     @Body({ schema: projectListInput }) input: z.infer<typeof projectListInput>,
   ) {
     return this.read(actor, () => this.context.listMyProjects(actor, input));
+  }
+  @Post('projects/coding-rules/query')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerProjectCodingRules',
+    status: 200,
+    response: codingRulesSnapshot,
+  })
+  projectCodingRules(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: codingRulesQuery }) input: z.infer<typeof codingRulesQuery>,
+  ) {
+    return this.read(actor, async () => {
+      const { version, contentMd } = await this.codingRules.get(
+        actor,
+        actor.tenantId ?? '',
+        input.projectId,
+      );
+      return { version, contentMd: input.knownVersion === version ? null : contentMd };
+    });
   }
   @Post('iterations/query')
   @Header('Cache-Control', 'private, no-store')

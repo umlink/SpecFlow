@@ -6,7 +6,7 @@
 
 ## 固定请求模板
 
-按 [填值规则](../request-building.md) 替换原生值；projectId及对象ID均来自明确目标/实际读取，version是非负整数，稳定键为1～64个可见ASCII字符。删除未使用的可选字段；steps为原生数组，data/query/sources为原生对象，不把它们编码成字符串。不能直接发送占位符。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，省略未用可选字段。
 
 ```json
 {
@@ -21,7 +21,13 @@
       "descriptionMd": "{{descriptionMd}}",
       "priority": "{{priority}}",
       "requirementId": "{{requirementId}}",
-      "estimateHours": "{{estimateHours}}"
+      "estimateHours": "{{estimateHours}}",
+      "dueDate": "{{dueDate}}",
+      "iterationId": "{{iterationId}}",
+      "parentTaskId": "{{parentTaskId}}",
+      "attachments": "{{attachments}}",
+      "documents": "{{documents}}",
+      "confirmCompletedRequirement": "{{confirmCompletedRequirement}}"
     },
     "idempotencyKey": "{{idempotencyKey}}"
   }
@@ -36,6 +42,6 @@
 
 ## 恢复
 
-本操作支持稳定键；记录原身份、完整参数与键。未知结果按通用协议最多一次原请求恢复，不更换版本或键；成功后读取当前对象，原幂等快照不代表当前状态。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
+写前记录身份、原参和键。结果未知按[恢复规则](../protocol.md#写入记录与恢复)最多重放一次原请求。无权或归档停止，409 保留草稿并重读；成功后核对当前对象。
 
-<!-- contract-operation: developerCreateTask; sha256: e31ec4c8269c3737348d58ee90f4841e863d84748714511a5d193a72a51dd48e; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerCreateTask; sha256: f8efcde999fbdcf8700088df1ae8f855a2808599bf37afb8119382c7ae3e3c5b; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

@@ -11,3 +11,9 @@ export const projectCodingRulesResponse = z.strictObject({
   updatedBy: z.object({ id: z.uuid(), displayName: z.string() }).nullable(),
   canEdit: z.boolean(),
 });
+
+export const codingRulesQuery = z.strictObject({
+  projectId: z.uuid(),
+  knownVersion: version.optional(),
+});
+export const codingRulesSnapshot = z.strictObject({ version, contentMd: content.nullable() });

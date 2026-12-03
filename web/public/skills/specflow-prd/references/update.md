@@ -42,7 +42,7 @@
 
 ## 确认待明确项
 
-只问待确认项时，列出 `requirement.clarifications` 中 `decision=null` 的问题及已有来源，读完即结束。收到具体确认结论后，核对要确认的问题、相关业务规则和当前 PRD 修订。需要修订 PRD 时先按上节完成替换并核对实际新修订，确认其他采用资料没有变更。按[更新需求](../../specflow/references/api/update-requirement.md)提交 `clarification.confirm`，需要修改需求字段时在同一请求提交。只需登记确认说明时省略其他业务字段。回读问题和顶部变更记录，核对实际结论。
+只问待确认项时，列出 `requirement.clarifications` 中 `decision=null` 的问题及已有来源，读完即结束。收到具体确认结论后，核对要确认的问题、相关业务规则和当前 PRD 修订。需要修订 PRD 时先按上节完成替换并核对实际新修订，确认其他采用资料没有变更。按[更新需求](../../specflow/references/api/update-requirement.md)提交 `clarification.confirm`，需要修改需求字段时在同一请求提交。只需登记确认说明时省略其他业务字段。回读问题和需求变更记录，核对实际结论。
 
 ## 中断恢复
 

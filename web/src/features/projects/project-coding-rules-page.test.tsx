@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,9 +57,8 @@ beforeEach(() => {
   saveRules.mockReset();
 });
 
-function mount() {
+function mount(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const user = userEvent.setup();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const path = '/organizations/:tenantId/projects/:projectId/coding-rules';
   const router = createMemoryRouter([{ path, element: <ProjectCodingRulesPage /> }], {
     initialEntries: [`/organizations/${tenantA}/projects/${projectA}/coding-rules`],
@@ -97,6 +96,31 @@ describe('project coding rules', () => {
     expect(saveRules).not.toHaveBeenCalled();
   });
 
+  it('clears the editor when a refresh denies read access', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = mount(client);
+    await user.click(await screen.findByRole('button', { name: '编辑规则' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '# 我的草稿' } });
+    readRules.mockRejectedValueOnce(new ApiError(403, serverErrorCodes.FORBIDDEN, 'Forbidden'));
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('无法读取 AI 编程规则');
+    expect(screen.queryByDisplayValue('# 我的草稿')).not.toBeInTheDocument();
+    expect(
+      client.getQueryData(['tenant', tenantA, 'project', projectA, 'coding-rules']),
+    ).toBeUndefined();
+    expect(screen.queryByText(initial.contentMd)).not.toBeInTheDocument();
+
+    readRules.mockRejectedValueOnce(new Error('offline'));
+    await act(() => client.invalidateQueries());
+    expect(screen.queryByText(initial.contentMd)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '编辑规则' })).not.toBeInTheDocument();
+
+    readRules.mockResolvedValueOnce({ ...initial, canEdit: false });
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText(initial.contentMd)).toBeVisible();
+    expect(screen.queryByRole('button', { name: '编辑规则' })).not.toBeInTheDocument();
+  });
+
   it('keeps Markdown on a conflict and saves only after the user reviews the latest version', async () => {
     const user = mount();
     const updated = { ...initial, contentMd: '# 其他人已保存', version: 2 };
@@ -113,6 +137,15 @@ describe('project coding rules', () => {
     await user.click(within(conflict).getByRole('button', { name: '知道了' }));
     expect(editor).toHaveValue('# 我的草稿');
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+
+    readRules.mockRejectedValueOnce(new Error('offline'));
+    await user.click(screen.getByRole('button', { name: '查看最新内容' }));
+    const failed = await screen.findByRole('alertdialog');
+    await user.click(within(failed).getByRole('button', { name: '知道了' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Markdown 规则正文' })).toHaveValue('# 我的草稿');
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+    expect(saveRules).toHaveBeenCalledTimes(1);
 
     readRules.mockResolvedValue(updated);
     await user.click(screen.getByRole('button', { name: '查看最新内容' }));

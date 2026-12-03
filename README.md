@@ -3,7 +3,7 @@
 <p align="center"><strong>可自托管的研发协作平台，支持从需求到交付的编码助手工作流。</strong></p>
 
 <p align="center">
-  <a href="#specflow-skill-工作流"><img src="docs/assets/readme/specflow-skill.svg" alt="SpecFlow Skill 5.2.1"></a>
+  <a href="#specflow-skill-工作流"><img src="docs/assets/readme/specflow-skill.svg" alt="SpecFlow Skill 文档包"></a>
   <a href="#本地启动"><img src="docs/assets/readme/nodejs.svg" alt="Node.js 22.23.4"></a>
   <a href="#本地启动"><img src="docs/assets/readme/pnpm.svg" alt="pnpm 10.33.4"></a>
   <a href="deploy/README.md"><img src="docs/assets/readme/docker-compose.svg" alt="Docker Compose 部署"></a>
@@ -21,12 +21,14 @@
 
 ## 核心能力
 
-| 场景       | 能力                                                                                                        |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| 需求与评审 | 管理需求描述、验收标准、Markdown PRD 和 HTML/ZIP 交互稿。在需求详情顶部查看变更，跟踪待明确问题及确认结论。 |
-| 开发与交付 | 按任务列表、看板和迭代组织工作。记录负责人、预估工时、技术方案、实际投入与完成证据。                        |
-| 测试与缺陷 | 用例关联需求和业务模块，分别登记冒烟与正式测试。支持 Excel/XMind 导入导出、缺陷修复与人工复测。             |
-| 项目协作   | 在工作台查看个人待办，在项目概览查看负载、延期和阻塞。支持评论、通知、全局搜索、私有附件和项目访问控制。    |
+| 场景       | 能力                                                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 需求与评审 | 管理需求描述、验收标准、Markdown PRD 和 HTML/ZIP 交互稿。在需求详情的验收标准下查看变更，跟踪待明确问题及确认结论。                            |
+| 开发与交付 | 按任务列表、看板和迭代组织工作。记录负责人、预估工时、技术方案、实际投入与完成证据。                                                           |
+| 测试与缺陷 | 用例关联需求和业务模块，分别登记冒烟与正式测试。支持 Excel/XMind 导入导出、缺陷修复与人工复测。                                                |
+| 项目协作   | 在工作台查看个人待办，在项目概览查看负载、延期和阻塞。支持评论、通知、全局搜索和私有附件。项目成员可查看 AI 编程规则，有管理权限的成员可编辑。 |
+
+个人工时支持周表、自然月日历和逐日明细。编码助手在开始或恢复任务开发、缺陷修复时同步当前项目的 AI 编程规则。
 
 完整对象关系与业务规则见[产品设计](docs/product-design.md)。
 
@@ -86,7 +88,7 @@ Skill 是安装在 Codex、Claude Code 等编码助手中的操作说明和 REST
    npx skills@latest add "https://specflow.example.com/skills/specflow.zip" --skill "*" --copy
    ```
 
-   一键安装使用 Node.js 22.20 或更高版本。也可以[下载完整 Skill 包](web/public/skills/specflow.zip)，将包内八个同级目录一起复制到宿主的 Skills 目录。[安装方式与宿主目录](web/docs/developer-access.md#安装全部独立入口)
+   一键安装使用 Node.js 22.20 或更高版本。也可以[下载完整 Skill 包](web/public/skills/specflow.zip)，将包内全部同级目录一起复制到宿主的 Skills 目录。[安装方式与宿主目录](web/docs/developer-access.md#安装全部独立入口)
 
 2. **创建个人组织授权 Token。** 由组织 Owner 或 Admin 开启「允许 SpecFlow 接入」。在接入页创建 PAT，点击「复制配置」取得包含 `origin` 和 `token` 的完整 JSON。远程实例使用 HTTPS，本机回环地址可以使用 HTTP。
 3. **在助手中调用 `specflow-init`。** 用隐藏输入提供完整配置，或按接入文档在目标仓库本地保存配置文件。初始化准备被 Git 忽略的 `.specflow/config.json` 和 `.specflow/project-map.md`。项目地图记录模块入口和验证命令，供后续执行按需定位。
@@ -123,7 +125,8 @@ flowchart TD
     R --> P["specflow-plan · 确认清单并导入任务"]
     R --> Q["specflow-test · 确认模块与用例"]
     P --> D["specflow-task · 选择任务，保存或复用方案"]
-    D --> V["开发、验证和复核，回写任务完成"]
+    D --> V["specflow-review · 对照验收证据"]
+    V -->|具备交付条件| C["specflow-task · 回写任务完成"]
     Q --> T["specflow-test · 登记冒烟或正式结果"]
     T -->|发现缺陷| F["specflow-defect · 修复并提交证据"]
     F --> H["网页人工复测并关闭缺陷"]
@@ -131,9 +134,10 @@ flowchart TD
 
 | 入口                                                            | 从哪里开始                                                                                   | 完成后可核对                                                                                             |
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [`specflow-prd`](web/public/skills/specflow-prd/SKILL.md)       | 用需求编号查看待明确项，或起草、更新需求和资料。                                             | 已确认的内容、待明确项结论和需求详情顶部的变更记录。                                                     |
+| [`specflow-prd`](web/public/skills/specflow-prd/SKILL.md)       | 用需求编号查看待明确项，或起草、更新需求和资料。                                             | 已确认的内容、待明确项结论和需求详情中的变更记录。                                                       |
 | [`specflow-plan`](web/public/skills/specflow-plan/SKILL.md)     | 在需求页复制任务拆解指令。核对已有任务，确认增量与工时。                                     | 导入清单和可执行任务。每项估算 0.5～16 小时，导入后可单选、多选或全选。                                  |
 | [`specflow-task`](web/public/skills/specflow-task/SKILL.md)     | 选择本人任务，或在任务详情复制给 AI。                                                        | 当前技术方案、代码验证证据和任务完成记录。先确认方案适用于当前代码和来源，必要验收与复核通过后直接回写。 |
+| [`specflow-review`](web/public/skills/specflow-review/SKILL.md) | 从任务或需求详情复制交付审查指令，或在任务完成前接续。                                       | 逐项列出验收依据、阻断与待核实项，输出交付结论。                                                         |
 | [`specflow-test`](web/public/skills/specflow-test/SKILL.md)     | 在测试用例页选中需求，点击「复制用例生成」。执行已有用例时按目标复制正式测试或冒烟自测指令。 | 首次生成用例前确认业务模块，确认用例清单后保存。冒烟和正式结果分别登记。                                 |
 | [`specflow-defect`](web/public/skills/specflow-defect/SKILL.md) | 在本人缺陷详情复制给 AI，核对复现和预期后修复。                                              | 确认后回写修复证据，由网页人工复测。                                                                     |
 
@@ -149,7 +153,7 @@ flowchart TD
     C -->|已有明确依据| I["按已确认的规则继续"]
     D --> E["产品确认结论，必要时修订并回读 PRD"]
     E --> F["保存确认说明和需要更新的需求字段"]
-    F --> G["查看顶部变更记录，继续受影响的工作"]
+    F --> G["查看需求变更记录，继续受影响的工作"]
 ```
 
 ### 任务执行与回写
@@ -191,7 +195,7 @@ flowchart TD
 | [`web/`](web/)       | React、TypeScript、Vite 与 shadcn/ui。承载工作区、前端测试和 SpecFlow Skill 分发。 |
 | [`server/`](server/) | NestJS、Fastify、Zod、Prisma 与 MySQL。承载业务服务、OpenAPI 契约和数据库迁移。    |
 | [`deploy/`](deploy/) | Docker Compose、Nginx、网关及运维配置。                                            |
-| [`docs/`](docs/)     | 产品设计、权限说明和后续事项。                                                     |
+| [`docs/`](docs/)     | 产品设计、权限说明和暂缓事项。                                                     |
 
 两应用各自维护 [Web 依赖](web/package.json)、[Server 依赖](server/package.json)与锁文件。私有附件存储使用七牛 Kodo，文件读取由业务权限控制。
 
@@ -227,15 +231,15 @@ pnpm --dir web api:check
 
 ## 文档导航
 
-| 需要了解     | 入口                                                                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------------- |
-| 产品与权限   | [产品设计](docs/product-design.md) · [权限体系](docs/permissions.md)                                     |
-| 编码助手接入 | [安装、认证、场景与恢复](web/docs/developer-access.md)                                                   |
-| 业务 UI      | [系统 UI 风格](web/docs/ui-design.md) · [Web 开发规范](web/docs/development.md)                          |
-| 后端开发     | [Server 开发规范](server/docs/development.md) · [OpenAPI](server/openapi.json)                           |
-| 运维         | [部署、监控与恢复](deploy/README.md)                                                                     |
-| 后续事项     | [产品待办](docs/product-backlog.md) · [测试、缺陷与迭代待办](docs/testing-defects-iterations-backlog.md) |
+| 需要了解     | 入口                                                                            |
+| ------------ | ------------------------------------------------------------------------------- |
+| 产品与权限   | [产品设计](docs/product-design.md) · [权限体系](docs/permissions.md)            |
+| 编码助手接入 | [安装、认证、场景与恢复](web/docs/developer-access.md)                          |
+| 业务 UI      | [系统 UI 风格](web/docs/ui-design.md) · [Web 开发规范](web/docs/development.md) |
+| 后端开发     | [Server 开发规范](server/docs/development.md) · [OpenAPI](server/openapi.json)  |
+| 运维         | [部署、监控与恢复](deploy/README.md)                                            |
+| 后续事项     | [暂缓的产品提案](docs/product-backlog.md)                                       |
 
 ## 许可
 
-项目包标记为私有，仓库当前未提供项目级开源许可证。
+SpecFlow 使用 [MIT 许可证](LICENSE)。

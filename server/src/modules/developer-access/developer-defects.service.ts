@@ -6,6 +6,7 @@ import { decodeCursor, encodeCursor } from '../../common/utils/cursor.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { DefectsService } from '../defects/defects.service.js';
+import { defectStatus } from '../defects/defect-status.js';
 import type { Actor } from '../identity/actor.js';
 import type {
   ListDefectsInput,
@@ -40,7 +41,7 @@ export class DeveloperDefectsService {
    */
   async listMine(actor: Actor, input: MyDefectsInput) {
     const tenantId = this.tenant(actor);
-    const statuses = input.status ?? openDefectStatuses;
+    const statuses = input.status ?? (input.code ? defectStatus.options : openDefectStatuses);
     return this.db.$transaction(async (tx) => {
       await this.access.tenant(actor, tenantId, { tx });
       const memberships = await tx.projectMembers.findMany({
@@ -52,7 +53,13 @@ export class DeveloperDefectsService {
         },
         select: { projectId: true, projectIdRelation: { select: { key: true, name: true } } },
       });
-      const binding = { tenantId, userId: actor.userId, statuses, resource: 'my-defects' };
+      const binding = {
+        tenantId,
+        userId: actor.userId,
+        statuses,
+        ...(input.code ? { code: input.code } : {}),
+        resource: 'my-defects',
+      };
       const cursor = decodeCursor(input.cursor, binding);
       if (!memberships.length)
         return {
@@ -66,6 +73,7 @@ export class DeveloperDefectsService {
         projectId: { in: memberships.map((membership) => membership.projectId) },
         assigneeId: actor.userId,
         status: { in: statuses },
+        ...(input.code ? { code: input.code } : {}),
       };
       const [rows, total] = await Promise.all([
         tx.defects.findMany({

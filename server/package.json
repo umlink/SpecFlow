@@ -2,7 +2,7 @@
   "name": "specflow-server",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "packageManager": "pnpm@10.33.4",
   "engines": {
     "node": "^22.22.3 || ^24.15.0"

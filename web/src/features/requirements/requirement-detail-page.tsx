@@ -954,6 +954,14 @@ function RequirementDetailPageBody() {
                 label="复制任务拆解指令"
               />
             )}
+            {!editing && (
+              <CopyForAiButton
+                reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
+                intent="review_delivery"
+                label="复制交付审查指令"
+                successFeedback="button"
+              />
+            )}
           </>
         }
         timeline={

@@ -7,11 +7,13 @@ import {
   defectScene,
   defectCategory,
 } from '../defects/dto/defects.dto.js';
+import { businessCodeSchema } from '../work-items/business-code.js';
 import { defectStatus } from '../defects/defect-status.js';
 
 export const listDefectsInput = defectQuery.extend({ projectId: z.uuid() });
 /** Cross-project: no projectId, so the answer to "what do I need to fix" does not start with a project choice. */
 export const myDefectsInput = z.strictObject({
+  code: businessCodeSchema.optional(),
   status: z.array(defectStatus).min(1).max(6).optional(),
   limit: z.number().int().min(1).max(50).default(20),
   cursor: z.string().max(2048).optional(),

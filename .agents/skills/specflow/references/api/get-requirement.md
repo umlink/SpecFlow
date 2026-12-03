@@ -8,7 +8,7 @@
 
 ## 固定请求模板
 
-按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -28,12 +28,12 @@
 }
 ```
 
-projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
 
 | 变量                         | 固定取值来源与缺失处理                                                                                                        |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | resourceId / contentRevision | 所选真实文件节点的 id/contentRevision，成对替换；不读文件时成对删除。                                                         |
-| includeRelatedTasks          | 任务规划/导入核对取原生 true；创建回读、挂载、普通正文读取取 false。                                                          |
+| includeRelatedTasks          | 任务规划、导入核对或需求交付审查取原生 true；创建回读、挂载、普通正文读取取 false。                                                          |
 | taskLimit / taskCursor       | includeRelatedTasks=true 时 taskLimit=100，首页删除 taskCursor，续页取 data.tasks.pageInfo.nextCursor；false 时两字段都删除。 |
 
 ## 调用前

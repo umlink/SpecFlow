@@ -24,4 +24,6 @@ projectId/requirementId 取明确目标；snapshotId 仅取该需求用例详情
 
 成功按 JSON 外壳取 data：snapshotId、contentHash、legacy、contentChangeRevision、requirement、sources。sources 含 resourceId、kind、name、attachmentId、contentRevision、sha256 及可选格式信息。清单不是正文；legacy=true 表示旧格式不能可靠解析，不以当前内容替代历史。按需使用 [静态文本](read-resource-text.md) 或 [原稿下载](download-resource.md)，历史读取带该 snapshotId；不预取所有文件。只读，不更新已读或测试基线。
 
-<!-- contract-operation: developerRequirementSources; sha256: 717e3b1c6ebcbb6c19cbe7618219f2c8e14205cf0e7b7ecdf26a4454a8b3c792; source: server/openapi.json -->
+`requirement.confirmedClarifications` 保存该快照已确认的问题、ID、说明。字段可省略，旧快照保留原内容。待明确项从[需求详情](get-requirement.md)读取，不作为可执行预期。
+
+<!-- contract-operation: developerRequirementSources; sha256: 6288d9d9f639d694ca24b5b28c562ae48378d2face4eca59eceb396db93135d3; source: server/openapi.json -->

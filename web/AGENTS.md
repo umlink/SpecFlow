@@ -16,6 +16,8 @@
 | 编码助手接入与分发   | [developer-access feature](src/features/developer-access/)，协议与 Skill 分发入口见 [接入说明](docs/developer-access.md)                                                    |
 | 测试                 | 单元/组件测试邻近 feature 或公共实现；[src/test/](src/test/) 放公共 setup，[e2e/](e2e/) 放浏览器测试；命令见 [README](README.md#验证)                                       |
 
+项目编码规则在 [project-coding-rules-page.tsx](src/features/projects/project-coding-rules-page.tsx)，个人工时周/月视图在 [timesheets/](src/features/timesheets/)，业务对象的「复制给 AI」指令在 [ai-work-item-reference.ts](src/lib/ai-work-item-reference.ts)。
+
 ## 修改约定
 
 - 新增或调整操作入口前按 [权限体系速览](../docs/permissions.md) 核对已有依据；明确时直接沿用，不明确时按根约定请用户选择具体场景。按钮和提交入口使用一致的对象级资格及归档条件，补受影响角色的组件用例，不以菜单隐藏代替后端授权。

@@ -8,7 +8,7 @@
 
 ## 固定请求模板
 
-按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -29,7 +29,7 @@
 }
 ```
 
-projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
 
 | 变量                         | 固定取值来源与缺失处理                                                                           |
 | ---------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -62,15 +62,15 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 | data 字段        | 结构                                                                                                                                                                                                                                                |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `task`           | object；字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, parentTaskId, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason |
+| `task`           | object；字段：id, version, updatedAt, status, iterationId, blockedReason |
 | `commentId`      | string / null (uuid)                                                                                                                                                                                                                                |
 | `appliedVersion` | integer                                                                                                                                                                                                                                             |
 | `replayed`       | boolean                                                                                                                                                                                                                                             |
 
-返回 task、commentId、appliedVersion、replayed；读取当前 task，不把原 appliedVersion 当最新状态。不能通过该接口任意取消/重开/完成；完成走 complete-task。资料 sources≤100，均为已读真实修订。
+返回 task、commentId、appliedVersion、replayed；task 仅含 id/version/updatedAt/status/iterationId/blockedReason，完整详情按需读取 get-task；读取当前 task，不把原 appliedVersion 当最新状态。不能通过该接口任意取消/重开/完成；完成走 complete-task。资料 sources≤100，均为已读真实修订。
 
 ## 失败与恢复
 
-写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
+写前记录身份、原参、键及授权。结果未知按[恢复规则](../protocol.md#写入记录与恢复)在有效窗口最多重放一次原请求。冲突保留草稿并重读；成功后核对当前对象。
 
-<!-- contract-operation: developerUpdateMyTask; sha256: 8f6d57fa92733c8b05a457ec72c213a68d2dccc60196572d5bc96be5cd62a7ba; source: server/openapi.json; checked: 2026-11-11 -->
+<!-- contract-operation: developerUpdateMyTask; sha256: a8f704c4c40c2069a850a4978ddb2e0e71069976b1e5825d6cf457220422cae9; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

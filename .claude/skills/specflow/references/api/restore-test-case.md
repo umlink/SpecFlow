@@ -6,7 +6,7 @@
 
 ## 固定请求模板
 
-按 [填值规则](../request-building.md) 替换原生值；projectId及对象ID均来自明确目标/实际读取，version是非负整数，稳定键为1～64个可见ASCII字符。删除未使用的可选字段；steps为原生数组，data/query/sources为原生对象，不把它们编码成字符串。不能直接发送占位符。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，省略未用可选字段。
 
 ```json
 {
@@ -31,6 +31,6 @@
 
 ## 恢复
 
-本操作支持稳定键；记录原身份、完整参数与键。未知结果按通用协议最多一次原请求恢复，不更换版本或键；成功后读取当前对象，原幂等快照不代表当前状态。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
+写前记录身份、原参和键。结果未知按[恢复规则](../protocol.md#写入记录与恢复)最多重放一次原请求。无权或归档停止，409 保留草稿并重读；成功后核对当前对象。
 
-<!-- contract-operation: developerRestoreTestCase; sha256: 950bb6e358813bcbebe1ba10e93fcc6f5bbf8414c2abe156814d966294533823; source: server/openapi.json; checked: 2026-11-15 -->
+<!-- contract-operation: developerRestoreTestCase; sha256: 8a5696af88e8fcaace323d7c3c012bf6fd3ac7a6f77ba84301147044e97aa763; source: server/openapi.json; checked: 2026-11-24 -->

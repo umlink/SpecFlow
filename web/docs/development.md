@@ -1,6 +1,6 @@
 # 前端开发规范（精简版）
 
-适用 React 19 + TypeScript + Vite 8、React Router 7 Data Mode、shadcn/ui/Tailwind、TanStack Query、RHF/Zod、openapi-fetch。这是本项目的工程约定；阿里与官方资料是依据，不意味着引入 Umi/Ant Design Pro 或改现有选型。以下目录是初始化目标，实际按需建立。
+适用 React 19 + TypeScript + Vite 8、React Router 7 Data Mode、shadcn/ui/Tailwind、TanStack Query、RHF/Zod、openapi-fetch。以下按职责说明目录。页面就近放在对应 feature 中，具体入口见[前端代码定位](../AGENTS.md#代码定位)。
 
 ## 1. 入口与目录
 

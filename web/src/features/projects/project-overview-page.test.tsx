@@ -368,7 +368,10 @@ describe('independent overview modules', () => {
       dateRange: null,
     });
     harness('?assignee=me&blockedOffset=10');
-    await screen.findByText('1 项缺少完成日期，暂无法计算');
+    const user = userEvent.setup();
+    const iteration = await screen.findByRole('link', { name: '交付迭代：延期率暂无法计算' });
+    await user.hover(iteration);
+    expect(await screen.findByText('1 项缺少完成日期，暂无法计算')).toBeVisible();
     expect(
       within(screen.getByRole('region', { name: '阻塞任务列表' })).getByRole('link', {
         name: /FLOW-T-1/,

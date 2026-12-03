@@ -7,7 +7,7 @@
 
 ## 固定请求模板
 
-按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -23,7 +23,7 @@
 }
 ```
 
-projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
 
 | 变量               | 固定取值来源与缺失处理                                                                   |
 | ------------------ | ---------------------------------------------------------------------------------------- |
@@ -58,4 +58,4 @@ projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固
 
 选定后在创建确认中展示真实迭代名称/编码，提交其真实 ID；创建时服务端再次检查同项目及可用状态。若期间已发布，保留需求草稿，请用户重新选择或跳过，不静默替换。失败按通用协议有界处理，404/HTML 说明目标版本可能尚未部署，不用网页 JWT、MCP 或数据库绕过。
 
-<!-- contract-operation: developerAvailableIterations; sha256: eea9e32c8761d75249371a2fed69a48c3cb4d013e1582273f56888e1d9e14145; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerAvailableIterations; sha256: eea9e32c8761d75249371a2fed69a48c3cb4d013e1582273f56888e1d9e14145; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

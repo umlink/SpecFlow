@@ -39,7 +39,7 @@
 | clarification                        | 可单独提交，也可同本次获准的需求字段修改一起提交。见下方操作约束。                          |
 | idempotencyKey                       | 本次字段更新单独生成并保存的稳定键，1～64 个可见 ASCII 字符。                              |
 
-`title`、`priority`、`descriptionMd`、`acceptanceCriteriaMd`、`clarification` 至少提供一项。只改名称或优先级时省略正文，以保留原富文本。需求详情顶部会展示提交产生的实际变更。
+`title`、`priority`、`descriptionMd`、`acceptanceCriteriaMd`、`clarification` 至少提供一项。只改名称或优先级时省略正文，以保留原富文本。需求详情的验收标准下方展示本次变更。
 
 - 提出问题传 `{"action":"raise","question":"实际问题","source":"testing"}`，开发来源使用 `development`。先核对已有待明确项，由提出人确认后登记。
 - 确认传 `{"action":"confirm","id":"待明确项 ID","decision":"确认说明","prdVersion":0}`。`prdVersion` 使用[模块查询](list-business-modules.md)返回的实际版本。如果一并修订 PRD，先保存并核对实际修订和采用来源，再提交确认。问题、状态、来源或版本发生变化时，按冲突规则处理。

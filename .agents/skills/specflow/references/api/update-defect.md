@@ -8,7 +8,7 @@
 
 ## 固定请求模板
 
-按 [填值规则](../request-building.md) 替换原生值；projectId及对象ID均来自明确目标/实际读取，version是非负整数，稳定键为1～64个可见ASCII字符。删除未使用的可选字段；steps为原生数组，data/query/sources为原生对象，不把它们编码成字符串。不能直接发送占位符。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，省略未用可选字段。
 
 ```json
 {

@@ -9,7 +9,10 @@ import { newId } from '../src/common/utils/id.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
 import { DefectsService } from '../src/modules/defects/defects.service.js';
 import { defectResponse } from '../src/modules/defects/dto/defects.dto.js';
-import { myDefectsResponse } from '../src/modules/developer-access/developer-defects.dto.js';
+import {
+  developerDefectContextResponse,
+  myDefectsResponse,
+} from '../src/modules/developer-access/developer-defects.dto.js';
 
 let f: ScopedFixture,
   other: ScopedFixture,
@@ -157,13 +160,26 @@ describe('SpecFlow assigned defects and manual closure', () => {
     expect(page.items.map((item) => item.id)).not.toContain(assignedElsewhere.id);
     expect(page.items.map((item) => item.id)).not.toContain(fixed.id);
     expect((await post('query', { projectId: f.projectId })).statusCode).toBe(400);
+    for (const [filter, expected] of [
+      [{ code: fixed.code }, [fixed.id]],
+      [{ code: fixed.code, status: ['reported'] }, []],
+      [{ code: assignedElsewhere.code }, []],
+    ] as const) {
+      const response = await post('query', filter);
+      expect(
+        myDefectsResponse.parse(response.json<unknown>()).items.map((item) => item.id),
+      ).toEqual(expected);
+    }
+    expect(
+      (await post('query', { code: a.code, cursor: page.pageInfo.nextCursor })).statusCode,
+    ).toBe(400);
     const selected = myDefectsResponse.parse(
       (await post('query', { status: ['ready_for_retest'] })).json<unknown>(),
     );
     expect(selected.items.map((item) => item.id)).toContain(fixed.id);
     const read = await post('context', { projectId: f.projectId, defectId: a.id });
     expect(read.statusCode, read.body).toBe(200);
-    const context = defectResponse.parse(read.json<unknown>());
+    const context = developerDefectContextResponse.parse(read.json<unknown>());
     expect(context.descriptionMd).toContain('点击保存');
     expect(context.category).toBe('PERFORMANCE');
     expect(read.headers['cache-control']).toContain('no-store');
@@ -203,7 +219,7 @@ describe('SpecFlow assigned defects and manual closure', () => {
     // Replay returns the original fix snapshot and cannot undo a human decision.
     expect((await post('fix', args, renewed)).statusCode).toBe(200);
     expect((await f.db.defects.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('closed');
-    const current = defectResponse.parse(
+    const current = developerDefectContextResponse.parse(
       (await post('context', { projectId: f.projectId, defectId: row.id })).json<unknown>(),
     );
     expect(current.status).toBe('closed');

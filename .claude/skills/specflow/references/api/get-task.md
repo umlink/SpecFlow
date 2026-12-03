@@ -8,7 +8,7 @@
 
 ## 固定请求模板
 
-按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -24,7 +24,7 @@
 }
 ```
 
-projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
 
 | 变量                | 固定取值来源与缺失处理                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------- |
@@ -62,4 +62,6 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerTaskContext; sha256: d8b663961c8b6a7b71f9979ea1ef4c57aae4cfa7e240a3227e8309a44d777283; source: server/openapi.json; checked: 2026-11-18 -->
+任务负责人的 `assignee` 摘要包含成员 ID、显示名和头像地址。关联需求中的资料目录和任务摘要见[需求上下文](get-requirement.md)。
+
+<!-- contract-operation: developerTaskContext; sha256: 16e973de7a1c4c972705b44b8589c9223d61f070d752282a4d7c8356c2c91ca3; source: server/openapi.json; checked: 2026-11-24 -->

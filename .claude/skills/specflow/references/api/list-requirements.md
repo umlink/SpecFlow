@@ -8,7 +8,7 @@
 
 ## 固定请求模板
 
-按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -32,7 +32,7 @@
 }
 ```
 
-projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
 
 | 变量                                                              | 固定取值来源与缺失处理                                                                                                           |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -69,10 +69,10 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `total`    | integer                                                                                                                                                          |
 | `pageInfo` | object；字段：nextCursor, hasMore                                                                                                                                |
 
-读取 items、total、pageInfo，继续同过滤分页；需求编号/标题不保证唯一，不擅自选近似项。详情与 PRD 必须再读 get-requirement。
+已知项目和需求编码时用 `code` 精确查询，命中后直接取该项 id。按名称定位用 `q`，结合 total 和同过滤分页判断候选；有多个可能对象时请用户选择。只问编码、标题等列表已有信息时直接回答，需要详细正文或 PRD 时再读 get-requirement。
 
 ## 失败与恢复
 
 只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
 
-<!-- contract-operation: developerRequirements; sha256: 31c1a29d180040a7772def3061d778f7382c7271a1425c68a53358f475f39259; source: server/openapi.json; checked: 2026-11-18 -->
+<!-- contract-operation: developerRequirements; sha256: e3cf05dde597e811503e8eb66fc4fa7fe5257aa6eab5ed688fff83559356ea7b; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

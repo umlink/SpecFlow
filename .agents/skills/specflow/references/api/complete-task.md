@@ -1,4 +1,4 @@
-# 确认后完成本人任务
+# 完成本人任务
 
 - 方法与路径：`POST /api/developer/tasks/complete`
 - operationId：`developerCompleteMyTask`
@@ -8,7 +8,7 @@
 
 ## 固定请求模板
 
-按 [填值与发送规则](../request-building.md) 替换整个占位值，保留原生类型；未提供的可选字段删除，业务条件必需字段不能省略。以下元数据不进入业务 JSON。
+按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -32,18 +32,18 @@
 }
 ```
 
-projectId、对象 ID、稳定键、分页和用户过滤的公共来源见 [固定来源](../request-building.md#常用值的固定来源)；本接口分支如下：
+通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
 
 | 变量                                  | 固定取值来源与缺失处理                                                                                                                                                                    |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| taskVersion                           | 最新 get-task 的 data.task.version。                                                                                                                                                      |
+| taskVersion                           | 本次已核实的任务版本（含本轮状态写入的返回版本）；变化先比较差异。                                                                                                                                                      |
 | requirementVersion / sources          | 有关联需求时，取 data.requirement.requirement.version 和已实际读取采用的 PRD resourceId/contentRevision 数组；无关联才 requirementVersion=null、sources=[]，未采用 PRD 的空来源须已明确。 |
 | summary / checks / unverified / links | 本次授权执行后已复核的实际交付及证据；数组保持本接口嵌套形状，真实无项才用 []，未知不能默认通过。                                                                                                   |
 | clientName                            | 固定为 SpecFlow，除非本次明确了其他真实客户端名。                                                                                                                                         |
 
 ## 调用前
 
-先读当前任务、关联需求和采用 PRD。仅登记既有交付时，将执行记录中的任务版本、需求版本及采用资料修订与本次读取逐项核对；版本变化时先比较差异，不能直接换用新版本提交旧结论。仅当前负责人、执行态与有效项目可写；expectedVersion/requirementVersion/sources 规则同 update-task-state。用户选择执行包含完成回写授权。自审并验证后直接回写；必要验收失败、尚无证据或仍有影响交付的阻塞项则暂停。回写摘要限交付结果、实际检查及影响验收的缺口。
+先读当前任务、关联需求和采用 PRD。仅登记既有交付时，将执行记录中的任务版本、需求版本及采用资料修订与本次读取逐项核对；版本变化时先比较差异，不能直接换用新版本提交旧结论。仅当前负责人、执行态与有效项目可写；expectedVersion/requirementVersion/sources 规则同 update-task-state。用户选择执行包含完成回写授权。回写前查询当前方案，核对仍为 ready、contextHash 和 revision 均与采用方案一致，并核对相关代码（含未提交改动）仍与已审基线一致。修订变化先比较正文；只有任务版本变化时核对归属、状态和变更字段。沿用仍有效的证据，对影响验收或实现的差异补审后再使用已核实版本。必要项缺证或失败时保留当前状态。回写摘要限交付结果、实际检查及影响验收的缺口。
 
 ## 请求字段
 
@@ -82,6 +82,6 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 ## 失败与恢复
 
-写入前保存完整原参数、键、身份和授权内容。有效七天窗口内仅按通用协议最多一次同身份/同参/同键恢复；版本或来源冲突保留草稿并重读，修改参数需形成明确的新操作。结果未知时不能换键或仅更新版本重发；返回原快照后再回读当前对象。
+写前记录身份、原参、键及授权。结果未知按[恢复规则](../protocol.md#写入记录与恢复)在有效窗口最多重放一次原请求。冲突保留草稿并重读；成功后核对当前对象。
 
 <!-- contract-operation: developerCompleteMyTask; sha256: 4ece2dabbad9780c8b983a9e3e863a8b1b65952ecd3df8624ed6dd4901cf8a0c; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

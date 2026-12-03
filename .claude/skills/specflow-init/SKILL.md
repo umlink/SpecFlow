@@ -1,11 +1,11 @@
 ---
 name: specflow-init
-description: 在当前项目初始化 SpecFlow，接收网页复制的 origin/token JSON，保存 .specflow/config.json 并配置 Git 忽略。只准备本地配置，不登录、不扫描工程。
+description: 初始化当前项目的 SpecFlow 配置，保存网页复制的 origin/token JSON，并准备 Git 忽略和轻量项目地图。不联网。
 metadata:
-  version: 1.2.0
+  version: 1.1.0
 ---
 
-版本：`1.2.0`。
+版本：`1.1.0`。
 
 # SpecFlow 初始化
 
@@ -14,7 +14,8 @@ metadata:
 如有语义不明、逻辑不确定、规则冲突或扩散性假设，必须按执行边界中的强制澄清规则停下来，列清单并向用户确认，直至语义与方案明确。
 
 1. 使用当前或用户指定项目目录。已有完整 `.specflow/config.json` 且没有新输入时复用；否则提示粘贴网页「复制配置」得到的完整 JSON，同时接收 origin 与 token。
-2. 按本地认证规则校验，准备 `.specflow/` 和根 `.gitignore` 的 `/.specflow/` 忽略规则，再原子保存配置。新 JSON 成对替换，取消、无效或写入失败保留原配置。
-3. 报告文件就绪结果；保存不代表登录成功。可继续调用 specflow-login，也可由业务入口在需要时认证。
+2. 按本地认证规则校验配置，并在写入前检查 Git 跟踪与忽略状态。检查通过后原子保存配置。新 JSON 成对替换，取消、无效或写入失败保留原配置。
+3. Git 项目先用 `git check-ignore -- .specflow/project-map.md` 确认路径已忽略，再准备轻量地图。优先引用现有 AGENTS.md、README 的模块、接口与测试入口，仅在缺失时查看顶层目录和应用清单。已有地图仍有效则复用。路径已被跟踪或忽略未生效时保留现有文件，说明地图准备受阻。
+4. 分别报告配置保存或复用结果、项目地图就绪或受阻原因，并说明本次尚未登录。后续可调用 specflow-login，也可由业务入口按需认证。
 
-不联网、不查询业务对象、不扫描工程、不创建客户端脚本。安装时保留同级 `specflow/` 与共享引用文件。
+全程离线，并且只按上述范围读取本地文件。安装时保留同级 `specflow/` 与共享引用文件。

@@ -110,16 +110,16 @@ def check_api_contracts():
 
 
 def check_workspace_skills():
-    installed = web.parent / '.agents/skills'
-    paths = {p.relative_to(installed).as_posix(): p
-             for folder in installed.glob('specflow*') if folder.is_dir()
-             for p in folder.rglob('*.md')}
-    differences = sorted(paths.keys() ^ expected.keys())
-    if differences:
-        raise SystemExit(f'Workspace Skill file list differs: {", ".join(differences)}')
-    for name, path in paths.items():
-        if path.read_text(encoding='utf-8') != expected[name].decode('utf-8'):
-            raise SystemExit(f'Workspace Skill differs from distribution: {name}')
+    for installed in (web.parent / '.agents/skills', web.parent / '.claude/skills'):
+        paths = {p.relative_to(installed).as_posix(): p
+                 for folder in installed.glob('specflow*') if folder.is_dir()
+                 for p in folder.rglob('*.md')}
+        differences = sorted(paths.keys() ^ expected.keys())
+        if differences:
+            raise SystemExit(f'{installed}: workspace Skill file list differs: {", ".join(differences)}')
+        for name, path in paths.items():
+            if path.read_text(encoding='utf-8') != expected[name].decode('utf-8'):
+                raise SystemExit(f'{installed}: workspace Skill differs from distribution: {name}')
 
 
 manifest = public / 'specflow-release.json'

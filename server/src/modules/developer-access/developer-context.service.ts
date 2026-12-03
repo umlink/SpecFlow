@@ -22,6 +22,7 @@ import { taskExecutionStatusValues, taskStatus } from '../work-items/work-item-s
 export const projectInput = z.strictObject({ projectId: z.uuid() });
 export const documentPageInput = commentsQuery.extend({ projectId: z.uuid() });
 export const myTasksInput = projectInput.extend({
+  code: taskQuery.shape.code,
   iterationId: z.uuid().optional(),
   requirementId: z.uuid().optional(),
   status: taskStatus.optional(),
@@ -328,9 +329,10 @@ export class DeveloperContextService {
         assigneeId: actor.userId,
         ...(input.iterationId ? { iterationId: input.iterationId } : {}),
         ...(input.requirementId ? { requirementId: input.requirementId } : {}),
-        ...(input.status
-          ? { status: input.status }
-          : {
+        ...(input.code ? { code: input.code } : {}),
+        ...(input.status ? { status: input.status } : {}),
+        ...(!input.status && !input.code
+          ? {
               AND: [
                 {
                   OR: [
@@ -350,7 +352,8 @@ export class DeveloperContextService {
                 },
                 ...(scope.project.status === 'archived' ? [{ id: { in: [] } }] : []),
               ],
-            }),
+            }
+          : {}),
       };
       const [rows, total] = await Promise.all([
         tx.tasks.findMany({

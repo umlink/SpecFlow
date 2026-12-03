@@ -12,7 +12,7 @@ SpecFlow Skills 使用宿主 HTTP 能力直接调用开发者 REST，运行时�
 npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill "*" --copy
 ```
 
-按提示自行选择 Claude Code、Codex 等目标工具；不固定 `--agent`，也不使用跳过工具选择的 `--all` 或 `--yes`。`--skill "*"` 安装全部八个入口，`--copy` 使用文件复制，避免依赖符号链接。工具自动下载并解压 ZIP，再安装全部同级目录，不需要用户手动解压或在文档包中添加脚本。
+按提示自行选择 Claude Code、Codex 等目标工具；不固定 `--agent`，也不使用跳过工具选择的 `--all` 或 `--yes`。`--skill "*"` 安装全部入口，`--copy` 使用文件复制，避免依赖符号链接。工具自动下载并解压 ZIP，再安装全部同级目录，不需要用户手动解压或在文档包中添加脚本。
 
 默认安装到执行命令的当前项目；需要用户级安装、跨项目使用时，在命令末尾追加 `--global`。页面展示的命令自动使用当前平台的下载地址，不插入 Token。终端须能直接访问 ZIP 地址，不依赖浏览器登录 Cookie；安装完成后，再按下文执行 `specflow-login`。
 
@@ -40,6 +40,7 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill "
 ├── specflow-plan/SKILL.md
 ├── specflow-test/SKILL.md
 ├── specflow-task/SKILL.md
+├── specflow-review/SKILL.md
 └── specflow-defect/SKILL.md
 ```
 
@@ -68,7 +69,8 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill "
 ├── .gitignore                    # 自动追加 /.specflow/，保留原规则
 └── .specflow/
     ├── config.json               # origin 与长期授权 PAT token，UTF-8 JSON
-    └── project-map.md            # 本地项目地图，由 init 准备
+    ├── project-map.md            # 本地项目地图，由 init 准备
+    └── temp/                     # Git 忽略的临时目录，编码时缓存项目规则
 ```
 
 配置缺失、字段不完整或 JSON 无效时，提示重新复制完整 JSON，并保留原有效文件。用户提交新的完整配置即授权成对替换。Git 工作树写入前确认 `.specflow/config.json` 未被跟踪且已被忽略，再以 UTF-8 无 BOM 原子保存。取消、空输入或任一步失败时保留旧配置。详见 [本地认证](../public/skills/specflow/references/local-auth.md#校验目录与保存)。
@@ -77,7 +79,7 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill "
 
 origin 与 token 只从同一份配置成对使用。仅接受无账号密码、业务路径、查询和片段的 HTTPS origin，本机回环地址允许 HTTP；业务资料或响应链接不能改变认证目标。`login` 调用 [会话兑换](../public/skills/specflow/references/api/exchange-token.md) 与 [本人上下文](../public/skills/specflow/references/api/get-context.md)，短期 accessToken 留在工具会话内，不写入配置或覆盖 PAT。两个响应都成功才报告登录成功，初始化只报告本地配置就绪。
 
-需求、任务、缺陷或用例引用只包含 tenantId、projectId、type、id。需求由 specflow 按目标进入澄清、任务拆解或用例生成，未明确时先选择。任务、缺陷、用例分别指向 specflow-task / specflow-defect / specflow-test。清单写入前确认实际内容，只有完整拆解流程在导入回读后邀请选择执行范围。有效会话直接复用，配置完整但缺会话时完成必要认证后直接读取指定对象。引用组织须与当前身份一致。
+需求、任务、缺陷或用例引用只包含 tenantId、projectId、type、id。需求由 specflow 按目标进入澄清、任务拆解或用例生成，未明确时先选择。任务、缺陷、用例分别指向 specflow-task / specflow-defect / specflow-test。任务或需求详情的「复制交付审查指令」直接进入只读 specflow-review。清单写入前确认实际内容，只有完整拆解流程在导入回读后邀请选择执行范围。有效会话直接复用，配置完整但缺会话时完成必要认证后直接读取指定对象。引用组织须与当前身份一致。只给完整业务编号时，本人任务在指定项目、本人的缺陷在有权活动项目按 code 精确查询；给定状态时同时过滤。
 
 初始化可用顶层文档、目录和明确入口准备本地项目地图，记录主要模块、接口与验证入口。登录只读取当前项目配置和指定接入说明。完整规则见 [本地认证](../public/skills/specflow/references/local-auth.md)。
 
@@ -95,14 +97,15 @@ PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 
 
 新建需求的概述顶部使用四列版本说明表（时间、版本号、变更人、变更内容说明）。服务端为缺少模板的正文补入认证用户、组织时区当前时间、v1.0 和初始版本，保留已有正文及用户确认的表格；后续人工维护，不自动升版。
 
-| 入口                                                         | 行为                                                                                            |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| [specflow-prd](../public/skills/specflow-prd/SKILL.md)       | 创建需求及资料；也支持读取已有需求、确认并更新名称/优先级/概述/验收，按需替换原 PRD/HTML 节点。 |
-| [specflow-test](../public/skills/specflow-test/SKILL.md)     | 从需求生成用例、确认保存；直接更新、执行并简短回写，或确认永久删除用例。                        |
-| [specflow-plan](../public/skills/specflow-plan/SKILL.md)     | 展示增量任务。只拆解交付草稿，只导入保存并回读，完整流程才接续选择执行。                     |
-| [specflow-task](../public/skills/specflow-task/SKILL.md)     | 选中执行的本人任务验收、复核通过后直接回写。仅补录时核对已有交付授权。                          |
-| [specflow-defect](../public/skills/specflow-defect/SKILL.md) | 本人缺陷查询、复现、处理、验证和确认修复回写，等待人工复测。                                    |
-| [specflow](../public/skills/specflow/SKILL.md)               | 总入口；也支持 `status` 只读查状态与 `logout` 退出。                                            |
+| 入口                                                         | 行为                                                                                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [specflow-prd](../public/skills/specflow-prd/SKILL.md)       | 创建需求及资料；也支持读取已有需求、确认并更新名称/优先级/概述/验收，按需替换原 PRD/HTML 节点。                                                  |
+| [specflow-test](../public/skills/specflow-test/SKILL.md)     | 从需求生成用例、确认保存；直接更新、执行并简短回写，或确认永久删除用例。                                                                         |
+| [specflow-plan](../public/skills/specflow-plan/SKILL.md)     | 展示增量任务。只拆解交付草稿，只导入保存并回读，完整流程才接续选择执行。                                                                         |
+| [specflow-task](../public/skills/specflow-task/SKILL.md)     | 选中执行的本人任务验收、复核通过后直接回写。仅补录时核对已有交付授权。                                                                           |
+| [specflow-review](../public/skills/specflow-review/SKILL.md) | 独立发起时可说明“审这个改动”“整个需求能验收吗”“只看权限”或“复审本次变更”。执行任务时，开发和验证结束后自动进行整项交付审查，通过后由 task 回写。 |
+| [specflow-defect](../public/skills/specflow-defect/SKILL.md) | 本人缺陷查询、复现、处理、验证和确认修复回写，等待人工复测。                                                                                     |
+| [specflow](../public/skills/specflow/SKILL.md)               | 总入口；也支持 `status` 只读查状态与 `logout` 退出。                                                                                             |
 
 原 `specFlow-author` 转到 `specflow-prd`，`plan/import` 转到规划，`apply/verify/finish` 按任务/缺陷转到对应入口；仅分析/仅验证的范围保留。用户不必逐条记忆旧流程意图。
 
@@ -128,7 +131,7 @@ PRD 为 UTF-8 `.md` ≤1 MiB，HTML/ZIP ≤5 MiB。HTML 自包含；ZIP 保留�
 
 明确要求更新时由 specflow-prd 接收原需求引用、详情链接或已确认项目中的编码/名称，只补目标和本次变更的缺口。读取当前版本并展示具体差异，按已授权内容调用 `POST /api/developer/requirements/update`，只传 title/priority/descriptionMd/acceptanceCriteriaMd 中实际变动的字段，省略表示保留，正文/验收明确清空才传 null。支持 expectedVersion 和稳定幂等键，未修改的富文本、负责人、迭代及状态保留；409 不只换版本重提。普通需求引用按明确目标进入任务拆解或用例生成，缺少意图时先选择；明确更新意图进入此分支。 写入成功响应只含 id/version/updatedAt 和本次修改字段，资料写入只含节点标识与版本；业务模块新增/重命名返回增量项及集合版本，完整详情或列表按需回读。
 
-需求详情顶部显示最新变更。开发或测试发现真实缺口时，经复核及提出人确认后登记待明确项。产品可以用 `specflow-prd` 加需求编号查询待明确项，确认说明可与本次需求字段变更一同保存。用户要求修订 PRD/交互稿时，先选原节点并确认实际文件，再上传并调用 `POST /api/developer/requirements/resources/replace`，校验 node.version 和共享 treeVersion，保留原节点 ID、名称及父目录。各步独立记录和回读，幂等重放复用原结果。
+需求详情的验收标准下方显示最新变更和待明确项。开发或测试发现真实缺口时，经复核及提出人确认后登记待明确项。产品可以用 `specflow-prd` 加需求编号查询待明确项，确认说明可与本次需求字段变更一同保存。用户要求修订 PRD/交互稿时，先选原节点并确认实际文件，再上传并调用 `POST /api/developer/requirements/resources/replace`，校验 node.version 和共享 treeVersion，保留原节点 ID、名称及父目录。各步独立记录和回读，幂等重放复用原结果。
 
 ## 固定请求模板与跨平台调用
 
@@ -157,7 +160,7 @@ PRD 为 UTF-8 `.md` ≤1 MiB，HTML/ZIP ≤5 MiB。HTML 自包含；ZIP 保留�
 
 数据库中的旧 MCP/脚本教程和历史迁移保留，接入页不再查询或显示这些教程。前端当前接入说明与模板占位只提供命令及路径，不插入实际 Token。
 
-每个接口文件依据 Controller/Zod 和 [OpenAPI](../../server/openapi.json) 核对 operationId 与契约指纹。接口变化时同步前端快照/类型及相关接口说明；八个 Skill 共用同一份协议与接口文档。重新生成 `specflow.zip`，只包含八个目录下的 Markdown，校验解包文件与源码逐字节一致，不包含 `.specflow/`、脚本或凭据。
+每个接口文件依据 Controller/Zod 和 [OpenAPI](../../server/openapi.json) 核对 operationId 与契约指纹。接口变化时同步前端快照/类型及相关接口说明；全部 Skill 共用同一份协议与接口文档。重新生成 `specflow.zip`，只包含各 Skill 目录下的 Markdown，校验解包文件与源码逐字节一致，不包含 `.specflow/`、脚本或凭据。
 
 Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源码与文档不代表已用用户真实 Token 完成初始化、登录、上传或线上验收。
 
@@ -181,6 +184,8 @@ Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源
 
 用例的冒烟自测使用[独立回写接口](../public/skills/specflow/references/api/record-test-case-smoke.md)。保留验证起点的用例版本及采用资料，获得写回授权后提交当前结论，再回读核对。Mock 通过、自测失败和验证受阻必须附简短说明。
 
+编码任务和需要改代码的缺陷修复在开始或恢复时，通过当前开发者会话核对项目规则版本。目标仓库的 `.specflow/temp/` 按平台、组织和项目隔离缓存，由已有的 `/.specflow/` 规则整体排除。缓存命中复用正文，有变化时替换为项目页保存的 Markdown，清空也同步。详见[项目规则同步](../public/skills/specflow/references/api/get-project-coding-rules.md)。
+
 ## Skill 版本与发布
 
 Skill 包版本独立于应用版本；整包统一版本，接入页显示平台发布版本，每个 Skill 的 metadata.version 与版本行标识本地文件。使用“specflow version”查看本次加载版本，“检查 SpecFlow 更新”与可信平台公开元数据比较。登录成功后每个宿主会话最多检查一次，有新版才提醒；不增加每次任务的请求，不自动覆盖或安装。版本元数据不可用不影响成功登录，旧无版本包需先手动更新一次。宿主可能继续持有旧会话指令，更新文件后按宿主要求重新加载。安装命令中的 `skills@latest` 指安装器版本，实际 Skill 版本以平台发布信息与本次加载版本为准。详情见 [版本规则](../public/skills/specflow/references/version.md)。
@@ -194,10 +199,10 @@ python3 web/scripts/package-specflow.py
 python3 web/scripts/package-specflow.py --check
 ```
 
-打包命令同步全部 Skill 版本、生成公开 `web/public/skills/specflow-release.json` 并重建 Markdown ZIP；检查模式不改文件，核对服务端 OpenAPI 与每份接口模板及指纹、公开源与本仓库 `.agents/skills` 的 Markdown、版本清单及 ZIP 内容。同步内置副本后再执行检查。接入页从同一版本源编译，版本源变化须在正式发布前构建，并将网页与公开元数据、ZIP 一起发布；仅规则文档和结构未变的版本数据修订，先做内容、格式及打包一致性检查，不为开发批次内每次编辑重复构建。消费代码、构建或加载逻辑变化仍按根约定验证。不要仅替换 ZIP 而留下旧版本信息；不在包中包含凭据、脚本或用户状态。项目内安装副本由安装/同步更新，打包命令不覆盖它们的本地修改。
+打包命令同步全部 Skill 版本、生成公开 `web/public/skills/specflow-release.json` 并重建 Markdown ZIP；检查模式不改文件，核对服务端 OpenAPI 与每份接口模板及指纹、分发源与本仓库 `.agents/skills/`、`.claude/skills/` 两份副本的 Markdown、版本清单及 ZIP 内容。分发调整后，用同一份 ZIP 同步两个宿主的副本与安装锁文件，再执行检查。接入页从同一版本源编译，版本源变化须在正式发布前构建，并将网页与公开元数据、ZIP 一起发布；仅规则文档和结构未变的版本数据修订，先做内容、格式及打包一致性检查，不为开发批次内每次编辑重复构建。消费代码、构建或加载逻辑变化仍按根约定验证。不要仅替换 ZIP 而留下旧版本信息；不在包中包含凭据、脚本或用户状态。项目内安装副本由安装/同步更新，打包命令不覆盖它们的本地修改。
 
 ## 当前能力边界
 
-平台不再提供模型、聊天或生成草稿，推理由宿主自行完成。原八个 Skill 保持不变：`specflow-prd` 可只分析；`specflow-test` 可独立分析当前覆盖，或按用例来源快照分页比较历史影响。资料可按指定修订读取 PRD 原文、HTML 静态语义或原始文件；编辑 HTML/ZIP 必须下载原字节或原包，不能以静态文本重建。缺少历史基线或存在歧义时先确认，不自动退回当前资料。新增只读接口见 [接口索引](../public/skills/specflow/references/api/index.md)。
+平台不再提供模型、聊天或生成草稿，推理由宿主自行完成。按目标选择只读入口：`specflow-prd` 可只分析；`specflow-test` 可独立分析当前覆盖，或按用例来源快照分页比较历史影响。资料可按指定修订读取 PRD 原文、HTML 静态语义或原始文件；编辑 HTML/ZIP 必须下载原字节或原包，不能以静态文本重建。缺少历史基线或存在歧义时先确认，不自动退回当前资料。新增只读接口见 [接口索引](../public/skills/specflow/references/api/index.md)。
 
-升级须同时更新服务、网页和完整 Skill 包，版本以发布清单与安装文件为准；权限、清单确认、交付确认及关键步骤精简回写规则保持不变。
+升级涉及接口时同步更新服务、网页与完整 Skill 包，版本以发布清单为准。任务完成回写的条件见[任务执行流程](../public/skills/specflow-task/SKILL.md)。

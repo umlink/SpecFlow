@@ -21,6 +21,7 @@ it('offers the complete document package without runtime scripts or embedded cre
   expect(text).toContain('specflow-init');
   expect(text).toContain('specflow-login');
   expect(text).toContain('specflow-prd');
+  expect(text).toContain('specflow-review');
   expect(text).toContain('.specflow/config.json');
   expect(text).toContain('.gitignore');
   expect(text).toContain('### 人工接入');

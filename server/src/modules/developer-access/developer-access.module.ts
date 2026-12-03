@@ -19,6 +19,7 @@ import { DatabaseModule } from '../../infrastructure/database/database.module.js
 import { AccessModule } from '../access/access.module.js';
 import { RequirementsModule } from '../requirements/requirements.module.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { ProjectsModule } from '../projects/projects.module.js';
 import { TasksModule } from '../tasks/tasks.module.js';
 import { DeveloperTokensService } from './developer-tokens.service.js';
 import { DeveloperContextService } from './developer-context.service.js';
@@ -38,6 +39,7 @@ import {
     RequirementsModule,
     AttachmentsModule,
     TasksModule,
+    ProjectsModule,
     WorkItemsModule,
     CommentsModule,
     TestingModule,

@@ -58,6 +58,18 @@ describe('structured AI work item request', () => {
     expect(text).toContain('确认');
     expect(reference(text)).toEqual(selected);
   });
+  it.each(['task', 'requirement', 'defect', 'test_case'] as const)(
+    'keeps explicit review read-only for %s',
+    (type) => {
+      const selected = { ...item, type };
+      const text = buildAiWorkItemRequest(selected, 'review_delivery');
+      expect(reference(text)).toEqual(selected);
+      expect(text).toContain('specflow-review Skill');
+      expect(text).toContain('只读');
+      expect(text).toContain('不回写平台');
+      expect(text).not.toContain('仅回写');
+    },
+  );
   it('uses the actual target project and keeps distinct objects distinct', () => {
     const second = {
       ...item,

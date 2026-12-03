@@ -146,7 +146,10 @@ function TaskDetailDialog({
                   </DialogDescription>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <div ref={setCopyForAiContainer} className="empty:hidden" />
+                  <div
+                    ref={setCopyForAiContainer}
+                    className="flex flex-wrap items-center gap-1 empty:hidden"
+                  />
                   <Button
                     type="button"
                     variant="ghost"

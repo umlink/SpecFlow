@@ -19,7 +19,8 @@ export function ConflictReview({
   onReviewed,
 }: {
   draft: string;
-  load: () => Promise<{ version: number; content: string }>;
+  /** A null result leaves feedback to the caller that owns the failed read. */
+  load: () => Promise<{ version: number; content: string } | null>;
   onReviewed: (version: number) => void;
 }) {
   const id = useId();

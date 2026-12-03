@@ -8,6 +8,6 @@ import { ProjectCodingRulesService } from './project-coding-rules.service.js';
   imports: [DatabaseModule, AccessModule],
   providers: [ProjectsService, ProjectCodingRulesService],
   controllers: [ProjectsController],
-  exports: [ProjectsService],
+  exports: [ProjectsService, ProjectCodingRulesService],
 })
 export class ProjectsModule {}

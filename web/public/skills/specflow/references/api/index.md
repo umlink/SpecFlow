@@ -9,6 +9,7 @@
 | [兑换开发者会话](exchange-token.md)                 | `/api/developer/token`                                | 认证           |
 | [核对本人和组织](get-context.md)                    | `/api/developer/context`                              | 只读           |
 | [查询本人有权项目](list-projects.md)                | `/api/developer/projects/query`                       | 只读           |
+| [同步项目 AI 编程规则](get-project-coding-rules.md) | `/api/developer/projects/coding-rules/query`          | 只读           |
 | [查询项目可选迭代](list-iterations.md)              | `/api/developer/iterations/query`                     | 只读           |
 | [查询项目需求](list-requirements.md)                | `/api/developer/requirements/query`                   | 只读           |
 | [读取需求、PRD 和关联任务](get-requirement.md)      | `/api/developer/requirements/context`                 | 只读           |
@@ -37,7 +38,7 @@
 | [确认后创建测试用例](create-test-case.md)           | `/api/developer/test-cases`                           | 幂等业务写入   |
 | [确认后更新测试用例](update-test-case.md)           | `/api/developer/test-cases/update`                    | 幂等业务写入   |
 | [简短回写执行结果](execute-test-case.md)            | `/api/developer/test-cases/execution-status`          | 幂等业务写入   |
-| [回写冒烟结论](record-test-case-smoke.md)            | `/api/developer/test-cases/smoke-status`              | 幂等业务写入   |
+| [回写冒烟结论](record-test-case-smoke.md)           | `/api/developer/test-cases/smoke-status`              | 幂等业务写入   |
 | [确认后永久删除用例](delete-test-case.md)           | `/api/developer/test-cases/delete`                    | 幂等业务写入   |
 | [确认后停用测试用例](retire-test-case.md)           | `/api/developer/test-cases/retire`                    | 幂等业务写入   |
 | [确认后恢复测试用例](restore-test-case.md)          | `/api/developer/test-cases/restore`                   | 幂等业务写入   |

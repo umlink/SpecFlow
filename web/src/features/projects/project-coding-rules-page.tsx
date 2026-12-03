@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { Pencil } from 'lucide-react';
@@ -9,7 +9,7 @@ import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
-import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
+import { ApiError, isReadAccessFailure, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import {
   maxCodingRulesLength,
@@ -42,26 +42,36 @@ function ProjectCodingRulesContent({
   const query = useQuery(options);
   const client = useQueryClient();
 
+  useEffect(() => {
+    if (!isReadAccessFailure(query.error)) return;
+    const cached = client.getQueryCache().find({ queryKey: options.queryKey, exact: true });
+    if (cached?.state.error === query.error && cached?.state.data !== undefined) {
+      cached.setState({ data: undefined, dataUpdatedAt: 0 });
+    }
+  }, [client, options.queryKey, query.error]);
+
   return (
     <section aria-label="AI 编程规则" className="flex min-w-0 flex-1 flex-col gap-3">
-      {query.isPending ? (
+      {query.isPending && (
         <div role="status" aria-label="正在加载 AI 编程规则" className="space-y-3">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-32 w-full" />
         </div>
-      ) : query.isError ? (
+      )}
+      {query.isError && (
         <ProjectError
           error={query.error}
           title="无法读取 AI 编程规则"
+          pending={query.isFetching}
           onRetry={() => void query.refetch()}
         />
-      ) : (
+      )}
+      {query.data && !isReadAccessFailure(query.error) && (
         <CodingRulesDocument
           rules={query.data}
           loadLatest={async () => {
-            const { data } = await query.refetch({ throwOnError: true });
-            if (!data) throw new Error('Project coding rules are unavailable');
-            return data;
+            const latest = await query.refetch();
+            return latest.isSuccess ? latest.data : null;
           }}
           save={async (draft) => {
             await client.cancelQueries({ queryKey: options.queryKey, exact: true });
@@ -80,7 +90,7 @@ function CodingRulesDocument({
   save,
 }: {
   rules: ProjectCodingRules;
-  loadLatest: () => Promise<ProjectCodingRules>;
+  loadLatest: () => Promise<ProjectCodingRules | null>;
   save: (draft: CodingRulesDraft) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<CodingRulesDraft | null>(null);
@@ -180,7 +190,7 @@ function CodingRulesDocument({
                 draft={draft.contentMd}
                 load={async () => {
                   const latest = await loadLatest();
-                  return { content: latest.contentMd, version: latest.version };
+                  return latest ? { content: latest.contentMd, version: latest.version } : null;
                 }}
                 onReviewed={(version) => {
                   setDraft({ ...draft, version });

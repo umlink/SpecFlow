@@ -64,6 +64,14 @@ export function DetailHeaderCopyForAiButton({ reference }: { reference: AiWorkIt
   return (
     <SlotInto container={container}>
       <CopyForAiButton label="复制" successFeedback="button" reference={reference} />
+      {reference.type === 'task' && (
+        <CopyForAiButton
+          label="复制交付审查指令"
+          intent="review_delivery"
+          successFeedback="button"
+          reference={reference}
+        />
+      )}
     </SlotInto>
   );
 }

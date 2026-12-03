@@ -1,5 +1,5 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
-import { sectionHeadingClassName } from '@/components/common/section-heading';
+import { detailSectionHeadingClassName } from '@/components/common/section-heading';
 import { prioritySchema, priorityValues } from '@/lib/work-item-definitions';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
@@ -436,7 +436,7 @@ export function TestCaseEditorDialog({
             <ScrollArea className="min-h-0 flex-1" contentClassName="flex flex-col gap-4 p-4">
               {!testCase && (
                 <Field className="gap-2">
-                  <FieldLabel htmlFor="test-case-basis" className={sectionHeadingClassName}>
+                  <FieldLabel htmlFor="test-case-basis" className={detailSectionHeadingClassName}>
                     依据（选填）
                   </FieldLabel>
                   <Textarea
@@ -452,7 +452,10 @@ export function TestCaseEditorDialog({
                 </Field>
               )}
               <Field className="gap-2">
-                <FieldLabel htmlFor="test-case-precondition" className={sectionHeadingClassName}>
+                <FieldLabel
+                  htmlFor="test-case-precondition"
+                  className={detailSectionHeadingClassName}
+                >
                   前置条件（选填）
                 </FieldLabel>
                 <Textarea
@@ -467,7 +470,7 @@ export function TestCaseEditorDialog({
                 <FieldError errors={[form.formState.errors.preconditionMd]} />
               </Field>
               <section className="@container min-w-0">
-                <h3 className={cn('mb-2', sectionHeadingClassName)}>步骤与预期</h3>
+                <h3 className={cn('mb-2', detailSectionHeadingClassName)}>步骤与预期</h3>
                 <div className="overflow-hidden rounded-lg border">
                   <Table
                     role="table"

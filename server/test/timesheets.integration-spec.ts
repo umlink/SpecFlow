@@ -1,12 +1,13 @@
 import { fixtureCode } from './support/business-code.js';
 import { installEnvelopePayloadReader } from './support/envelope.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { JwtService } from '@nestjs/jwt';
 import { Readable } from 'node:stream';
 import ExcelJS from 'exceljs';
+import { AccessService } from '../src/modules/access/access.service.js';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/bootstrap/setup-app.js';
 import { TimesheetsModule } from '../src/modules/timesheets/timesheets.module.js';
@@ -17,6 +18,7 @@ import {
   myTimeResponseSchema,
   myTimeSummaryResponseSchema,
   myTimeRowsResponseSchema,
+  myDayEntriesSchema,
   timePolicySchema,
 } from '../src/modules/timesheets/dto/timesheets.dto.js';
 import { taskHoursInRange } from '../src/modules/timesheets/timesheet-queries.js';
@@ -325,6 +327,15 @@ describe('timesheets real Fastify/MySQL', () => {
     expect(splitRows.totalRows).toBe(myTimeResponseSchema.parse(week.json<unknown>()).totalRows);
     expect(summary.totalHours).toBe(myTimeResponseSchema.parse(week.json<unknown>()).totalHours);
   });
+  it('authorizes once per transaction when recording personal hours', async () => {
+    const check = vi.spyOn(app.get(AccessService), 'tenant');
+    try {
+      await create(member, p1, { taskId: task, hours: '0.50' });
+      expect(check.mock.calls.filter(([, , opts]) => opts?.tx)).toHaveLength(1);
+    } finally {
+      check.mockRestore();
+    }
+  });
   it('creates exact entries, replays creates/deletes, validates version and maintains move totals', async () => {
     const key = newId(),
       body = { hours: '1.50', taskId: task };
@@ -553,6 +564,57 @@ describe('timesheets real Fastify/MySQL', () => {
     await expect(db.tasks.delete({ where: { id: cancelled } })).rejects.toMatchObject({
       code: 'P2003',
     });
+  });
+  it('reads full calendar months and paginates visible individual day entries', async () => {
+    const get = (path: string, user = member) =>
+      app.inject({
+        method: 'GET',
+        url: '/api/tenants/' + tenantId + '/my-time/' + path,
+        headers: { authorization: 'Bearer ' + tokens.get(user) },
+      });
+    const start = today.slice(0, 7) + '-01',
+      end = calendarDate(start);
+    end.setUTCMonth(end.getUTCMonth() + 1, 0);
+    const summaryPath = 'summary?' + range(start, end.toISOString().slice(0, 10));
+    const dayPath = 'entries?date=' + today;
+    await create(member, p1, { taskId: task, note: 'first' });
+    await create(member, p1, { taskId: task, note: 'second' });
+    await create(member, p2, { hours: '1.50' });
+    await create(owner, p1, { userId: other, hours: '3.00' });
+    await db.projects.update({ where: { id: p2 }, data: { status: 'archived' } });
+    const month = myTimeSummaryResponseSchema.parse((await get(summaryPath)).json<unknown>());
+    expect(month.totalHours).toBe('5.50');
+    expect(month.dailyTotals[today]).toBe('5.50');
+    const first = myDayEntriesSchema.parse((await get(dayPath + '&limit=1')).json<unknown>());
+    expect(first.items).toHaveLength(1);
+    expect(first.nextCursor).toEqual(expect.any(String));
+    const cursor = '&cursor=' + encodeURIComponent(first.nextCursor ?? '');
+    const second = myDayEntriesSchema.parse((await get(dayPath + cursor)).json<unknown>());
+    expect(second.nextCursor).toBeNull();
+    const all = [...first.items, ...second.items];
+    expect(all.map((row) => row.note)).toEqual(expect.arrayContaining(['first', 'second', null]));
+    expect(new Set(all.map((row) => row.id)).size).toBe(3);
+    expect(all.filter((row) => row.taskTitle === 'Time task')).toHaveLength(2);
+    expect((await get('entries?date=' + shift(-1) + cursor)).statusCode).toBe(400);
+    expect((await get(dayPath + cursor, other)).statusCode).toBe(400);
+    await db.projectMembers.updateMany({
+      where: { tenantId, projectId: p2, userId: member },
+      data: { status: 'removed' },
+    });
+    const visible = myDayEntriesSchema.parse((await get(dayPath)).json<unknown>());
+    expect(visible.items).toHaveLength(2);
+    expect(
+      myTimeSummaryResponseSchema.parse((await get(summaryPath)).json<unknown>()).totalHours,
+    ).toBe('4.00');
+    const leap = range('2024-02-01', '2024-02-29');
+    expect(
+      Object.keys(
+        myTimeSummaryResponseSchema.parse((await get('summary?' + leap)).json<unknown>())
+          .dailyTotals,
+      ),
+    ).toHaveLength(29);
+    expect((await get('summary?' + range('2024-02-25', '2024-03-03'))).statusCode).toBe(400);
+    expect((await get('rows?' + leap)).statusCode).toBe(400);
   });
   it('keeps list privacy and paginated weekly totals exact across projects including archives', async () => {
     await create(member, p1, { taskId: task, note: 'private' });

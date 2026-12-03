@@ -322,7 +322,7 @@ export function CreateTaskDialog({
               />
             </div>
           </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col p-1">
             <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
               <MarkdownEditor
                 document={documents?.descriptionMd}
@@ -338,6 +338,7 @@ export function CreateTaskDialog({
                 ariaLabel="任务描述"
                 placeholder="描述任务内容与验收标准"
                 fill
+                bordered
                 uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
               />
             </WorkItemAttachmentMedia>

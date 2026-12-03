@@ -69,23 +69,50 @@ export const summaryQuerySchema = z.strictObject({
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
-export const myTimeQuerySchema = z
-  .strictObject({
-    ...rangeFields,
-    projectId: z.uuid().optional(),
-    offset: z.coerce.number().int().min(0).default(0),
-    limit: z.coerce.number().int().min(1).max(100).default(20),
-  })
-  .refine((input) => {
-    try {
-      const days =
-        (calendarDate(input.endDate).getTime() - calendarDate(input.startDate).getTime()) /
-        86400000;
-      return days >= 0 && days < 7;
-    } catch {
-      return false;
-    }
-  }, 'my-time accepts at most 7 calendar days');
+const personalRangeQuery = z.strictObject({
+  ...rangeFields,
+  projectId: z.uuid().optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export function validPersonalRange(start: string, end: string, allowMonth = false): boolean {
+  try {
+    const first = calendarDate(start),
+      last = calendarDate(end);
+    const days = (last.getTime() - first.getTime()) / 86400000 + 1;
+    if (days >= 1 && days <= 7) return true;
+    if (!allowMonth || first.getUTCDate() !== 1) return false;
+    first.setUTCMonth(first.getUTCMonth() + 1, 0);
+    return first.getTime() === last.getTime();
+  } catch {
+    return false;
+  }
+}
+export const myTimeQuerySchema = personalRangeQuery.refine(
+  ({ startDate, endDate }) => validPersonalRange(startDate, endDate),
+  'my-time accepts at most 7 calendar days',
+);
+export const myTimeSummaryQuerySchema = personalRangeQuery.refine(
+  ({ startDate, endDate }) => validPersonalRange(startDate, endDate, true),
+  'Expected up to 7 days or a complete calendar month',
+);
+export const myDayQuerySchema = z.strictObject({
+  date,
+  cursor: z.string().min(1).max(2000).optional(),
+  limit: entriesQuerySchema.shape.limit,
+});
+export const myDayItemSchema = z.strictObject({
+  id: z.uuid(),
+  projectName: z.string(),
+  taskTitle: z.string().nullable(),
+  hours: decimal,
+  note: z.string().nullable(),
+});
+export const myDayEntriesSchema = z.strictObject({
+  items: z.array(myDayItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type MyDayQuery = z.infer<typeof myDayQuerySchema>;
 
 export const entryResponseSchema = z.strictObject({
   id: z.uuid(),

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 /** A URL change replaces the draft; typing alone does not update the URL. */
 export function useUrlDraft(committed: string) {
@@ -10,18 +11,29 @@ export function useUrlDraft(committed: string) {
   ] as const;
 }
 
-/** Only an explicit form submission marks its own control busy. */
-export function useQuerySubmit(committed: string, draft: string, isFetching: boolean) {
-  const [submission, setSubmission] = useState<{ from: string; to: string } | null>(null);
-  const next = draft.trim();
-  const pending = submission?.to === committed && isFetching;
-  if (submission && committed !== submission.from && !pending) setSubmission(null);
+/** Track the explicit read independently of background loads and the draft. */
+export function useQuerySubmit() {
+  const client = useQueryClient();
+  const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
 
-  function submit(apply: () => void) {
-    if (next === committed || submission?.to === next) return;
-    setSubmission({ from: committed, to: next });
-    apply();
+  function submit(read: (client: QueryClient) => Promise<unknown>, apply?: () => void) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
+
+    // Start the read under the destination key before navigation so its observer joins it.
+    const request = read(client);
+    apply?.();
+    void request
+      .catch(() => {
+        // Query state drives the existing page error feedback.
+      })
+      .finally(() => {
+        inFlight.current = false;
+        setPending(false);
+      });
   }
 
-  return { pending: pending && next === committed, submit };
+  return { pending, submit };
 }

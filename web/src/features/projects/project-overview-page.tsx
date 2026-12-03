@@ -132,6 +132,7 @@ function ProjectOverviewQuery({ tenantId, projectId }: { tenantId: string; proje
       projectId={projectId}
       filters={filters}
       data={denied || summary.isError ? undefined : summary.data}
+      dateRange={denied || delays.isError ? undefined : delays.data?.dateRange}
       onChange={(changes) =>
         setParams(
           (previous) => {

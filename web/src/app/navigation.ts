@@ -49,6 +49,11 @@ export const workspaceNavigation: WorkspaceNavItem[] = [
     active: (pathname) => /\/my-time\/?$/.test(pathname),
   },
 ];
+export const projectCodingRulesTab = {
+  id: 'coding-rules',
+  label: 'AI 编程规则',
+  path: 'coding-rules',
+} as const;
 export const projectTabs = [
   { id: 'overview', label: '概览', path: 'overview' },
   { id: 'requirements', label: '需求', path: 'requirements' },
@@ -57,6 +62,7 @@ export const projectTabs = [
   { id: 'test-cases', label: '测试用例', path: 'test-cases' },
   { id: 'defects', label: '缺陷', path: 'defects' },
   { id: 'time', label: '工时', path: 'time' },
+  projectCodingRulesTab,
   { id: 'settings', label: '项目设置', path: 'settings' },
 ] as const;
 export function projectTabPath(tenantId: string, projectId: string, path: string): string {

@@ -51,6 +51,7 @@ model Users {
   projectsByLeaderId                            Projects[]                   @relation("projects_leader_id")
   projectsByArchivedBy                          Projects[]                   @relation("projects_archived_by")
   projectsByCreatedBy                           Projects[]                   @relation("projects_created_by")
+  updatedProjectCodingRules                     ProjectCodingRules[]
   projectMembersByUserId                        ProjectMembers[]             @relation("project_members_user_id")
   projectMemberPeriodsByUserId                  ProjectMemberPeriods[]       @relation("project_member_periods_user_id")
   requirementsByAssigneeId                      Requirements[]               @relation("requirements_assignee_id")
@@ -277,6 +278,7 @@ model Projects {
   tenantId                              String                                 @map("tenant_id") @db.Char(36)
   key                                   String                                 @db.VarChar(16)
   businessCodeCounters                  BusinessCodeCounters[]
+  codingRules                           ProjectCodingRules?
   name                                  String                                 @db.VarChar(120)
   description                           String?                                @db.Text
   status                                String                                 @default("active") @db.VarChar(20)
@@ -317,6 +319,21 @@ model Projects {
   @@index([tenantId, status], map: "idx_projects_tenant_status")
   @@index([leaderId], map: "idx_projects_leader")
   @@map("projects")
+}
+
+model ProjectCodingRules {
+  tenantId  String   @map("tenant_id") @db.Char(36)
+  projectId String   @map("project_id") @db.Char(36)
+  contentMd String   @map("content_md") @db.MediumText
+  version   Int      @db.UnsignedInt
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy String   @map("updated_by") @db.Char(36)
+  project   Projects @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict, map: "project_coding_rules_project_fkey")
+  editor    Users    @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "project_coding_rules_editor_fkey")
+
+  @@id([tenantId, projectId])
+  @@index([updatedBy], map: "idx_project_coding_rules_updated_by")
+  @@map("project_coding_rules")
 }
 
 model ProjectMembers {

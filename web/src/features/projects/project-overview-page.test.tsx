@@ -186,7 +186,13 @@ describe('independent overview modules', () => {
     expect(api.getProjectOverview).toHaveBeenCalledTimes(1);
     expect(api.getProjectOverviewWorkload).toHaveBeenCalledTimes(1);
     expect(api.getProjectOverviewTasks).toHaveBeenCalledTimes(2);
-    act(() => resolveNext({ ...overview().iterations, dateRange: null }));
+    act(() =>
+      resolveNext({
+        ...overview().iterations,
+        dateRange: { startDate: '2026-10-01', endDate: '2026-10-29' },
+      }),
+    );
+    await screen.findByText('本月：2026-10-01至2026-10-29');
     await screen.findByText('25%');
   });
   it('uses a checkbox for me and restores all owners when unchecked', async () => {
@@ -214,17 +220,32 @@ describe('independent overview modules', () => {
     expect(screen.getByRole('checkbox', { name: '仅看我的' })).not.toBeChecked();
   });
   it('validates custom dates before refetching only the delay module', async () => {
+    const user = userEvent.setup();
     harness('?period=custom&startDate=2026-10-01&endDate=2026-10-20');
     await screen.findByText('25%');
-    fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-09-30' } });
-    fireEvent.click(screen.getByRole('button', { name: '应用时间' }));
+    const trigger = screen.getByRole('button', { name: '时间范围' });
+    expect(trigger).toHaveTextContent('自定义：2026-10-01至2026-10-20');
+    const openRange = async () => {
+      await user.click(trigger);
+      await user.click(await screen.findByRole('menuitemradio', { name: '自定义' }));
+      return within(await screen.findByRole('dialog', { name: '自定义统计区间' }));
+    };
+    const cancelled = await openRange();
+    fireEvent.change(cancelled.getByLabelText('结束日期'), { target: { value: '2026-10-24' } });
+    await user.click(cancelled.getByRole('button', { name: '取消' }));
+    expect(trigger).toHaveTextContent('自定义：2026-10-01至2026-10-20');
+    expect(api.getProjectOverviewDelays).toHaveBeenCalledTimes(1);
+    const dialog = await openRange();
+    fireEvent.change(dialog.getByLabelText('开始日期'), { target: { value: '2025-10-01' } });
+    await user.click(dialog.getByRole('button', { name: '确认' }));
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('最多 366 天');
     expect(api.getProjectOverviewDelays).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: '知道了' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
-    expect(screen.getByLabelText('结束日期')).toHaveValue('2026-09-30');
-    fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-10-25' } });
-    fireEvent.click(screen.getByRole('button', { name: '应用时间' }));
+    expect(dialog.getByLabelText('开始日期')).toHaveValue('2025-10-01');
+    fireEvent.change(dialog.getByLabelText('开始日期'), { target: { value: '2026-10-01' } });
+    fireEvent.change(dialog.getByLabelText('结束日期'), { target: { value: '2026-10-25' } });
+    await user.click(dialog.getByRole('button', { name: '确认' }));
     await waitFor(() =>
       expect(api.getProjectOverviewDelays).toHaveBeenLastCalledWith(
         tenantA,

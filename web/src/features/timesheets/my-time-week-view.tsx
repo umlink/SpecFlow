@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { TruncatedText } from '@/components/common/truncated-text';
 import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from '@/lib/utils';
-import { displayHours, hourUnits } from './calendar';
+import { fullDayHourUnits, displayHours, hourUnits } from './calendar';
 import type { MyTime } from './schemas';
 
 export type TimeWorkRow = MyTime['rows'][number];
@@ -77,24 +77,13 @@ export function DailyTimeOverview({
                       'w-full rounded-t-sm',
                       value === 0n
                         ? 'bg-border/70'
-                        : value >= 800n
+                        : value >= fullDayHourUnits
                           ? 'bg-emerald-500'
                           : 'bg-amber-400',
                     )}
                     style={{ height: value > 0n ? `${Math.max(height, 5)}%` : '2px' }}
                   />
                 )}
-              </div>
-              <div className="mt-2 truncate text-center text-xs text-muted-foreground sm:text-left">
-                {!totals
-                  ? unavailable
-                    ? '暂不可用'
-                    : '加载中'
-                  : future
-                    ? '未到日期'
-                    : value > 0n
-                      ? '已记录'
-                      : '未记录'}
               </div>
             </div>
           );

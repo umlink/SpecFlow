@@ -8,7 +8,8 @@ import { useLocation } from 'react-router';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, RotateCcw } from 'lucide-react';
+import { QuerySubmitButton } from '@/components/common/query-submit-button';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -81,6 +82,7 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
   const [filters, setFilters] = useState<AuditFilters>(emptyFilters);
   const [error, setError] = useState<string | null>(null);
   const query = useInfiniteQuery(auditLogsQuery(tenantId, filters));
+  const querying = query.isFetching && !query.isFetchingNextPage;
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const accessLost =
     query.error instanceof ApiError && [401, 403, 404].includes(query.error.status ?? 0);
@@ -94,6 +96,7 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
         className="flex flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
+          if (querying) return;
           const parsed = auditFiltersSchema.safeParse(draft);
           if (!parsed.success) {
             setError(parsed.error.issues[0]?.message ?? '筛选条件无效');
@@ -134,12 +137,10 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
             onChange={(endAt) => setDraft((previous) => ({ ...previous, endAt }))}
           />
           <div className="flex gap-2 pb-0.5">
-            <Button type="submit" size="sm">
-              <Search data-icon="inline-start" />
-              查询
-            </Button>
+            <QuerySubmitButton pending={querying} />
             <Button
               type="button"
+              size="sm"
               variant="ghost"
               onClick={() => {
                 setDraft(emptyFilters);
@@ -147,6 +148,7 @@ export function AuditPanel({ tenantId }: { tenantId: string }) {
                 setError(null);
               }}
             >
+              <RotateCcw data-icon="inline-start" aria-hidden="true" />
               重置
             </Button>
           </div>

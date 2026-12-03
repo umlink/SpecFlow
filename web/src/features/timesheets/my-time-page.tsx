@@ -1,10 +1,21 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import { z } from 'zod';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, List, Table2 } from 'lucide-react';
+import { TimePeriodPicker } from './time-period-picker';
+import { MyMonth } from './my-time-month-view';
+import {
+  CalendarDays,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  List,
+  Table2,
+} from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -26,8 +37,16 @@ import type { DateRange, TimePolicy } from './schemas';
 import { DailyTimeOverview, TimeWeekTable, TimeWorkList, shortTimeDate } from './my-time-week-view';
 import type { TimeWorkRow } from './my-time-week-view';
 
-function ProjectRecorder({ tenantId }: { tenantId: string }) {
-  const [open, setOpen] = useState(false);
+function ProjectRecorder({
+  tenantId,
+  date,
+  onClose,
+}: {
+  tenantId: string;
+  date: string;
+  onClose: () => void;
+}) {
+  const [open, setOpen] = useState(true);
   const [offset, setOffset] = useState(0);
   const [projectId, setProjectId] = useState<string | null>(null);
   const projects = useQuery({ ...projectsQuery(tenantId, 'active', offset, 20), enabled: open });
@@ -37,11 +56,12 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
   });
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
-        <Plus data-icon="inline-start" />
-        记录工时
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) onClose();
+        }}
+      >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>这笔工时记在哪个项目？</DialogTitle>
@@ -106,7 +126,7 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
         <Dialog
           open
           onOpenChange={(next) => {
-            if (!next) setProjectId(null);
+            if (!next) onClose();
           }}
         >
           <DialogContent>
@@ -122,7 +142,7 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
           </DialogContent>
         </Dialog>
       )}
-      {projectId && policy.data && (
+      {projectId && policy.data && !policy.isError && (
         <TimeEntryDialog
           key={projectId}
           tenantId={tenantId}
@@ -130,7 +150,8 @@ function ProjectRecorder({ tenantId }: { tenantId: string }) {
           policy={policy.data}
           defaultOpen
           hideTrigger
-          onClose={() => setProjectId(null)}
+          date={date}
+          onClose={onClose}
         />
       )}
     </>
@@ -314,13 +335,6 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
   }
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">我的工时</h1>
-          <p className="text-sm text-muted-foreground">查看每天的投入，管理任务与非任务工时。</p>
-        </div>
-        <ProjectRecorder tenantId={tenantId} />
-      </header>
       {previous.isError && (
         <>
           <FeedbackDialog
@@ -336,12 +350,9 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
       <section aria-label="本周投入概览" className="space-y-6 border-b pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <CalendarDays className="size-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">
-              {start.slice(0, 4)}年 {shortTimeDate(start)} 至{' '}
-              {start.slice(0, 4) !== range.endDate.slice(0, 4) && `${range.endDate.slice(0, 4)}年 `}
-              {shortTimeDate(range.endDate)}
-            </h2>
+            <TimePeriodPicker mode="week" start={start} today={policy.today} onSelect={week}>
+              {`${start.slice(0, 4)}年 ${shortTimeDate(start)} 至 ${start.slice(0, 4) === range.endDate.slice(0, 4) ? '' : range.endDate.slice(0, 4) + '年 '}${shortTimeDate(range.endDate)}`}
+            </TimePeriodPicker>
             {currentWeek && (
               <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 本周
@@ -559,10 +570,92 @@ function MyWeek({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) 
     </div>
   );
 }
+function PersonalTime({ tenantId, policy }: { tenantId: string; policy: TimePolicy }) {
+  const [params, setParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  function prepareRecorder() {
+    void queryClient.prefetchQuery(projectsQuery(tenantId, 'active', 0, 20));
+  }
+  const [recordDate, setRecordDate] = useState<string | null>(null);
+  const isMonth = params.has('month');
+  const raw = params.get('month') + '-01';
+  const current = policy.today.slice(0, 7);
+  const month =
+    z.iso.date().safeParse(raw).success && raw <= policy.today && raw >= '0001-01-01'
+      ? raw.slice(0, 7)
+      : current;
+  return (
+    <div className="flex flex-col gap-5">
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h1 className="text-[18px] leading-8 font-semibold tracking-tight">我的工时</h1>
+          <p className="text-sm text-muted-foreground">查看每天的投入，管理任务与非任务工时。</p>
+        </div>
+        <Button
+          onPointerEnter={prepareRecorder}
+          onFocus={prepareRecorder}
+          onClick={() => setRecordDate(policy.today)}
+        >
+          <Plus data-icon="inline-start" />
+          记录工时
+        </Button>
+      </header>
+      <Tabs
+        value={isMonth ? 'month' : 'week'}
+        className="gap-5"
+        onValueChange={(value) => {
+          if (value === 'week') {
+            setParams({ week: month === current ? policy.today : month + '-01' });
+            return;
+          }
+          const week = params.get('week');
+          setParams({
+            month:
+              week && z.iso.date().safeParse(week).success && week <= policy.today
+                ? week.slice(0, 7)
+                : current,
+          });
+        }}
+      >
+        <TabsList aria-label="工时视图">
+          <TabsTrigger value="week" className="px-3">
+            <CalendarRange aria-hidden="true" />
+            周视图
+          </TabsTrigger>
+          <TabsTrigger value="month" className="px-3">
+            <CalendarDays aria-hidden="true" />
+            月视图
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="week">
+          <MyWeek tenantId={tenantId} policy={policy} />
+        </TabsContent>
+        <TabsContent value="month">
+          <MyMonth
+            key={month}
+            tenantId={tenantId}
+            today={policy.today}
+            start={month + '-01'}
+            onMonth={(value) => setParams({ month: value.slice(0, 7) })}
+            onAdd={setRecordDate}
+            onPrepareAdd={prepareRecorder}
+          />
+        </TabsContent>
+      </Tabs>
+      {recordDate && (
+        <ProjectRecorder
+          tenantId={tenantId}
+          date={recordDate}
+          onClose={() => setRecordDate(null)}
+        />
+      )}
+    </div>
+  );
+}
 export function MyTimePage() {
   const { tenantId = '' } = useParams();
   const policy = useQuery(timePolicyQuery(tenantId));
   if (policy.isPending) return <MyTimeLoading />;
   if (policy.isError) return <TimeError error={policy.error} retry={() => void policy.refetch()} />;
-  return <MyWeek key={tenantId} tenantId={tenantId} policy={policy.data} />;
+  return <PersonalTime key={tenantId} tenantId={tenantId} policy={policy.data} />;
 }

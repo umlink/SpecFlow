@@ -101,11 +101,40 @@ describe('iteration list page', () => {
     const input = screen.getByRole('textbox', { name: '按业务编码查询' });
     fireEvent.change(input, { target: { value: 'FLOW-I-1' } });
     fireEvent.click(screen.getByRole('button', { name: '查询' }));
-    const busy = await screen.findByRole('button', { name: '查询中…' });
+    const busy = screen.getByRole('button', { name: '查询' });
+    await waitFor(() => expect(busy).toHaveAttribute('aria-busy', 'true'));
     expect(busy).toBeDisabled();
-    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 'FLOW-I-2' } });
+    expect(busy).toBeDisabled();
+    fireEvent.submit(input.closest('form') ?? input);
+    expect(api.listIterations).toHaveBeenCalledTimes(2);
+
     finish(result);
-    await waitFor(() => expect(screen.getByRole('button', { name: '查询' })).toBeEnabled());
+    await waitFor(() => expect(busy).toBeEnabled());
+    expect(busy.querySelector('[data-slot="spinner"]')).not.toBeInTheDocument();
+  });
+  it('refetches the current filters when the query is submitted again', async () => {
+    const result = { items: [iterationOption()], total: 1, offset: 0, limit: 20 };
+    harness(`/organizations/${tenantA}/projects/${projectA}/iterations?code=FLOW-I-1`);
+    await screen.findByText('迭代一');
+
+    let finish: (page: typeof result) => void = () => undefined;
+    vi.mocked(api.listIterations).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const query = screen.getByRole('button', { name: '查询' });
+    fireEvent.click(query);
+    expect(api.listIterations).toHaveBeenCalledTimes(2);
+    expect(query).toBeDisabled();
+    expect(query.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+
+    finish(result);
+    await waitFor(() => expect(query).toBeEnabled());
   });
   it.each([400, 403])(
     'handles a next-page response of %s without stale unauthorized rows',

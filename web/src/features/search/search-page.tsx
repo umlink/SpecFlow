@@ -42,7 +42,7 @@ export function SearchPage() {
   const type = searchTypeSchema.safeParse(params.get('type') ?? undefined).data;
   const [draft, setDraft] = useUrlDraft(q);
   const query = useInfiniteQuery(searchResultsQuery(tenantId, q, type, PAGE_SIZE));
-  const searchSubmit = useQuerySubmit(q, draft, query.isFetching && !query.isFetchingNextPage);
+  const searchSubmit = useQuerySubmit();
   function update(next: Record<string, string | null>): void {
     setParams((previous) => {
       const values = new URLSearchParams(previous);
@@ -66,7 +66,17 @@ export function SearchPage() {
         className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
         onSubmit={(event) => {
           event.preventDefault();
-          searchSubmit.submit(() => update({ q: draft.trim() || null }));
+          const next = draft.trim();
+          const options = searchResultsQuery(tenantId, next, type, PAGE_SIZE);
+          const apply = next !== q ? () => update({ q: next || null }) : undefined;
+          if (!options.enabled) {
+            apply?.();
+            return;
+          }
+          searchSubmit.submit(
+            (client) => client.fetchInfiniteQuery({ ...options, staleTime: 0 }),
+            apply,
+          );
         }}
       >
         <Input

@@ -540,27 +540,26 @@ function DefectForm({
               className="min-h-0 flex-1 gap-0 overflow-hidden p-1"
               data-invalid={Boolean(form.formState.errors.descriptionMd)}
             >
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-input">
-                <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
-                  <MarkdownEditor
-                    document={documents?.descriptionMd}
-                    value={descriptionMd}
-                    disabled={disabled}
-                    onChange={(next, document) => {
-                      form.setValue('descriptionMd', next, { shouldValidate: true });
-                      form.setValue(
-                        'documents',
-                        { descriptionMd: document },
-                        { shouldDirty: true },
-                      );
-                    }}
-                    ariaLabel="缺陷问题描述"
-                    placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
-                    uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
-                    fill
-                  />
-                </WorkItemAttachmentMedia>
-              </div>
+              <WorkItemAttachmentMedia tenantId={tenantId} projectId={projectId}>
+                <MarkdownEditor
+                  document={documents?.descriptionMd}
+                  value={descriptionMd}
+                  disabled={disabled}
+                  onChange={(next, document) => {
+                    form.setValue('descriptionMd', next, { shouldValidate: true });
+                    form.setValue(
+                      'documents',
+                      { descriptionMd: document },
+                      { shouldDirty: true },
+                    );
+                  }}
+                  ariaLabel="缺陷问题描述"
+                  placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
+                  uploadFile={(file) => uploadAttachment(tenantId, projectId, file)}
+                  fill
+                  bordered
+                />
+              </WorkItemAttachmentMedia>
               <FieldError
                 className="shrink-0 px-4 py-2"
                 errors={[form.formState.errors.descriptionMd]}

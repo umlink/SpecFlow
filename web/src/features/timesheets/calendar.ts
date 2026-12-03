@@ -10,6 +10,20 @@ export function weekStart(date: string): string {
   const weekday = new Date(date + 'T00:00:00Z').getUTCDay();
   return shiftDate(date, -((weekday + 6) % 7));
 }
+export const fullDayHourUnits = 800n;
+export function monthStart(date: string, offset = 0): string {
+  const value = new Date(date.slice(0, 7) + '-01T00:00:00Z');
+  value.setUTCMonth(value.getUTCMonth() + offset);
+  return value.toISOString().slice(0, 10);
+}
+export function monthDates(start: string) {
+  const end = shiftDate(monthStart(start, 1), -1);
+  const firstCell = weekStart(start);
+  const lastCell = shiftDate(weekStart(end), 6);
+  const dates: string[] = [];
+  for (let date = firstCell; date <= lastCell; date = shiftDate(date, 1)) dates.push(date);
+  return { range: { startDate: start, endDate: end }, dates };
+}
 /** Exact hundredths for form step validation and displayed sums. */
 export function hourUnits(value: string): bigint {
   if (!/^-?\d+(\.\d{1,2})?$/.test(value)) throw new Error('Invalid hours');

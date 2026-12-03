@@ -16,6 +16,48 @@ async function openList(page: Page) {
   await expect(page.getByRole('table', { name: '需求列表', exact: true })).toBeVisible();
 }
 
+test('always sends a query and keeps the button as wide as reset while loading', async ({
+  page,
+}) => {
+  await mockApi(page);
+  let response: Promise<void> | undefined;
+  let releaseResponse = () => {};
+
+  try {
+    await openList(page);
+    const requestedCodes: string[] = [];
+    await page.route('**/api/tenants/*/projects/*/requirements?*', async (route) => {
+      requestedCodes.push(new URL(route.request().url()).searchParams.get('code') ?? '');
+      await response;
+      await route.fallback();
+    });
+    const query = page.getByRole('button', { name: '查询', exact: true });
+    const reset = page.getByRole('button', { name: '重置', exact: true });
+    const width = (await reset.boundingBox())?.width;
+    expect(width).toBeDefined();
+    expect((await query.boundingBox())?.width).toBe(width);
+
+    const input = page.getByRole('textbox', { name: '按业务编码查询' });
+    const codes = ['', 'FLOW-R-1', 'FLOW-R-1', 'FLOW-R-2', 'FLOW-R-1'];
+    for (const [index, code] of codes.entries()) {
+      response = new Promise<void>((resolve) => {
+        releaseResponse = resolve;
+      });
+      await input.fill(code);
+      await query.click();
+      await expect(query).toBeDisabled();
+      await expect(query.locator('[data-slot="spinner"]')).toBeVisible();
+      await expect.poll(() => requestedCodes).toEqual(codes.slice(0, index + 1));
+      expect((await query.boundingBox())?.width).toBe(width);
+
+      releaseResponse();
+      await expect(query).toBeEnabled();
+    }
+  } finally {
+    releaseResponse();
+  }
+});
+
 test('reveals only the active cell actions without shifting its content', async ({ page }) => {
   await mockApi(page);
   await openList(page);

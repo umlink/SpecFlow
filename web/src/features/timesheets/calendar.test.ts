@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canEditEntry, entryFormSchema, hourUnits, shiftDate, weekStart } from './calendar';
+import {
+  monthDates,
+  monthStart,
+  canEditEntry,
+  entryFormSchema,
+  hourUnits,
+  shiftDate,
+  weekStart,
+} from './calendar';
 import type { TimeEntry, TimePolicy } from './schemas';
 export const policy: TimePolicy = {
   today: '2026-10-29',
@@ -25,6 +33,14 @@ describe('tenant calendar and exact time form boundaries', () => {
     expect(weekStart('2026-11-01')).toBe('2026-10-26');
     expect(shiftDate('2026-01-01', -1)).toBe('2025-12-31');
     expect(hourUnits('0.10') + hourUnits('0.20')).toBe(30n);
+  });
+  it('covers leap February and a six-row month with Monday-first cells', () => {
+    expect(monthStart('2027-01-31', -1)).toBe('2026-12-01');
+    expect(monthDates('2024-02-01').range.endDate).toBe('2024-02-29');
+    const { dates } = monthDates('2026-08-01');
+    expect(dates).toHaveLength(42);
+    expect(dates[0]).toBe('2026-07-27');
+    expect(dates.at(-1)).toBe('2026-09-06');
   });
   it('uses live policy for step/max/future/window validation', () => {
     const form = entryFormSchema(policy),

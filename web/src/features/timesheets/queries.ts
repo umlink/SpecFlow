@@ -7,6 +7,7 @@ import {
   getTimePolicy,
   getTimeSummary,
   listTimeEntries,
+  listMyDayEntries,
 } from './api';
 import type { EntriesFilter, SummaryFilter } from './api';
 import type { DateRange } from './schemas';
@@ -38,6 +39,15 @@ export const myTimeRowsQuery = (tenantId: string, range: DateRange, offset: numb
     queryFn: ({ signal }) => getMyTimeRows(tenantId, { ...range, offset, limit: 20 }, signal),
     gcTime: 0,
     retry: retryReadFailure,
+  });
+export const myDayEntriesQuery = (tenantId: string, date: string) =>
+  infiniteQueryOptions({
+    queryKey: [...timeScope(tenantId), 'day-entries', date],
+    gcTime: 0,
+    retry: retryReadFailure,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => listMyDayEntries(tenantId, date, pageParam, signal),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 export const entriesQuery = (tenantId: string, projectId: string, filter: EntriesFilter) =>
   queryOptions({

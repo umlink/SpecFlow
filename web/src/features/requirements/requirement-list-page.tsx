@@ -74,11 +74,7 @@ export function RequirementListPage() {
     return parsed;
   }, [status, priority, iteration, assignee, code]);
   const query = useInfiniteQuery(requirementListQuery(tenantId, projectId, filters));
-  const searchSubmit = useQuerySubmit(
-    code,
-    codeDraft,
-    query.isFetching && !query.isFetchingNextPage,
-  );
+  const searchSubmit = useQuerySubmit();
   const iterations = useQuery(projectIterationsQuery(tenantId, projectId));
   const iterationNames = useMemo(
     () => new Map((iterations.data?.items ?? []).map((item) => [item.id, item.name])),
@@ -192,7 +188,15 @@ export function RequirementListPage() {
           className="flex min-w-0 max-w-full items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
+            const next = codeDraft.trim();
+            const options = requirementListQuery(tenantId, projectId, {
+              ...filters,
+              code: next || undefined,
+            });
+            searchSubmit.submit(
+              (client) => client.fetchInfiniteQuery({ ...options, staleTime: 0 }),
+              next !== code ? () => update({ code: next || null }) : undefined,
+            );
           }}
         >
           <Input

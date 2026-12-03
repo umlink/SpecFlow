@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { operations } from '@/lib/api/schema';
 
 const count = z.number().int().nonnegative();
-export const hoursSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
+export const hoursSchema = z.string().regex(/^-?\d+(\.\d{1,2})?$/);
 const date = z.iso.date();
 export const dateRangeSchema = z.object({ startDate: date, endDate: date });
 export const timePolicySchema = z.object({
@@ -38,6 +38,22 @@ export const entriesSchema = z.object({
   pageInfo: z.object({ nextCursor: z.string().nullable(), hasMore: z.boolean() }),
 }) satisfies z.ZodType<
   operations['listTimeEntries']['responses'][200]['content']['application/json']['data']
+>;
+export const myDayEntriesSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        projectName: z.string(),
+        taskTitle: z.string().nullable(),
+        hours: hoursSchema,
+        note: z.string().nullable(),
+      }),
+    )
+    .max(100),
+  nextCursor: z.string().nullable(),
+}) satisfies z.ZodType<
+  operations['listMyDayEntries']['responses'][200]['content']['application/json']['data']
 >;
 const myTimeRowSchema = z.object({
   projectId: z.uuid(),
@@ -123,4 +139,5 @@ export type DateRange = z.infer<typeof dateRangeSchema>;
 export type TimeSummary = z.infer<typeof timeSummarySchema>;
 export type MyTime = z.infer<typeof myTimeSchema>;
 export type MyTimeSummary = z.infer<typeof myTimeSummarySchema>;
+export type MyDayEntry = z.infer<typeof myDayEntriesSchema>['items'][number];
 export type MyTimeRows = z.infer<typeof myTimeRowsSchema>;

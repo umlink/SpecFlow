@@ -1,7 +1,12 @@
 import { createBrowserRouter } from 'react-router';
 import { AuthGate, RootLanding, TenantScopeGate } from './layouts/session-gates';
 import { WorkspaceLayout } from './layouts/workspace-layout';
-import { developerAccessRoute, projectsRoute, workbenchRoute } from './navigation';
+import {
+  developerAccessRoute,
+  projectCodingRulesTab,
+  projectsRoute,
+  workbenchRoute,
+} from './navigation';
 import { NotFoundPage, RouteErrorPage } from './pages/status-pages';
 import { settingsNavigation } from '@/features/settings/settings-navigation';
 
@@ -131,6 +136,13 @@ export const router = createBrowserRouter([
                     lazy: async () => ({
                       Component: (await import('@/features/timesheets/project-time-page'))
                         .ProjectTimePage,
+                    }),
+                  },
+                  {
+                    path: projectCodingRulesTab.path,
+                    lazy: async () => ({
+                      Component: (await import('@/features/projects/project-coding-rules-page'))
+                        .ProjectCodingRulesPage,
                     }),
                   },
                   {

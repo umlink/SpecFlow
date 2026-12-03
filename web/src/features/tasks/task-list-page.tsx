@@ -35,6 +35,7 @@ import { useProjectAccess } from '@/features/projects';
 import { ProjectMemberSearchSelect } from '@/features/projects';
 import { projectIterationsQuery, IterationSearchSelect } from '@/features/iterations';
 import { taskListQuery } from './queries';
+import { boardStatuses } from './board-policy';
 import { CreateTaskDialog } from './task-create-dialog';
 import type { TaskFilters } from './api';
 import { taskTableColumns } from './task-table-columns';
@@ -106,11 +107,7 @@ function TaskListPageBody() {
     [iterations.data],
   );
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const searchSubmit = useQuerySubmit(
-    code,
-    codeDraft,
-    query.isFetching && !query.isFetchingNextPage,
-  );
+  const searchSubmit = useQuerySubmit();
   const hasMore = query.hasNextPage;
   const columns = useMemo(
     () =>
@@ -241,7 +238,32 @@ function TaskListPageBody() {
           className="flex min-w-0 max-w-full items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
+            if (!contextReady) return;
+            const next = codeDraft.trim();
+            const nextFilters = { ...filters, code: next || undefined };
+            const options =
+              view === 'board'
+                ? boardStatuses
+                    .filter((column) => !nextFilters.status || nextFilters.status === column)
+                    .map((status) => ({
+                      ...taskListQuery(
+                        tenantId,
+                        projectId,
+                        { ...nextFilters, status },
+                        30,
+                        'board',
+                      ),
+                      maxPages: 10,
+                      gcTime: 0,
+                    }))
+                : [taskListQuery(tenantId, projectId, nextFilters)];
+            searchSubmit.submit(
+              (client) =>
+                Promise.allSettled(
+                  options.map((option) => client.fetchInfiniteQuery({ ...option, staleTime: 0 })),
+                ),
+              next !== code ? () => update({ code: next || null }) : undefined,
+            );
           }}
         >
           <Input

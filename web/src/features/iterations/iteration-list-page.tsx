@@ -53,11 +53,7 @@ export function IterationListPage() {
     return parsed;
   }, [status, code]);
   const query = useInfiniteQuery(iterationListQuery(tenantId, projectId, filters));
-  const searchSubmit = useQuerySubmit(
-    code,
-    codeDraft,
-    query.isFetching && !query.isFetchingNextPage,
-  );
+  const searchSubmit = useQuerySubmit();
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const { pageError, refreshError, nextPageError } = listReadFeedback(query);
   const hasMore = query.hasNextPage;
@@ -194,7 +190,15 @@ export function IterationListPage() {
           className="flex min-w-0 max-w-full items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            searchSubmit.submit(() => update({ code: codeDraft.trim() || null }));
+            const next = codeDraft.trim();
+            const options = iterationListQuery(tenantId, projectId, {
+              ...filters,
+              code: next || undefined,
+            });
+            searchSubmit.submit(
+              (client) => client.fetchInfiniteQuery({ ...options, staleTime: 0 }),
+              next !== code ? () => update({ code: next || null }) : undefined,
+            );
           }}
         >
           <Input

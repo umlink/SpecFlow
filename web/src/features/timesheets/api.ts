@@ -3,6 +3,7 @@ import type { operations } from '@/lib/api/schema';
 import {
   entriesSchema,
   entrySchema,
+  myDayEntriesSchema,
   myTimeSchema,
   myTimeRowsSchema,
   myTimeSummarySchema,
@@ -65,6 +66,21 @@ export function getMyTimeSummary(tenantId: string, query: DateRange, signal: Abo
         signal,
       }),
     myTimeSummarySchema,
+  );
+}
+export function listMyDayEntries(
+  tenantId: string,
+  date: string,
+  cursor: string | undefined,
+  signal: AbortSignal,
+) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/my-time/entries', {
+        params: { path: { tenantId }, query: { date, cursor } },
+        signal,
+      }),
+    myDayEntriesSchema,
   );
 }
 export function getMyTimeRows(

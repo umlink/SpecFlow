@@ -1,4 +1,4 @@
-import { useIsFetching, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import { ChartNoAxesColumn, List, RotateCcw } from 'lucide-react';
 import { z } from 'zod';
@@ -24,7 +24,7 @@ import { TimeRangePresets } from './time-range-presets';
 import { TimeTaskFilter } from './time-task-filter';
 import { dateRangeSchema } from './schemas';
 import type { TimePolicy } from './schemas';
-import { timePolicyQuery, timeScope, timeSummaryQuery } from './queries';
+import { entriesQuery, timePolicyQuery, timeScope, timeSummaryQuery } from './queries';
 
 function ProjectTimeContent({
   tenantId,
@@ -76,20 +76,7 @@ function ProjectTimeContent({
     task: draftTask,
     user: memberSelection === 'all' ? '' : memberSelection,
   };
-  const isFetching =
-    useIsFetching({
-      queryKey: [...timeScope(tenantId), projectId, tab === 'detail' ? 'entries' : 'summary'],
-    }) > 0;
-  const searchSubmit = useQuerySubmit(
-    JSON.stringify({
-      requirement: requirementId ?? '',
-      iteration: iterationId ?? '',
-      task: taskId ?? '',
-      user: selected === 'all' ? '' : selected,
-    }),
-    JSON.stringify(draftFilters),
-    isFetching,
-  );
+  const searchSubmit = useQuerySubmit();
   const summary = useQuery({
     ...timeSummaryQuery(tenantId, projectId, {
       ...range,
@@ -120,7 +107,54 @@ function ProjectTimeContent({
       if (value) next.set(key, value);
       else next.delete(key);
     }
-    setParams(next);
+    const unchanged =
+      draftFilters.requirement === (requirementId ?? '') &&
+      draftFilters.iteration === (iterationId ?? '') &&
+      draftFilters.task === (taskId ?? '') &&
+      draftFilters.user === (selected === 'all' ? '' : selected);
+    if (unchanged) {
+      searchSubmit.submit((client) =>
+        client.invalidateQueries(
+          {
+            queryKey: [...timeScope(tenantId), projectId, tab === 'detail' ? 'entries' : 'summary'],
+          },
+          { cancelRefetch: false },
+        ),
+      );
+      return;
+    }
+
+    const scopedUserId =
+      draftFilters.user === 'mine' ? session.user?.id : draftFilters.user || undefined;
+    const target = {
+      ...range,
+      requirementId: draftFilters.requirement || undefined,
+      iterationId: draftFilters.iteration || undefined,
+      taskId: draftFilters.task || undefined,
+    };
+    if (tab === 'detail') {
+      const options = entriesQuery(tenantId, projectId, {
+        ...target,
+        userId: policy.canManage ? scopedUserId : session.user?.id,
+        limit: 20,
+      });
+      searchSubmit.submit(
+        (client) => client.fetchQuery(options),
+        () => setParams(next),
+      );
+      return;
+    }
+    const options = timeSummaryQuery(tenantId, projectId, {
+      ...target,
+      userId: scopedUserId,
+      groupBy: 'none',
+      offset: 0,
+      limit: 20,
+    });
+    searchSubmit.submit(
+      (client) => client.fetchQuery(options),
+      () => setParams(next),
+    );
   }
   function reset(): void {
     setDraftRequirement('');
@@ -161,7 +195,7 @@ function ProjectTimeContent({
           className="flex min-w-[min(34rem,100%)] flex-1 flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            searchSubmit.submit(applyFilters);
+            applyFilters();
           }}
         >
           <RequirementSearchSelect

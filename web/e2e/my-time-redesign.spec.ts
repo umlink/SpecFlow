@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { mockApi, tenantA, fixtureTaskId } from './support/api-fixture.js';
@@ -13,7 +14,7 @@ const envelope = (data: unknown) => ({
   requestId: 'my-time-redesign',
 });
 
-async function setup(page: Page, empty = false) {
+async function setup(page: Page, empty = false, today = '2026-10-30') {
   await mockApi(page);
   let created = false;
   await page.route('**/api/tenants/*/my-time**', (route) => {
@@ -21,7 +22,7 @@ async function setup(page: Page, empty = false) {
     if (url.pathname.endsWith('/policy'))
       return route.fulfill({
         json: envelope({
-          today: '2026-10-30',
+          today,
           timezone: 'Asia/Shanghai',
           stepHours: '0.50',
           dailyMaxHours: '24.00',
@@ -175,4 +176,208 @@ test('primary recorder chooses a project and opens the existing protected entry 
   await page.getByRole('button', { name: '保存工时' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(created()).toBe(true);
+});
+
+test('month calendar records a chosen date and opens its individual entries', async ({ page }) => {
+  await setup(page);
+  const date = '2026-10-30';
+  const entries: {
+    id: string;
+    projectName: string;
+    taskTitle: null;
+    note: string;
+    hours: string;
+  }[] = [];
+  await page.route('**/my-time/summary?**', (route) => {
+    const total = entries.reduce((sum, row) => sum + Number(row.hours), 0).toFixed(2);
+    return route.fulfill({
+      json: envelope({
+        dateRange: { startDate: '2026-10-01', endDate: '2026-10-31' },
+        timezone: 'Asia/Shanghai',
+        dailyTotals: {
+          [date]: total,
+          '2026-10-29': '7.99',
+          '2026-10-24': '0.00',
+          '2026-10-25': '0.00',
+          '2026-10-28': '0.00',
+          '2026-10-31': '0.00',
+        },
+        totalHours: (Number(total) + 7.99).toFixed(2),
+      }),
+    });
+  });
+  await page.route('**/my-time/entries?**', (route) => {
+    expect(new URL(route.request().url()).searchParams.get('date')).toBe(date);
+    return route.fulfill({ json: envelope({ items: entries, nextCursor: null }) });
+  });
+  await page.route('**/projects/*/time-entries', (route) => {
+    const { workDate, hours, note } = z
+      .object({ workDate: z.iso.date(), hours: z.string(), note: z.string() })
+      .parse(route.request().postDataJSON());
+    expect(workDate).toBe(date);
+    const id = entries.length ? userId : entryId;
+    entries.push({ id, projectName: '协作平台', taskTitle: null, hours, note });
+    return route.fulfill({
+      json: envelope({
+        id,
+        projectId: fixtureProjectId,
+        taskId: null,
+        user: { id: userId, displayName: '林沐' },
+        workDate,
+        hours,
+        note,
+        version: 0,
+      }),
+    });
+  });
+  await page.getByRole('tab', { name: '月视图', exact: true }).click();
+  const table = page.getByRole('table', { name: '月工时日历' });
+  const cell = table.locator('[aria-current="date"]');
+  const warning = table.getByRole('button', { name: '2026-10-28 未记录工时' });
+  await warning.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('2026-10-28 未记录工时');
+  for (const quietDate of ['2026-10-24', '2026-10-25', '2026-10-31']) {
+    await expect(table.getByRole('button', { name: quietDate + ' 未记录工时' })).toHaveCount(0);
+  }
+  await expect(cell.getByText('未记录')).toBeVisible();
+  await expect(table.getByRole('button', { name: '2026-10-29 7.99 小时明细' })).toHaveClass(
+    /text-amber/,
+  );
+  const past = table.getByRole('button', { name: '添加 2026-10-29 工时' });
+  await table.getByRole('button', { name: '2026-10-29 7.99 小时明细' }).hover();
+  await past.click();
+  await page.getByRole('dialog').getByRole('button', { name: '协作平台' }).click();
+  await expect(page.getByRole('button', { name: '工作日期' })).toHaveText('2026-10-29');
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  for (const [hours, note] of [
+    ['3', '开发'],
+    ['5', '联调'],
+  ] as const) {
+    await cell.hover();
+    await cell.getByRole('button', { name: '添加 ' + date + ' 工时' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '协作平台' }).click();
+    await page.getByLabel('实际工时（小时）').fill(hours);
+    await page.getByLabel('投入说明').fill(note);
+    await page.getByRole('button', { name: '保存工时' }).click();
+    await expect(cell.getByText('未记录')).toHaveCount(0);
+    const value = hours === '3' ? '3' : '8';
+    await expect(cell.getByRole('button', { name: date + ' ' + value + ' 小时明细' })).toHaveClass(
+      hours === '3' ? /text-amber/ : /text-emerald/,
+    );
+  }
+  await cell.getByRole('button', { name: date + ' 8 小时明细' }).click();
+  const dialog = page.getByRole('dialog', { name: date + ' 工时明细' });
+  await expect(dialog.getByText('开发', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('联调', { exact: true })).toBeVisible();
+});
+
+test('picks calendar weeks and months across years', async ({ page }) => {
+  await setup(page);
+  await page.getByRole('button', { name: /^选择周，/ }).click();
+  const week = page.getByRole('dialog', { name: '选择周' });
+  await week.locator('button[data-day]').filter({ hasText: /^14$/ }).click();
+  await expect(page).toHaveURL(/week=2026-10-12/);
+  await page.getByRole('tab', { name: '月视图' }).click();
+  const trigger = page.getByRole('button', { name: /^选择月份，/ });
+  await trigger.click();
+  const month = page.getByRole('dialog', { name: '选择月份' });
+  await expect(month.getByRole('button', { name: '11 月', exact: true })).toBeDisabled();
+  await month.getByRole('button', { name: '上一年' }).click();
+  await month.getByRole('button', { name: '12 月', exact: true }).click();
+  await expect(page).toHaveURL(/month=2025-12/);
+  await trigger.click();
+  await month.getByRole('button', { name: '下一年' }).click();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toHaveText(/2025 年 12 月/);
+});
+
+test('uses adjacent dates for entries without counting them in the selected month', async ({
+  page,
+}) => {
+  await setup(page, false, '2026-10-02');
+  const boundary = '2026-09-30';
+  let saved = false;
+  await page.route('**/my-time/summary?**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const startDate = params.get('startDate') ?? '',
+      endDate = params.get('endDate') ?? '';
+    const totals: Record<string, string> = {
+      '2026-09-28': '0.00',
+      '2026-09-29': '0.00',
+      [boundary]: saved ? '4.00' : '2.00',
+      '2026-10-01': '8.00',
+    };
+    const dailyTotals = Object.fromEntries(
+      Object.entries(totals).filter(([date]) => startDate <= date && date <= endDate),
+    );
+    const totalHours = Object.values(dailyTotals)
+      .reduce((sum, hours) => sum + Number(hours), 0)
+      .toFixed(2);
+    return route.fulfill({
+      json: envelope({
+        dateRange: { startDate, endDate },
+        timezone: 'Asia/Shanghai',
+        dailyTotals,
+        totalHours,
+      }),
+    });
+  });
+  await page.route('**/my-time/entries?**', (route) => {
+    expect(new URL(route.request().url()).searchParams.get('date')).toBe(boundary);
+    return route.fulfill({
+      json: envelope({
+        items: [
+          {
+            id: entryId,
+            projectName: '协作平台',
+            taskTitle: null,
+            hours: '2.00',
+            note: '月末复盘',
+          },
+        ],
+        nextCursor: null,
+      }),
+    });
+  });
+  await page.route('**/projects/*/time-entries', (route) => {
+    const body = z
+      .object({ workDate: z.iso.date(), hours: z.string() })
+      .parse(route.request().postDataJSON());
+    expect(body).toMatchObject({ workDate: boundary, hours: '2' });
+    saved = true;
+    return route.fulfill({
+      json: envelope({
+        ...body,
+        id: entryId,
+        projectId: fixtureProjectId,
+        taskId: null,
+        note: null,
+        user: { id: userId, displayName: '林沐' },
+        version: 0,
+      }),
+    });
+  });
+  await page.getByRole('tab', { name: '月视图' }).click();
+  const calendar = page.getByRole('table', { name: '月工时日历' });
+  await expect(calendar.getByRole('button', { name: '添加 2026-11-01 工时' })).toBeDisabled();
+  await expect(calendar.getByRole('button', { name: '2026-09-29 未记录工时' })).toBeVisible();
+  const cell = calendar.getByRole('cell', { name: boundary, exact: true });
+  await cell.getByRole('button', { name: boundary + ' 2 小时明细' }).click();
+  await expect(page.getByRole('dialog').getByText('月末复盘')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await cell.hover();
+  await cell.getByRole('button', { name: '添加 ' + boundary + ' 工时' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '协作平台' }).click();
+  await expect(page.getByRole('button', { name: '工作日期' })).toHaveText(boundary);
+  await page.getByLabel('实际工时（小时）').fill('2');
+  await page.getByRole('button', { name: '保存工时' }).click();
+  await expect(cell.getByRole('button', { name: boundary + ' 4 小时明细' })).toBeVisible();
+  await expect(page.getByText(/月总工时 8 小时.*已记录 1 天/)).toBeVisible();
+  await page.getByRole('button', { name: '上个月', exact: true }).click();
+  await expect(
+    calendar
+      .getByRole('cell', { name: '2026-10-01', exact: true })
+      .getByRole('button', { name: '2026-10-01 8 小时明细' }),
+  ).toBeVisible();
+  await expect(page.getByText(/月总工时 4 小时.*已记录 1 天/)).toBeVisible();
 });

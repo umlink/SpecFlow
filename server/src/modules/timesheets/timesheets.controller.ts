@@ -15,6 +15,9 @@ import {
   entriesQuerySchema,
   summaryQuerySchema,
   myTimeQuerySchema,
+  myTimeSummaryQuerySchema,
+  myDayQuerySchema,
+  myDayEntriesSchema,
   entryResponseSchema,
   entriesListSchema,
   summaryResponseSchema,
@@ -111,16 +114,25 @@ export class MyTimeController {
   @Get('summary')
   @ApiEndpoint({
     operationId: 'getMyTimeSummary',
-    description: 'Weekly aggregate totals, at most 7 inclusive calendar days.',
+    description: 'Personal totals over 1–7 inclusive days or one complete calendar month.',
     status: 200,
     response: myTimeSummaryResponseSchema,
   })
   summary(
     @CurrentActor() actor: Actor,
     @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
-    @Query({ schema: myTimeQuerySchema }) query: z.infer<typeof myTimeQuerySchema>,
+    @Query({ schema: myTimeSummaryQuerySchema }) query: z.infer<typeof myTimeSummaryQuerySchema>,
   ) {
     return this.timesheets.myTimeSummary(actor, tid, query);
+  }
+  @Get('entries')
+  @ApiEndpoint({ operationId: 'listMyDayEntries', status: 200, response: myDayEntriesSchema })
+  entries(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tid: string,
+    @Query({ schema: myDayQuerySchema }) query: z.infer<typeof myDayQuerySchema>,
+  ) {
+    return this.timesheets.myDayEntries(actor, tid, query);
   }
   @Get('rows')
   @ApiEndpoint({

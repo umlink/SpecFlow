@@ -16,7 +16,12 @@ import type { ProjectContext } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { projectTimeFacts } from './project-time-facts.js';
 import { entryTaskDimensionsSql } from './time-task-dimensions.js';
-import { entryListItemSchema, entryResponseSchema } from './dto/timesheets.dto.js';
+import {
+  myDayItemSchema,
+  validPersonalRange,
+  entryListItemSchema,
+  entryResponseSchema,
+} from './dto/timesheets.dto.js';
 import type {
   EntryCreate,
   EntryPatch,
@@ -24,6 +29,7 @@ import type {
   EntriesQuery,
   SummaryQuery,
   MyTimeQuery,
+  MyDayQuery,
 } from './dto/timesheets.dto.js';
 
 const decimal = z
@@ -54,6 +60,7 @@ const lockedEntrySchema = z.object({
   note: z.string().nullable(),
   version: integer,
 });
+const entryUser = { userIdRelation: { select: { id: true, displayName: true } } } as const;
 const zero = () => new Prisma.Decimal(0);
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -176,8 +183,15 @@ export class TimesheetsService {
   private async response(tx: Prisma.TransactionClient, id: string): Promise<EntryResponse> {
     const row = await tx.timeEntries.findUniqueOrThrow({
       where: { id },
-      include: { userIdRelation: { select: { id: true, displayName: true } } },
+      include: entryUser,
     });
+    return this.entryResponse(row);
+  }
+  private entryResponse(
+    row: Prisma.TimeEntriesGetPayload<{
+      include: typeof entryUser;
+    }>,
+  ): EntryResponse {
     return entryResponseSchema.parse({
       id: row.id,
       projectId: row.projectId,
@@ -188,6 +202,29 @@ export class TimesheetsService {
       note: row.note,
       version: row.version,
     });
+  }
+  private async lockDailyTotal(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    userId: string,
+    date: Date,
+  ) {
+    await tx.$executeRaw`INSERT INTO time_entry_daily_totals (tenant_id,user_id,work_date,total_hours,version,updated_at)
+      VALUES (${tenantId},${userId},${date},0,0,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE tenant_id=tenant_id`;
+  }
+  private async addDailyHours(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    userId: string,
+    date: Date,
+    amount: Prisma.Decimal,
+    maximum: Prisma.Decimal,
+  ) {
+    await this.lockDailyTotal(tx, tenantId, userId, date);
+    const affected = await tx.$executeRaw`UPDATE time_entry_daily_totals
+      SET total_hours=total_hours+${amount}, version=version+1, updated_at=UTC_TIMESTAMP(3)
+      WHERE tenant_id=${tenantId} AND user_id=${userId} AND work_date=${date} AND total_hours<=${maximum.minus(amount)}`;
+    if (affected !== 1) throw new BusinessError(400, 'DAILY_HOURS_EXCEEDED');
   }
   private async adjust(
     tx: Prisma.TransactionClient,
@@ -214,7 +251,7 @@ export class TimesheetsService {
     const totals = new Map<string, Prisma.Decimal>();
     for (const [key, item] of [...changes].sort(([a], [b]) => a.localeCompare(b))) {
       const date = calendarDate(item.date);
-      await tx.$executeRaw`INSERT INTO time_entry_daily_totals (tenant_id,user_id,work_date,total_hours,version,updated_at) VALUES (${tenantId},${item.userId},${date},0,0,UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE tenant_id=tenant_id`;
+      await this.lockDailyTotal(tx, tenantId, item.userId, date);
       const [row] = z
         .array(z.object({ amount: decimal }))
         .parse(
@@ -296,9 +333,8 @@ export class TimesheetsService {
 
   async create(actor: Actor, tenantId: string, projectId: string, input: EntryCreate, key: string) {
     return this.db.$transaction(async (tx) => {
-      await this.access.tenant(actor, tenantId, { tx });
-      const settings = await this.settings(tx, tenantId);
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
+      const settings = await this.settings(tx, tenantId);
       const userId = input.userId ?? actor.userId;
       this.owner(actor, scope, userId, input.workDate, settings);
       if (input.workDate > todayIn(settings.timezone))
@@ -312,7 +348,8 @@ export class TimesheetsService {
         settings.step.toString(),
         Prisma.Decimal.min(settings.maximum, '99.99').toString(),
       );
-      await this.target(tx, tenantId, projectId, userId);
+      // The write scope already locks the active actor and their organization/project memberships.
+      if (userId !== actor.userId) await this.target(tx, tenantId, projectId, userId);
       await this.tasks(
         tx,
         tenantId,
@@ -339,13 +376,8 @@ export class TimesheetsService {
         },
         entryResponseSchema,
         async () => {
-          await this.adjust(
-            tx,
-            tenantId,
-            null,
-            { userId, date: input.workDate, amount },
-            settings.maximum,
-          );
+          const workDate = calendarDate(input.workDate);
+          await this.addDailyHours(tx, tenantId, userId, workDate, amount, settings.maximum);
           const row = await tx.timeEntries.create({
             data: {
               id: newId(),
@@ -353,12 +385,13 @@ export class TimesheetsService {
               projectId,
               userId,
               taskId: input.taskId ?? null,
-              workDate: calendarDate(input.workDate),
+              workDate,
               hours: amount,
               note: input.note ?? null,
               createdBy: actor.userId,
               updatedBy: actor.userId,
             },
+            include: entryUser,
           });
           await writeAudit(tx, {
             tenantId,
@@ -367,7 +400,7 @@ export class TimesheetsService {
             objectType: 'time_entry',
             objectId: row.id,
           });
-          return this.response(tx, row.id);
+          return this.entryResponse(row);
         },
       );
     });
@@ -689,24 +722,67 @@ export class TimesheetsService {
     tx: Prisma.TransactionClient,
     actor: Actor,
     tenantId: string,
-    input: MyTimeQuery,
+    input: Pick<MyTimeQuery, 'startDate' | 'endDate' | 'projectId'>,
+    allowMonth = false,
   ) {
     await this.access.tenant(actor, tenantId, { tx, protect: false });
     const range = this.range(input.startDate, input.endDate),
       length = (range.lte.getTime() - range.gte.getTime()) / 86400000 + 1;
-    if (length > 7)
+    if (!validPersonalRange(input.startDate, input.endDate, allowMonth))
       throw new BusinessError(
         400,
         commonErrorCodes.FIELD_VALIDATION,
-        'my-time accepts at most 7 calendar days.',
+        'Unsupported personal time date range.',
       );
     if (input.projectId) await this.access.project(actor, tenantId, input.projectId, { tx });
     const where = Prisma.sql`e.tenant_id=${tenantId} AND e.user_id=${actor.userId} AND e.work_date>=${range.gte} AND e.work_date<=${range.lte} AND pm.tenant_id=${tenantId} AND pm.user_id=${actor.userId} AND pm.status='active' ${input.projectId ? Prisma.sql`AND e.project_id=${input.projectId}` : Prisma.empty}`;
     return { range, length, where };
   }
+  async myDayEntries(actor: Actor, tenantId: string, input: MyDayQuery) {
+    return this.db.$transaction(async (tx) => {
+      const { where } = await this.myTimeScope(tx, actor, tenantId, {
+        startDate: input.date,
+        endDate: input.date,
+      });
+      const signature = requestHash({ tenantId, userId: actor.userId, date: input.date });
+      let before = Prisma.empty;
+      if (input.cursor) {
+        try {
+          const cursor = z
+            .object({ id: z.uuid(), signature: z.literal(signature) })
+            .parse(JSON.parse(Buffer.from(input.cursor, 'base64url').toString()) as unknown);
+          before = Prisma.sql`AND e.id < ${cursor.id}`;
+        } catch {
+          throw new BusinessError(
+            400,
+            commonErrorCodes.FIELD_VALIDATION,
+            'Invalid day entries cursor.',
+          );
+        }
+      }
+      const rows = z.array(myDayItemSchema.extend({ hours: decimal })).parse(
+        await tx.$queryRaw`
+        SELECT e.id, p.name AS projectName, t.title AS taskTitle, e.hours, e.note
+        FROM time_entries e
+        INNER JOIN project_members pm ON pm.project_id=e.project_id AND pm.user_id=e.user_id
+        INNER JOIN projects p ON p.tenant_id=e.tenant_id AND p.id=e.project_id
+        LEFT JOIN tasks t ON t.tenant_id=e.tenant_id AND t.project_id=e.project_id AND t.id=e.task_id
+        WHERE ${where} ${before} ORDER BY e.id DESC LIMIT ${input.limit + 1}`,
+      );
+      const items = rows
+        .slice(0, input.limit)
+        .map((row) => ({ ...row, hours: row.hours.toFixed(2) }));
+      const last = items.at(-1);
+      const nextCursor =
+        rows.length > input.limit && last
+          ? Buffer.from(JSON.stringify({ id: last.id, signature })).toString('base64url')
+          : null;
+      return { items, nextCursor };
+    });
+  }
   async myTimeSummary(actor: Actor, tenantId: string, input: MyTimeQuery) {
     return this.db.$transaction(async (tx) => {
-      const { range, length, where } = await this.myTimeScope(tx, actor, tenantId, input);
+      const { range, length, where } = await this.myTimeScope(tx, actor, tenantId, input, true);
       const settings = await this.settings(tx, tenantId, false);
       const daily = z
         .array(z.object({ date: z.date(), amount: decimal }))
@@ -732,19 +808,8 @@ export class TimesheetsService {
   }
   async myTime(actor: Actor, tenantId: string, input: MyTimeQuery) {
     return this.db.$transaction(async (tx) => {
-      await this.access.tenant(actor, tenantId, { tx, protect: false });
-      const settings = await this.settings(tx, tenantId, false),
-        range = this.range(input.startDate, input.endDate);
-      const length = (range.lte.getTime() - range.gte.getTime()) / 86400000 + 1;
-      if (length > 7)
-        throw new BusinessError(
-          400,
-          commonErrorCodes.FIELD_VALIDATION,
-          'my-time accepts at most 7 calendar days.',
-        );
-      if (input.projectId) await this.access.project(actor, tenantId, input.projectId, { tx });
-      // The join applies current access to every group, including archived projects.
-      const where = Prisma.sql`e.tenant_id=${tenantId} AND e.user_id=${actor.userId} AND e.work_date>=${range.gte} AND e.work_date<=${range.lte} AND pm.tenant_id=${tenantId} AND pm.user_id=${actor.userId} AND pm.status='active' ${input.projectId ? Prisma.sql`AND e.project_id=${input.projectId}` : Prisma.empty}`;
+      const { range, length, where } = await this.myTimeScope(tx, actor, tenantId, input);
+      const settings = await this.settings(tx, tenantId, false);
       const groups = z
         .array(z.object({ projectId: z.string(), taskId: z.string().nullable(), total: decimal }))
         .parse(

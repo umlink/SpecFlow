@@ -3,7 +3,9 @@ import { FeedbackDialog } from '@/components/common/error-dialog';
 import { detailSectionHeadingClassName } from '@/components/common/section-heading';
 import { useRef, useState, type RefObject } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Search, Trash2, UserPlus, UserRound } from 'lucide-react';
+import { Trash2, UserPlus, UserRound } from 'lucide-react';
+import { QuerySubmitButton } from '@/components/common/query-submit-button';
+import { useQuerySubmit } from '@/hooks/use-url-draft';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -490,9 +492,16 @@ export function ProjectMembersCard({
   const [removeTarget, setRemoveTarget] = useState<PendingAction | null>(null);
   const [roleTarget, setRoleTarget] = useState<RoleAction | null>(null);
   const query = useQuery(projectMembersQuery(tenantId, projectId, applied, offset, PAGE_SIZE));
+  const searchSubmit = useQuerySubmit();
   function search(next: string): void {
-    setApplied(next);
-    setOffset(0);
+    const options = projectMembersQuery(tenantId, projectId, next, 0, PAGE_SIZE);
+    searchSubmit.submit(
+      (client) => client.fetchQuery({ ...options, staleTime: 0 }),
+      () => {
+        setApplied(next);
+        setOffset(0);
+      },
+    );
   }
   return (
     <Card
@@ -522,10 +531,7 @@ export function ProjectMembersCard({
               placeholder="搜索项目成员"
               aria-label="搜索项目成员"
             />
-            <Button type="submit" size="sm" disabled={query.isFetching}>
-              <Search data-icon="inline-start" />
-              搜索
-            </Button>
+            <QuerySubmitButton pending={searchSubmit.pending} label="搜索" />
           </form>
           <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
             <UserPlus data-icon="inline-start" />

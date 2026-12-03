@@ -8,6 +8,7 @@ import { ProjectTimePage } from './project-time-page';
 import * as api from './api';
 import { ApiError } from '@/lib/api/client';
 import { timeScope } from './queries';
+import { myTimeSummarySchema } from './schemas';
 const tid = '00000000-0000-4000-8000-000000000001',
   pid = '00000000-0000-4000-8000-000000000002',
   uid = '00000000-0000-4000-8000-000000000003',
@@ -144,6 +145,101 @@ function show(
   return userEvent.setup();
 }
 describe('time pages scope and weekly cells', () => {
+  it('rejects unsupported hour precision before a month summary reaches the calendar', () => {
+    const summary = {
+      dateRange: { startDate: '2026-10-01', endDate: '2026-10-31' },
+      timezone: policy.timezone,
+      dailyTotals: { '2026-10-29': '7.999' },
+      totalHours: '8.00',
+    };
+    expect(myTimeSummarySchema.safeParse(summary).success).toBe(false);
+  });
+  it('refreshes all visible periods after a monthly access denial', async () => {
+    let recovered = false;
+    vi.mocked(api.getMyTimeSummary).mockImplementation((_tenant, range) => {
+      if (!recovered && range.startDate === '2026-10-01')
+        return Promise.reject(new ApiError(403, 1003, '月汇总访问已变更'));
+      const hours = recovered ? '0.00' : '8.00';
+      return Promise.resolve({
+        dateRange: range,
+        timezone: policy.timezone,
+        dailyTotals: { [range.startDate]: hours },
+        totalHours: hours,
+      });
+    });
+    const user = show(`/organizations/${tid}/my-time?month=2026-10`, 'week');
+    const feedback = await screen.findByRole('alertdialog');
+    await user.click(within(feedback).getByRole('button', { name: '知道了' }));
+    recovered = true;
+    await user.click(screen.getByRole('button', { name: '重新加载' }));
+    expect(await screen.findByText(/月总工时 0 小时/)).toBeVisible();
+    expect(await screen.findByRole('button', { name: '2026-09-28 未记录工时' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '2026-09-28 8 小时明细' })).toBeNull();
+  });
+  it('prepares the project list on add intent without querying it on calendar load', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = show(`/organizations/${tid}/my-time?month=2026-10`, 'week', client);
+    const button = await screen.findByRole('button', { name: '添加 2026-10-29 工时' });
+    expect(client.getQueryState(['projects'])).toBeUndefined();
+    await user.hover(button);
+    await waitFor(() => expect(client.getQueryState(['projects'])?.status).toBe('success'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(button);
+    expect(await screen.findByRole('dialog', { name: '这笔工时记在哪个项目？' })).toBeVisible();
+  });
+  it('keeps failed monthly totals unknown and retries the selected month without weekly rows', async () => {
+    vi.mocked(api.getMyTimeRows).mockClear();
+    vi.mocked(api.getMyTimeSummary).mockRejectedValueOnce(
+      new ApiError(400, 1001, '月汇总读取失败'),
+    );
+    const user = show(`/organizations/${tid}/my-time?month=2026-10`, 'week');
+    const feedback = await screen.findByRole('alertdialog');
+    expect(within(feedback).getByText('月汇总读取失败')).toBeVisible();
+    expect(screen.queryByText('未记录', { exact: true })).not.toBeInTheDocument();
+    await user.click(within(feedback).getByRole('button', { name: '知道了' }));
+    await user.click(screen.getByRole('button', { name: '重新加载' }));
+    expect(await screen.findByRole('button', { name: '2026-10-29 2.5 小时明细' })).toBeVisible();
+    expect(api.getMyTimeSummary).toHaveBeenLastCalledWith(
+      tid,
+      { startDate: '2026-10-01', endDate: '2026-10-31' },
+      expect.any(AbortSignal),
+    );
+    expect(api.getMyTimeRows).not.toHaveBeenCalled();
+  });
+  it('retains day entries on a paging error and restarts at page one after access is lost', async () => {
+    const item = {
+      id: uid,
+      projectName: '先前可见项目',
+      taskTitle: null,
+      hours: '2.50',
+      note: null,
+    };
+    vi.mocked(api.listMyDayEntries)
+      .mockResolvedValueOnce({ items: [item], nextCursor: 'next' })
+      .mockRejectedValueOnce(new ApiError(400, 1001, '明细分页失败'))
+      .mockRejectedValueOnce(new ApiError(403, 1003, '访问已变更'))
+      .mockResolvedValueOnce({ items: [], nextCursor: null });
+    const user = show(`/organizations/${tid}/my-time?month=2026-10`, 'week');
+    await user.click(await screen.findByRole('button', { name: '2026-10-29 2.5 小时明细' }));
+    await user.click(await screen.findByRole('button', { name: '加载更多' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '知道了' }),
+    );
+    expect(screen.getByText('先前可见项目')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '重新加载' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '知道了' }),
+    );
+    expect(screen.queryByText('先前可见项目')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '重新加载' }));
+    await screen.findByText('当天暂无工时记录');
+    expect(api.listMyDayEntries).toHaveBeenLastCalledWith(
+      tid,
+      '2026-10-29',
+      undefined,
+      expect.any(AbortSignal),
+    );
+  });
   it('opens individual records from a weekly aggregate and pages bounded groups', async () => {
     const user = show(`/organizations/${tid}/my-time`, 'week');
     await screen.findByText('协作平台');

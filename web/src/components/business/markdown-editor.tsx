@@ -175,6 +175,7 @@ export function MarkdownEditor({
   height = 260,
   maxHeight,
   fill = false,
+  bordered = !fill,
   showToolbar = true,
   preview: previewProp = 'edit',
 }: {
@@ -190,6 +191,8 @@ export function MarkdownEditor({
   /** Grow with content from height up to this limit; ignored in fill/fullscreen mode. */
   maxHeight?: number;
   fill?: boolean;
+  /** Retain the field border in layouts where the editor fills the available space. */
+  bordered?: boolean;
   /** Whether to display the top formatting toolbar. */
   showToolbar?: boolean;
   preview?: 'edit' | 'live';
@@ -408,14 +411,19 @@ export function MarkdownEditor({
     setLinkOpen(false);
   }
 
+  const frameClassName = cn(
+    (fullScreen || bordered) && 'border border-field-border',
+    !fullScreen && bordered && 'rounded-md',
+  );
   if (!editor) {
     return (
       <div
         role="status"
         aria-label="正在加载编辑器"
         className={cn(
-          'flex items-center justify-center rounded-md border border-field-border bg-background',
-          fill && 'min-h-0 flex-1 rounded-none border-0',
+          'flex items-center justify-center bg-background',
+          (fill || fullScreen) && 'min-h-0 flex-1',
+          frameClassName,
         )}
         style={fill || fullScreen ? undefined : { height }}
       >
@@ -430,11 +438,9 @@ export function MarkdownEditor({
     <div
       className={cn(
         'flex min-w-0 flex-col overflow-hidden bg-background',
-        fullScreen
-          ? 'h-full min-h-0 flex-1 border border-field-border'
-          : fill
-            ? 'min-h-0 flex-1 rounded-none'
-            : 'rounded-md border border-field-border',
+        (fill || fullScreen) && 'min-h-0 flex-1',
+        fullScreen && 'h-full',
+        frameClassName,
       )}
     >
       {showToolbar && (

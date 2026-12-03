@@ -7,6 +7,7 @@ import { Brand } from '@/components/common/brand';
 import { Button } from '@/components/ui/button';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
 import {
   Empty,
   EmptyHeader,
@@ -52,8 +53,7 @@ export function RecoveryScreen() {
     }
   }
   return (
-    <main className="mx-auto flex min-h-svh max-w-lg flex-col justify-center gap-8 px-6">
-      <Brand />
+    <main className="mx-auto flex min-h-svh max-w-lg items-center px-6 py-8">
       <FeedbackDialog
         title="暂时无法恢复会话"
         message={
@@ -61,23 +61,27 @@ export function RecoveryScreen() {
         }
         eventKey={session.error}
       />
-      <Empty>
+      <Empty className="gap-6 p-0">
         <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <AlertCircle />
+          <EmptyMedia>
+            <Brand />
           </EmptyMedia>
-          <EmptyTitle>恢复工作空间</EmptyTitle>
+          <EmptyTitle className="text-lg font-semibold">恢复工作空间</EmptyTitle>
           <EmptyDescription>你可以重试恢复连接，或使用账号登录。</EmptyDescription>
         </EmptyHeader>
-        <EmptyContent>
+        <EmptyContent className="flex-row flex-wrap justify-center">
           <Button
-            disabled={pending}
+            busy={pending}
             onClick={() => {
               void retry();
             }}
           >
-            <RefreshCw data-icon="inline-start" />
-            {pending ? '正在恢复…' : '重试恢复'}
+            {pending ? (
+              <Spinner data-icon="inline-start" aria-hidden="true" />
+            ) : (
+              <RefreshCw data-icon="inline-start" />
+            )}
+            重试恢复
           </Button>
           <Button variant="link" render={<Link to={paths.login} />} nativeButton={false}>
             使用账号登录

@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ChevronDown, Plus, RefreshCw, RotateCcw, TestTube2, Upload } from 'lucide-react';
+import { ChevronDown, Plus, RotateCcw, TestTube2, Upload } from 'lucide-react';
 import { DataTable, DataTableValue } from '@/components/common/data-table';
 import type { SearchSelectOption } from '@/components/common/remote-search-select';
 import { PriorityBadge } from '@/components/business/priority-badge';
@@ -131,11 +131,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
   const query = useInfiniteQuery(
     testCaseListInfiniteQuery(tenantId, projectId, { ...filters, limit: 50 }),
   );
-  const searchSubmit = useQuerySubmit(
-    code,
-    codeDraft,
-    query.isFetching && !query.isFetchingNextPage,
-  );
+  const searchSubmit = useQuerySubmit();
   const { accessLost, pageError, refreshError, nextPageError } = listReadFeedback(query);
   const cases = useMemo(
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
@@ -362,7 +358,16 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             className="flex min-w-0 max-w-full items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              searchSubmit.submit(() => update('code', codeDraft.trim() || null));
+              const next = codeDraft.trim() === 'all' ? '' : codeDraft.trim();
+              const options = testCaseListInfiniteQuery(tenantId, projectId, {
+                ...filters,
+                code: next || undefined,
+                limit: 50,
+              });
+              searchSubmit.submit(
+                (client) => client.fetchInfiniteQuery({ ...options, staleTime: 0 }),
+                next !== code ? () => update('code', next || null) : undefined,
+              );
             }}
           >
             <Input
@@ -530,18 +535,6 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             </TooltipTrigger>
             <TooltipContent>请先选择需求再导入</TooltipContent>
           </Tooltip>
-          <Button
-            size="sm"
-            variant="outline"
-            busy={query.isRefetching && !query.isFetchingNextPage}
-            busyLabel="刷新中…"
-            onClick={() => {
-              void query.refetch();
-            }}
-          >
-            <RefreshCw data-icon="inline-start" />
-            刷新
-          </Button>
           <Button
             size="sm"
             onClick={() => {

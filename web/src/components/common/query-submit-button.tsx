@@ -1,5 +1,6 @@
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
 export function QuerySubmitButton({
   pending,
@@ -9,8 +10,12 @@ export function QuerySubmitButton({
   label?: '查询' | '搜索';
 }) {
   return (
-    <Button type="submit" size="sm" busy={pending} busyLabel={`${label}中…`}>
-      <Search aria-hidden="true" />
+    <Button type="submit" size="sm" busy={pending}>
+      {pending ? (
+        <Spinner data-icon="inline-start" className="size-3.5" aria-hidden="true" />
+      ) : (
+        <Search data-icon="inline-start" aria-hidden="true" />
+      )}
       {label}
     </Button>
   );

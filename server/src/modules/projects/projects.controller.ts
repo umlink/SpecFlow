@@ -8,6 +8,11 @@ import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { ProjectsService } from './projects.service.js';
+import { ProjectCodingRulesService } from './project-coding-rules.service.js';
+import {
+  projectCodingRulesResponse,
+  updateProjectCodingRules,
+} from './dto/project-coding-rules.dto.js';
 import {
   projectCreateSchema,
   projectPatchSchema,
@@ -31,7 +36,37 @@ const memberParams = projectScopeParams.extend({ userId: uuidV7PathSchema });
 @ApiErrors()
 @Controller('tenants/:tenantId/projects')
 export class ProjectsController {
-  constructor(private readonly projects: ProjectsService) {}
+  constructor(
+    private readonly projects: ProjectsService,
+    private readonly codingRules: ProjectCodingRulesService,
+  ) {}
+
+  @Get(':projectId/coding-rules')
+  @ApiEndpoint({
+    operationId: 'getProjectCodingRules',
+    status: 200,
+    response: projectCodingRulesResponse,
+  })
+  getCodingRules(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams }) params: z.infer<typeof projectScopeParams>,
+  ) {
+    return this.codingRules.get(actor, params.tenantId, params.projectId);
+  }
+
+  @Patch(':projectId/coding-rules')
+  @ApiEndpoint({
+    operationId: 'saveProjectCodingRules',
+    status: 200,
+    response: projectCodingRulesResponse,
+  })
+  saveCodingRules(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams }) params: z.infer<typeof projectScopeParams>,
+    @Body({ schema: updateProjectCodingRules }) body: z.infer<typeof updateProjectCodingRules>,
+  ) {
+    return this.codingRules.save(actor, params.tenantId, params.projectId, body);
+  }
 
   @Post()
   @ApiIdempotencyHeader()

@@ -60,7 +60,6 @@ import type {
   DefectPriority,
 } from './schemas';
 
-
 function parseIds(value: string | null): string[] {
   return (
     value
@@ -135,11 +134,7 @@ export function DefectListPage() {
   const query = useInfiniteQuery(
     defectListQuery(tenantId, projectId, filters, 30, !incompletePeopleSelection),
   );
-  const searchSubmit = useQuerySubmit(
-    keyword,
-    keywordDraft,
-    query.isFetching && !query.isFetchingNextPage,
-  );
+  const searchSubmit = useQuerySubmit();
   const members = useQuery(projectCandidatesQuery(tenantId, projectId, '', peopleOpen));
   const selectedRequirement = useQuery({
     ...requirementDetailQuery(tenantId, projectId, requirementIds[0] ?? ''),
@@ -452,7 +447,16 @@ export function DefectListPage() {
             className="flex min-w-0 max-w-full items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              searchSubmit.submit(() => update({ keyword: keywordDraft.trim() || null }));
+              if (incompletePeopleSelection) return;
+              const next = keywordDraft.trim();
+              const options = defectListQuery(tenantId, projectId, {
+                ...filters,
+                keyword: next || undefined,
+              });
+              searchSubmit.submit(
+                (client) => client.fetchInfiniteQuery({ ...options, staleTime: 0 }),
+                next !== keyword ? () => update({ keyword: next || null }) : undefined,
+              );
             }}
           >
             <Input

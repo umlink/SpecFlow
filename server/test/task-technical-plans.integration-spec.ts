@@ -96,7 +96,9 @@ describe('independent task technical plans', () => {
     expect((await read(t.id)).status).toBe('missing');
     const saved = await save(t.id);
     expect(saved.statusCode, saved.body).toBe(200);
-    expect((await read(t.id)).bodyMd).toContain('Implement');
+    const current = await read(t.id);
+    expect(current.bodyMd).toContain('Implement');
+    expect(technicalPlanResponse.parse(saved.json<unknown>())).toEqual(current);
     expect((await read(other.id)).status).toBe('missing');
     const r = await f.request(
       f.member,

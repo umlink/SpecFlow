@@ -42,6 +42,18 @@ const policy = {
   projectArchived: false,
 };
 beforeEach(() => {
+  vi.mocked(api.createTimeEntry).mockImplementation((_tenant, projectId, body) =>
+    Promise.resolve({
+      id: uid,
+      projectId,
+      taskId: body.taskId ?? null,
+      workDate: body.workDate,
+      hours: body.hours,
+      note: body.note ?? null,
+      user: { id: uid, displayName: '成员' },
+      version: 0,
+    }),
+  );
   vi.mocked(api.getTimePolicy).mockResolvedValue(policy);
   vi.mocked(api.getMyTime).mockImplementation((_tenant, query) =>
     Promise.resolve({

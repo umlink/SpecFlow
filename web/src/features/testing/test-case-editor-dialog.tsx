@@ -53,7 +53,7 @@ import {
   type TestCaseCreateBody,
   type TestCasePatchBody,
 } from './api';
-import { testingScope } from './queries';
+import { syncTestCaseWrite } from './test-case-list-cache';
 import { testCaseBasisInputSchema, testCaseStepInputSchema, type TestCase } from './schemas';
 
 const maxSteps = 30;
@@ -177,13 +177,13 @@ export function TestCaseEditorDialog({
         keyRef.current ?? (keyRef.current = crypto.randomUUID()),
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      await syncTestCaseWrite(queryClient, tenantId, projectId, saved);
       keyRef.current = null;
       setFull(false);
       form.reset(defaultValues(testCase));
       setModuleOption(null);
       setAssigneeOption(null);
-      await queryClient.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
       onOpenChange(false);
     },
   });

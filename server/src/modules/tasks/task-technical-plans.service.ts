@@ -194,14 +194,15 @@ export class TaskTechnicalPlansService {
               sourceHash: hash,
               updatedBy: actor.userId,
             };
-            await tx.taskTechnicalPlans.upsert({
+            const plan = await tx.taskTechnicalPlans.upsert({
               where: { taskId },
               create: { tenantId, projectId, taskId, ...data },
               update: { ...data, revision: { increment: 1 } },
             });
-            await tx.tasks.update({
+            const updated = await tx.tasks.update({
               where: { id: taskId, version: body.version },
               data: { version: { increment: 1 } },
+              select: { version: true },
             });
             await writeAudit(tx, {
               tenantId,
@@ -210,7 +211,13 @@ export class TaskTechnicalPlansService {
               objectType: 'task',
               objectId: taskId,
             });
-            return this.readInTransaction(tx, tenantId, projectId, taskId);
+            return dto.technicalPlanResponse.parse({
+              ...planSummary(plan, hash),
+              taskId,
+              taskVersion: updated.version,
+              contextHash: hash,
+              bodyMd: plan.bodyMd,
+            });
           },
         );
       },

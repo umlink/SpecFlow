@@ -10,7 +10,7 @@ import {
   listMyDayEntries,
 } from './api';
 import type { EntriesFilter, SummaryFilter } from './api';
-import type { DateRange } from './schemas';
+import { dateRangeSchema, type DateRange, type TimeEntry } from './schemas';
 export const timeScope = (tenantId: string) => ['tenant', tenantId, 'time'] as const;
 export const timePolicyQuery = (tenantId: string, projectId?: string) =>
   queryOptions({
@@ -82,9 +82,39 @@ export async function invalidateTime(
   queryClient: QueryClient,
   tenantId: string,
   projectId: string,
+  change?: { entries: readonly TimeEntry[]; currentUserId?: string },
 ): Promise<void> {
+  const affectsPersonal =
+    !change?.currentUserId ||
+    change.entries.some((entry) => entry.user.id === change.currentUserId);
+  function affectsDate(value: unknown): boolean {
+    if (!change) return true;
+    if (typeof value === 'string') return change.entries.some((entry) => entry.workDate === value);
+    const range = dateRangeSchema.safeParse(value);
+    if (!range.success) return true;
+    return change.entries.some(
+      (entry) => entry.workDate >= range.data.startDate && entry.workDate <= range.data.endDate,
+    );
+  }
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: timeScope(tenantId) }),
-    queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] }),
+    queryClient.invalidateQueries({
+      queryKey: timeScope(tenantId),
+      predicate: (query) =>
+        query.queryKey[3] !== 'policy' &&
+        (query.queryKey[3] === projectId ||
+          (affectsPersonal &&
+            ['week', 'week-summary', 'week-rows', 'day-entries'].includes(
+              String(query.queryKey[3]),
+            ) &&
+            affectsDate(query.queryKey[4]))),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['tenant', tenantId, 'project', projectId],
+      predicate: (query) =>
+        ['overview', 'dashboard', 'tasks', 'iterations'].includes(String(query.queryKey[4])) ||
+        (query.queryKey[4] === 'task' && query.queryKey[6] === 'detail') ||
+        (query.queryKey[4] === 'iteration' &&
+          ['detail', 'burndown', 'release-preview'].includes(String(query.queryKey[6]))),
+    }),
   ]);
 }

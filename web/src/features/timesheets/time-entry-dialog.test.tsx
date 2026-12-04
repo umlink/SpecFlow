@@ -33,8 +33,10 @@ const entry: TimeEntry = {
   version: 0,
 };
 beforeEach(() => {
-  vi.mocked(api.createTimeEntry).mockReset();
-  vi.mocked(api.updateTimeEntry).mockReset();
+  vi.mocked(api.createTimeEntry).mockReset().mockResolvedValue(entry);
+  vi.mocked(api.updateTimeEntry)
+    .mockReset()
+    .mockResolvedValue({ ...entry, version: 1 });
   vi.restoreAllMocks();
 });
 function show(

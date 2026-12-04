@@ -59,7 +59,7 @@ import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { paths } from '@/lib/paths';
 import { transitionDefect, updateDefect } from './api';
-import { defectHistoryQuery, defectDetailQuery, invalidateDefectScope } from './queries';
+import { defectHistoryQuery, defectDetailQuery, syncDefectRecord } from './queries';
 import { canEditDefect } from './permissions';
 import type {
   DefectCategory,
@@ -160,11 +160,8 @@ export function DefectDetailContent({
     setError(null);
     setLocalError(null);
     try {
-      await action();
-      await invalidateDefectScope(queryClient, tenantId, projectId, defectId);
-      await queryClient.invalidateQueries({
-        queryKey: ['tenant', tenantId, 'project', projectId, 'defects', 'history', defectId],
-      });
+      const saved = await action();
+      await syncDefectRecord(queryClient, tenantId, projectId, saved);
       setConflict(false);
       return true;
     } catch (cause) {

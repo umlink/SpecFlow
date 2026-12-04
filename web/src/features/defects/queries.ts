@@ -84,7 +84,15 @@ export async function syncDefectRecord(
       old && old.version <= saved.version ? saved : old,
     );
   }
-  void cache.invalidateQueries({ queryKey: ['tenant', tenantId, 'project', projectId] });
+  void cache.invalidateQueries({ queryKey: [...scope, 'list'] });
+  void cache.invalidateQueries({ queryKey: defectKeys.history(tenantId, projectId, saved.id) });
+  // Related counters and source-case links remain server-derived.
+  void cache.invalidateQueries({
+    queryKey: ['tenant', tenantId, 'project', projectId],
+    predicate: (query) =>
+      ['testing', 'overview', 'dashboard', 'iterations'].includes(String(query.queryKey[4])) ||
+      (query.queryKey[4] === 'iteration' && query.queryKey[6] === 'release-preview'),
+  });
 }
 
 export async function recheckDefectRecord(

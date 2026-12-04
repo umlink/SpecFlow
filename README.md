@@ -237,6 +237,7 @@ pnpm --dir web api:check
 | 编码助手接入 | [安装、认证、场景与恢复](web/docs/developer-access.md)                          |
 | 业务 UI      | [系统 UI 风格](web/docs/ui-design.md) · [Web 开发规范](web/docs/development.md) |
 | 后端开发     | [Server 开发规范](server/docs/development.md) · [OpenAPI](server/openapi.json)  |
+| 写入性能     | [写接口与保存交互提速方案](docs/write-performance-plan.md)                      |
 | 运维         | [部署、监控与恢复](deploy/README.md)                                            |
 | 后续事项     | [暂缓的产品提案](docs/product-backlog.md)                                       |
 

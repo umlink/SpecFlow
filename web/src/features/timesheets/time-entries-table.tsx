@@ -2,7 +2,12 @@ import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DataTable } from '@/components/common/data-table';
 import { EmptyState } from '@/components/common/empty-state';
 import { useEffect, useRef, useState } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { NotebookText, Trash2, UserRound } from 'lucide-react';
 
@@ -19,15 +24,16 @@ import {
 } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TruncatedText } from '@/components/common/truncated-text';
-import { ApiError } from '@/lib/api/client';
-import { clientErrorCodes } from '@/lib/api/error-codes';
+import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { useSession } from '@/lib/auth/session';
 import { deleteTimeEntry } from './api';
 import { canEditEntry, displayHours } from './calendar';
-import { entriesQuery, invalidateTime, taskEntriesAllQuery } from './queries';
+import { entriesQuery, invalidateTime, taskEntriesAllQuery, timeScope } from './queries';
 import { TimeEntryDialog } from './time-entry-dialog';
 import { TimeError, TimeLoading } from './time-feedback';
 import type { DateRange, TimeEntry, TimePolicy } from './schemas';
+import type { listTimeEntries } from './api';
+type EntriesPage = Awaited<ReturnType<typeof listTimeEntries>>;
 
 const timeEntryColumns = {
   user: { id: 'user', header: '成员', size: 150 },
@@ -144,15 +150,37 @@ export function TimeEntriesTable({
     deleteRequest.current = { key, entryId: deleting.id };
     try {
       await deleteTimeEntry(tenantId, projectId, deleting.id, deleting.version, key);
+      const deletedId = deleting.id;
+      const scope = [...timeScope(tenantId), projectId, 'entries'];
+      await queryClient.cancelQueries({ queryKey: scope });
+      function removeFromPage(page: EntriesPage): EntriesPage {
+        const items = page.items.filter((entry) => entry.id !== deletedId);
+        if (items.length === page.items.length) return page;
+        return { ...page, items, total: Math.max(0, page.total - 1) };
+      }
+      queryClient.setQueriesData<EntriesPage>(
+        {
+          queryKey: scope,
+          predicate: (cached) => cached.queryKey[5] !== 'all',
+        },
+        (old) => (old ? removeFromPage(old) : old),
+      );
+      queryClient.setQueriesData<InfiniteData<EntriesPage>>(
+        {
+          queryKey: [...scope, 'all'],
+        },
+        (old) => (old ? { ...old, pages: old.pages.map(removeFromPage) } : old),
+      );
       setDeleting(null);
       deleteRequest.current = null;
-      await invalidateTime(queryClient, tenantId, projectId);
+      void invalidateTime(queryClient, tenantId, projectId, {
+        entries: [deleting],
+        currentUserId: session.user?.id,
+      });
     } catch (cause) {
-      setResultUnknown(
-        !(cause instanceof ApiError) || cause.code === clientErrorCodes.NETWORK_ERROR,
-      );
-      if (cause instanceof ApiError && cause.code !== clientErrorCodes.NETWORK_ERROR)
-        deleteRequest.current = null;
+      const uncertain = isWriteOutcomeUnknown(cause);
+      setResultUnknown(uncertain);
+      if (!uncertain) deleteRequest.current = null;
       setError(
         cause instanceof ApiError ? cause.message : '删除结果尚未确定，请刷新核对或用原请求重试。',
       );

@@ -29,6 +29,7 @@ import { createTimeEntry, updateTimeEntry } from './api';
 import { entryFormSchema } from './calendar';
 import type { EntryFormValues } from './calendar';
 import { invalidateTime } from './queries';
+import { useSession } from '@/lib/auth/session';
 import type { TimeEntry, TimePolicy } from './schemas';
 
 function EntryNavigationGuard({
@@ -89,6 +90,7 @@ export function TimeEntryDialog({
   const editVariant = triggerVariant === 'icon' ? 'ghost' : triggerVariant;
   const [unknown, setUnknown] = useState(false);
   const queryClient = useQueryClient();
+  const session = useSession();
   const sendRequest = useRef<(() => Promise<TimeEntry>) | null>(null);
   const busy = useRef(false);
   const form = useForm<EntryFormValues>({
@@ -130,13 +132,16 @@ export function TimeEntryDialog({
     busy.current = true;
     form.clearErrors('root');
     try {
-      await mutation.mutateAsync(values);
+      const saved = await mutation.mutateAsync(values);
       sendRequest.current = null;
       setUnknown(false);
       setOpen(false);
       form.reset();
       onClose?.();
-      void invalidateTime(queryClient, tenantId, projectId);
+      void invalidateTime(queryClient, tenantId, projectId, {
+        entries: entry ? [entry, saved] : [saved],
+        currentUserId: session.user?.id,
+      });
     } catch (error) {
       const uncertain = isWriteOutcomeUnknown(error);
       setUnknown(uncertain);

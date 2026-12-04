@@ -18,7 +18,7 @@ import { paths } from '@/lib/paths';
 import { updateLabel } from '@/features/projects/format';
 import { settingsQuery } from '@/features/settings/queries';
 import { markTestCaseChangeRead } from './api';
-import { contentChangeContextQuery, testingScope } from './queries';
+import { contentChangeContextQuery } from './queries';
 
 const changeFieldLabels: Record<string, string> = {
   title: '需求名称',
@@ -58,11 +58,20 @@ export function RequirementChangeNotice({
         readIntent.current.key,
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       readIntent.current = null;
       setConfirmRevision(null);
-      await client.invalidateQueries({
-        queryKey: [...testingScope(tenantId, projectId), 'content-changes', requirementId],
+      const key = contentChangeContextQuery(tenantId, projectId, requirementId).queryKey;
+      await client.cancelQueries({ queryKey: key, exact: true });
+      client.setQueryData<typeof saved>(key, (old) => {
+        if (!old) return old;
+        if (old.latestChangeRevision > saved.latestChangeRevision) return old;
+        if (old.latestChangeRevision === saved.latestChangeRevision) {
+          if (!old.changeNotice) return old;
+          if (saved.changeNotice && old.changeNotice.fromRevision > saved.changeNotice.fromRevision)
+            return old;
+        }
+        return saved;
       });
     },
   });

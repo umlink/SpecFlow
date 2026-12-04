@@ -38,7 +38,7 @@ import {
 import { MarkdownPreview } from '@/components/business/markdown-preview';
 import { FileIcon } from '@/components/business/file-icon';
 import { useSession } from '@/lib/auth/session';
-import { ApiError, isAbortError } from '@/lib/api/client';
+import { ApiError, isAbortError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import {
   createResource,
   uploadResource,
@@ -275,6 +275,7 @@ export function RequirementResourcesPanel({
   const [confirmDelete, setConfirmDelete] = useState<ResourceSnapshot | null>(null),
     [replace, setReplace] = useState<ResourceNode | null>(null);
   const [dialogError, setDialogError] = useState('');
+  const [unknownResult, setUnknownResult] = useState(false);
 
   const [conflict, setConflict] = useState(false);
   const [missingTarget, setUnavailable] = useState(false);
@@ -364,21 +365,72 @@ export function RequirementResourcesPanel({
       },
       { replace: true },
     );
+  const [treePending, setTreePending] = useState(false);
+  const [mountUnknownScope, setMountUnknownScope] = useState<string | null>(null);
+  const scopeKey = [scope.tenantId, scope.projectId, scope.requirementId, category].join('/');
+  const pendingMount = useRef<{
+    scopeKey: string;
+    remaining: number;
+    send: () => Promise<Awaited<ReturnType<typeof createResource>>>;
+  } | null>(null);
+  const mountBlocked = mountUnknownScope === scopeKey;
+  const previousPrdVersion = useRef<number | undefined>(undefined);
+  async function refreshTree(confirmed = true) {
+    setTreePending(true);
+    try {
+      await client.cancelQueries({ queryKey: [...resourceKeys(scope), 'tree'] });
+      await client.invalidateQueries({
+        queryKey: [...resourceKeys(scope), 'tree'],
+        refetchType: 'none',
+      });
+      const latest = await client.fetchQuery(resourceTreeQuery(scope, category));
+      setTreePending(false);
+      void client.invalidateQueries({
+        queryKey: requirementKeys.detail(scope.tenantId, scope.projectId, scope.requirementId),
+        exact: true,
+      });
+      void client.invalidateQueries({
+        queryKey: [
+          'tenant',
+          scope.tenantId,
+          'project',
+          scope.projectId,
+          'testing',
+          'content-changes',
+          scope.requirementId,
+        ],
+      });
+      if (
+        previousPrdVersion.current === undefined ||
+        latest.prdVersion !== previousPrdVersion.current
+      )
+        void invalidateTaskPlans(client, scope.tenantId, scope.projectId, scope.requirementId);
+    } catch (cause) {
+      if (isAbortError(cause)) return;
+      terminal(cause);
+      setReviewReadError(cause);
+      setError(
+        confirmed
+          ? '已保存，资料列表刷新失败，请重新加载。'
+          : '保存结果尚未确认，资料回查失败，请重新加载核对。',
+      );
+    }
+  }
   const mutation = useMutation({
     mutationFn: async (action: () => Promise<unknown>) => action(),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: resourceKeys(scope) }),
-        client.invalidateQueries({
-          queryKey: requirementKeys.detail(scope.tenantId, scope.projectId, scope.requirementId),
-        }),
-        invalidateTaskPlans(client, scope.tenantId, scope.projectId),
-      ]);
+    onSuccess: () => {
+      void refreshTree();
     },
     onError: (cause) => {
       if (isAbortError(cause)) return;
       terminal(cause);
-      const message = cause instanceof Error ? cause.message : '操作失败，请重试。';
+      const uncertain = isWriteOutcomeUnknown(cause);
+      setUnknownResult(uncertain);
+      if (uncertain) void refreshTree(false);
+      const errorMessage = cause instanceof Error ? cause.message : '操作失败，请重试。';
+      const message = uncertain
+        ? '保存结果尚未确认，请先核对最新资料，避免重复提交。'
+        : errorMessage;
       if (edit || confirmDelete) {
         setDialogError(message);
         if (
@@ -393,6 +445,9 @@ export function RequirementResourcesPanel({
     },
   });
   function run(action: () => Promise<unknown>) {
+    if (treePending || mountBlocked || mutation.isPending) return;
+    previousPrdVersion.current = query.data?.prdVersion;
+    setUnknownResult(false);
     setError('');
     setDialogError('');
     setNotice('');
@@ -402,40 +457,68 @@ export function RequirementResourcesPanel({
     let treeVersion = query.data?.treeVersion ?? 0;
     let succeeded = 0;
     const failures: string[] = [];
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
       try {
         const uploaded = await uploadResource(scope, category, file);
-        const result = replace
-          ? await replaceResource(
-              scope,
-              replace.id,
-              { version: replace.version, treeVersion, attachmentId: uploaded.id },
-              crypto.randomUUID(),
-            )
-          : await createResource(
-              scope,
-              {
-                category,
-                nodeType: 'file',
-                name: file.name,
-                parentId: null,
-                attachmentId: uploaded.id,
-                treeVersion,
-              },
-              crypto.randomUUID(),
-            );
+        const key = crypto.randomUUID();
+        const expectedTreeVersion = treeVersion;
+        const send = replace
+          ? () =>
+              replaceResource(
+                scope,
+                replace.id,
+                {
+                  version: replace.version,
+                  treeVersion: expectedTreeVersion,
+                  attachmentId: uploaded.id,
+                },
+                key,
+              )
+          : () =>
+              createResource(
+                scope,
+                {
+                  category,
+                  nodeType: 'file',
+                  name: file.name,
+                  parentId: null,
+                  attachmentId: uploaded.id,
+                  treeVersion: expectedTreeVersion,
+                },
+                key,
+              );
+        pendingMount.current = { scopeKey, remaining: files.length - index - 1, send };
+        const result = await send();
+        pendingMount.current = null;
         treeVersion = result.treeVersion;
         succeeded++;
         choose(result.node);
       } catch (cause) {
         if (isAbortError(cause)) throw cause;
-        failures.push(`${file.name}：${cause instanceof Error ? cause.message : '上传失败'}`);
-        if (cause instanceof ApiError && [401, 403, 409].includes(cause.status ?? 0)) break;
+        terminal(cause);
+        const uncertainMount =
+          pendingMount.current?.scopeKey === scopeKey && isWriteOutcomeUnknown(cause);
+        if (uncertainMount) setMountUnknownScope(scopeKey);
+        else pendingMount.current = null;
+        const failureMessage = cause instanceof Error ? cause.message : '上传失败';
+        const detail = isWriteOutcomeUnknown(cause)
+          ? '结果尚未确认，请核对后再继续'
+          : failureMessage;
+        failures.push(`${file.name}：${detail}`);
+        if (
+          uncertainMount ||
+          isWriteOutcomeUnknown(cause) ||
+          (cause instanceof ApiError && [401, 403, 409].includes(cause.status ?? 0))
+        )
+          break;
       }
     }
     setReplace(null);
     if (failures.length) {
-      setNotice(`已完成 ${succeeded} 份；未完成：${failures.join('、')}`);
+      const unprocessed = files.length - succeeded - failures.length;
+      setNotice(
+        `已确认完成 ${succeeded} 份；待核对或失败：${failures.join('、')}${unprocessed ? '；另有 ' + unprocessed + ' 份尚未处理' : ''}`,
+      );
       return;
     }
     setNotice('');
@@ -465,6 +548,9 @@ export function RequirementResourcesPanel({
     const current = query.data.items.find((item) => item.id === node.id);
     if (
       !current ||
+      treePending ||
+      mountBlocked ||
+      query.isError ||
       queryUnavailable ||
       archived ||
       readOnly ||
@@ -482,6 +568,7 @@ export function RequirementResourcesPanel({
       className="min-w-0 space-y-3"
     >
       <FeedbackDialog
+        type={unknownResult ? 'warning' : 'error'}
         message={error || dialogError}
         eventKey={mutation.error ?? (error || dialogError)}
         onClose={() => {
@@ -498,6 +585,44 @@ export function RequirementResourcesPanel({
           </Button>
         </>
       )}
+      {mountBlocked && (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={mutation.isPending}
+          onClick={() => {
+            const pending = pendingMount.current;
+            if (!pending || pending.scopeKey !== scopeKey) return;
+            mutation.mutate(async () => {
+              try {
+                const saved = await pending.send();
+                pendingMount.current = null;
+                setMountUnknownScope(null);
+                setNotice(
+                  pending.remaining
+                    ? '原挂载已确认，尚有 ' + pending.remaining + ' 份文件未处理，请重新选择上传。'
+                    : '',
+                );
+                choose(saved.node);
+                return saved;
+              } catch (cause) {
+                if (!isWriteOutcomeUnknown(cause)) {
+                  pendingMount.current = null;
+                  setMountUnknownScope(null);
+                }
+                throw cause;
+              }
+            });
+          }}
+        >
+          核对原挂载结果
+        </Button>
+      )}
+      {treePending && !query.isFetching && (
+        <Button variant="secondary" size="sm" onClick={() => void refreshTree()}>
+          重新加载资料
+        </Button>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           {category === 'prd'
@@ -509,7 +634,15 @@ export function RequirementResourcesPanel({
           <Button
             variant="secondary"
             size="sm"
-            disabled={archived || readOnly || queryUnavailable || mutation.isPending}
+            disabled={
+              archived ||
+              readOnly ||
+              queryUnavailable ||
+              query.isError ||
+              treePending ||
+              mountBlocked ||
+              mutation.isPending
+            }
             onClick={() => {
               setReplace(null);
               input.current?.click();
@@ -572,7 +705,13 @@ export function RequirementResourcesPanel({
                     variant="ghost"
                     size="icon-sm"
                     aria-label="下载当前文件"
-                    onClick={() => run(() => downloadResource(scope, selected))}
+                    onClick={() => {
+                      void downloadResource(scope, selected).catch((cause: unknown) => {
+                        if (isAbortError(cause)) return;
+                        terminal(cause);
+                        setError(cause instanceof Error ? cause.message : '下载失败，请重试。');
+                      });
+                    }}
                   >
                     <Download />
                   </Button>

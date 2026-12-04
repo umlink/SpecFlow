@@ -13,8 +13,9 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError } from '@/lib/api/client';
+import { getSessionSnapshot } from '@/lib/auth/session';
 import { setNotificationPreferences } from './api';
-import { notificationScope, notificationPreferencesQuery } from './queries';
+import { notificationPreferencesQuery } from './queries';
 import type { NotificationPreferences } from './schemas';
 
 const fields: { key: keyof NotificationPreferences; title: string; description: string }[] = [
@@ -53,9 +54,10 @@ function PreferencesForm({
   const [message, setMessage] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (values: NotificationPreferences) => setNotificationPreferences(tenantId, values),
-    onSuccess: async (saved) => {
+    onMutate: () => getSessionSnapshot().scopeVersion,
+    onSuccess: (saved, _variables, scopeVersion) => {
+      if (getSessionSnapshot().scopeVersion !== scopeVersion) return;
       queryClient.setQueryData(notificationPreferencesQuery(tenantId).queryKey, saved);
-      await queryClient.invalidateQueries({ queryKey: notificationScope(tenantId) });
       onClose();
     },
     onError: (error: unknown) => {
@@ -68,6 +70,7 @@ function PreferencesForm({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (save.isPending) return;
         setMessage(null);
         save.mutate(draft);
       }}
@@ -156,6 +159,7 @@ export function NotificationPreferencesDialog({
           </>
         ) : (
           <PreferencesForm
+            key={tenantId}
             tenantId={tenantId}
             initial={query.data}
             onClose={() => onOpenChange(false)}

@@ -466,17 +466,23 @@ export class DefectsService {
     body: z.infer<typeof dto.defectPatch>,
   ) {
     projectDocuments(body);
+    const changesContent = body.descriptionMd !== undefined || body.documents !== undefined;
     return dbTransaction(this.db, async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       await tx.$queryRaw`SELECT id FROM defects WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
       const current = await tx.defects.findFirst({
         where: { tenantId, projectId, id },
         select: {
-          ...summarySelect,
-          documents: true,
+          id: true,
+          code: true,
+          title: true,
+          status: true,
+          version: true,
+          requirementId: true,
+          sourceTestCaseId: true,
           reporterId: true,
           assigneeId: true,
-          descriptionMd: true,
+          ...(changesContent ? { documents: true, descriptionMd: true } : {}),
         },
       });
       if (!current) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
@@ -516,7 +522,9 @@ export class DefectsService {
       const updated = await tx.defects.update({
         where: { id, version: body.version },
         data: {
-          documents: mergeDocuments(body, ['descriptionMd'], current.documents),
+          ...(changesContent
+            ? { documents: mergeDocuments(body, ['descriptionMd'], current.documents) }
+            : {}),
           ...(body.title !== undefined ? { title: body.title } : {}),
           ...(body.descriptionMd !== undefined ? { descriptionMd: body.descriptionMd } : {}),
           ...(body.severity !== undefined ? { severity: body.severity } : {}),
@@ -533,11 +541,7 @@ export class DefectsService {
             : {}),
           version: { increment: 1 },
         },
-        select: {
-          id: true,
-          documents: true,
-          descriptionMd: true,
-        },
+        select: detailSelect,
       });
       if (body.attachments || body.descriptionMd !== undefined) {
         const mountIds =
@@ -605,7 +609,7 @@ export class DefectsService {
           { scope, documentType: 'defect', documentId: id },
         );
       }
-      return this.responseInTransaction(tx, tenantId, projectId, id);
+      return detail(updated);
     });
   }
 

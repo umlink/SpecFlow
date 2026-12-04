@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/client';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { testCaseQuery, testingScope } from './queries';
-import { syncTestCaseListWrite } from './test-case-list-cache';
+import { syncTestCaseListWrite, syncTestCaseWrite } from './test-case-list-cache';
 import type { TestCase, TestCaseSummary } from './schemas';
 
 export type TestCaseInlineFailure = {
@@ -83,9 +83,7 @@ export function useTestCaseInlineEdit({
       try {
         await client.cancelQueries({ queryKey: testingScope(tenantId, projectId) });
         const updated = await run(crypto.randomUUID());
-        await client.cancelQueries({ queryKey: testingScope(tenantId, projectId) });
-        syncTestCaseListWrite(client, tenantId, projectId, updated);
-        void client.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
+        await syncTestCaseWrite(client, tenantId, projectId, updated);
         return updated;
       } catch (cause) {
         setFailure({ caseId: row.id, ...describeFailure(cause) });

@@ -1,4 +1,6 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
+import { isReadAccessFailure } from '@/lib/api/client';
+import { testCaseQuery, testingScope } from './queries';
 import type { TestCase, TestCaseList, TestCaseSummary } from './schemas';
 
 const scopeOf = (tenantId: string, projectId: string) =>
@@ -24,7 +26,7 @@ function patchSummary(row: TestCaseSummary, updated: TestCase): TestCaseSummary 
 function patchList(list: TestCaseList, updated: TestCase): TestCaseList {
   let changed = false;
   const items = list.items.map((row) => {
-    if (row.id !== updated.id) return row;
+    if (row.id !== updated.id || row.version > updated.version) return row;
     changed = true;
     return patchSummary(row, updated);
   });
@@ -43,7 +45,10 @@ export function syncTestCaseListWrite(
 ): void {
   const scope = scopeOf(tenantId, projectId);
   client.setQueriesData<InfiniteData<TestCaseList, string | null>>(
-    { queryKey: [...scope, 'cases-infinite'] },
+    {
+      queryKey: [...scope, 'cases-infinite'],
+      predicate: (query) => !isReadAccessFailure(query.state.error),
+    },
     (old) => {
       if (!old) return old;
       let changed = false;
@@ -55,8 +60,38 @@ export function syncTestCaseListWrite(
       return changed ? { ...old, pages } : old;
     },
   );
-  client.setQueriesData<TestCaseList>({ queryKey: [...scope, 'cases'] }, (old) =>
-    old ? patchList(old, updated) : old,
+  client.setQueriesData<TestCaseList>(
+    {
+      queryKey: [...scope, 'cases'],
+      predicate: (query) => !isReadAccessFailure(query.state.error),
+    },
+    (old) => (old ? patchList(old, updated) : old),
   );
-  client.setQueryData([...scope, 'case', updated.id], updated);
+  const detailKey = testCaseQuery(tenantId, projectId, updated.id).queryKey;
+  if (!isReadAccessFailure(client.getQueryState(detailKey)?.error)) {
+    client.setQueryData<TestCase>(detailKey, (old) =>
+      old && old.version <= updated.version ? updated : old,
+    );
+  }
+}
+
+/** Apply the authoritative write, then reconcile filtered pages and restricted audit fields. */
+export async function syncTestCaseWrite(
+  client: QueryClient,
+  tenantId: string,
+  projectId: string,
+  updated: TestCase,
+): Promise<void> {
+  const scope = testingScope(tenantId, projectId);
+  await client.cancelQueries({ queryKey: scope });
+  syncTestCaseListWrite(client, tenantId, projectId, updated);
+  void client.invalidateQueries({
+    queryKey: scope,
+    predicate: (query) => {
+      if (query.queryKey[5] === 'case') return query.queryKey[6] === updated.id;
+      if (query.queryKey[5] === 'content-changes')
+        return query.queryKey[6] === updated.requirementId;
+      return true;
+    },
+  });
 }

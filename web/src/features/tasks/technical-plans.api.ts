@@ -97,12 +97,36 @@ export function saveTechnicalPlan(
   );
 }
 
-export function invalidateTaskPlans(client: QueryClient, tenantId: string, projectId: string) {
+export function invalidateTaskPlans(
+  client: QueryClient,
+  tenantId: string,
+  projectId: string,
+  requirementId?: string,
+) {
+  const taskScope = ['tenant', tenantId, 'project', projectId, 'task'];
   return Promise.all([
-    client.invalidateQueries({ queryKey: requirementPlansKey(tenantId, projectId) }),
     client.invalidateQueries({
-      queryKey: ['tenant', tenantId, 'project', projectId, 'task'],
-      predicate: (q) => q.queryKey.at(-1) === 'technical-plan',
+      queryKey: [
+        ...requirementPlansKey(tenantId, projectId),
+        ...(requirementId ? [requirementId] : []),
+      ],
+    }),
+    // Unknown associations stay stale until their authoritative plan is opened again.
+    client.invalidateQueries({
+      queryKey: taskScope,
+      predicate: (query) => query.queryKey.at(-1) === 'technical-plan',
+      refetchType: 'none',
+    }),
+    client.invalidateQueries({
+      queryKey: taskScope,
+      predicate: (query) => {
+        if (query.queryKey.at(-1) !== 'technical-plan') return false;
+        if (!requirementId) return true;
+        const task = z
+          .object({ requirementId: z.string().nullable() })
+          .safeParse(client.getQueryData([...taskScope, query.queryKey[5], 'detail']));
+        return task.success && task.data.requirementId === requirementId;
+      },
     }),
   ]);
 }

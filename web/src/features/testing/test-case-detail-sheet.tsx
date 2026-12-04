@@ -48,7 +48,8 @@ import { ApiError } from '@/lib/api/client';
 import { Textarea } from '@/components/ui/textarea';
 import { TestCaseModuleSelect } from './test-case-module-select';
 import { TestCaseAssigneeSelect } from './test-case-assignee-select';
-import { testCaseQuery, testingScope } from './queries';
+import { testCaseQuery } from './queries';
+import { syncTestCaseWrite } from './test-case-list-cache';
 import {
   getTestCase,
   retireTestCase,
@@ -302,8 +303,7 @@ function ScopedDetail({
       setConflicted(false);
       setError(null);
       setLocalError(null);
-      client.setQueryData(testCaseQuery(tenantId, projectId, caseId).queryKey, row);
-      await client.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
+      await syncTestCaseWrite(client, tenantId, projectId, row);
       return row;
     } catch (cause) {
       const rejected =

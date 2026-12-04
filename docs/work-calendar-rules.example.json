@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "calendarCode": "CN",
+  "calendarTimeZone": "Asia/Shanghai",
+  "rules": [
+    {
+      "id": "new_year",
+      "name": "元旦",
+      "type": "gregorian",
+      "month": 1,
+      "day": 1
+    },
+    {
+      "id": "lunar_new_year_eve",
+      "name": "除夕",
+      "type": "lunar",
+      "month": 1,
+      "day": 1,
+      "leapMonth": false,
+      "offsetDays": -1
+    },
+    {
+      "id": "spring_festival",
+      "name": "春节",
+      "type": "lunar",
+      "month": 1,
+      "day": 1,
+      "leapMonth": false
+    },
+    {
+      "id": "qingming",
+      "name": "清明节",
+      "type": "solar_term",
+      "term": "qingming"
+    },
+    {
+      "id": "labour_day",
+      "name": "劳动节",
+      "type": "gregorian",
+      "month": 5,
+      "day": 1
+    },
+    {
+      "id": "dragon_boat",
+      "name": "端午节",
+      "type": "lunar",
+      "month": 5,
+      "day": 5,
+      "leapMonth": false
+    },
+    {
+      "id": "mid_autumn",
+      "name": "中秋节",
+      "type": "lunar",
+      "month": 8,
+      "day": 15,
+      "leapMonth": false
+    },
+    {
+      "id": "national_day",
+      "name": "国庆节",
+      "type": "gregorian",
+      "month": 10,
+      "day": 1
+    }
+  ]
+}

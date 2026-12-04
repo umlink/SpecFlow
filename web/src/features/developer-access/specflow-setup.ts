@@ -54,6 +54,7 @@ export function specflowSetupMarkdown(context: ReturnType<typeof guideContext>):
     '| specflow-test | 生成、更新、执行用例及确认永久删除 |',
     '| specflow-task | 执行本人任务 |',
     '| specflow-review | 按验收标准只读审查任务或需求 |',
+    '| specflow-dailyrpt | 自动拆分当天日报工时，或按工作内容和任务编号直接上报 |',
     '| specflow-defect | 修复本人缺陷 |',
     '| specflow-init | 只初始化本地接入 |',
     '| specflow-login | 登录并核对本人身份 |',

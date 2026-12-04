@@ -2,10 +2,10 @@
 name: specflow-review
 description: 只读复核 SpecFlow 任务交付、代码实现、需求验收、单项风险或变更影响。可独立使用，也由 specflow-task 在验证后、完成回写前调用。
 metadata:
-  version: 1.1.0
+  version: 1.2.0
 ---
 
-版本：`1.1.0`。
+版本：`1.2.0`。
 
 # 交付审查
 

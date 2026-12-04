@@ -51,6 +51,8 @@
 | [分页读取需求变更](list-source-changes.md)          | `/api/developer/requirements/changes/query`           | 只读           |
 | [读取指定资料静态文本](read-resource-text.md)       | `/api/developer/requirements/resources/text`          | 只读           |
 | [下载指定 PRD 或原 HTML/ZIP](download-resource.md)  | `/api/developer/requirements/resources/download`      | 只读文件       |
+| [查询本人当天工时](query-time-report-day.md)        | `/api/developer/timesheets/day/query`                 | 只读           |
+| [提交本人当天工时](submit-time-report.md)           | `/api/developer/timesheets/day/submit`                | 幂等业务写入   |
 
 本目录与现有 Controller/Zod/OpenAPI 核对。字段表未表达的跨字段、字节、真实来源及权限条件写在各接口调用前/后续规则中；JSON Schema 不替代业务校验。修改契约时同步更新对应文件及其末尾指纹，不能只修改指纹跳过内容核对。
 

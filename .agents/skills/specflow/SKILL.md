@@ -1,11 +1,11 @@
 ---
 name: specflow
-description: SpecFlow 总入口，选择初始化、登录、分析或维护需求与 PRD、规划任务、生成或执行测试用例、执行本人任务、修复缺陷或只读审查交付；也用于查看版本、检查更新、只读查看状态和退出当前项目登录。
+description: SpecFlow 总入口，选择初始化、登录、分析或维护需求与 PRD、规划任务、生成或执行测试用例、执行本人任务、修复缺陷、只读审查交付或填报工时；也用于查看版本、检查更新、只读查看状态和退出当前项目登录。
 metadata:
-  version: 1.1.0
+  version: 1.2.0
 ---
 
-版本：`1.1.0`。
+版本：`1.2.0`。
 
 # SpecFlow
 
@@ -22,6 +22,8 @@ metadata:
 - [review](../specflow-review/SKILL.md) 只读检查需求或任务能否交付，逐项列出证据、阻断及待核实项。
 
 各入口可独立开始。旧 author 对应 prd，plan/import 对应 plan，apply/verify/finish 按对象选 task 或 defect；保留用户指定的「仅分析、仅验证、仅回写、继续某步」范围。
+
+- [dailyrpt](../specflow-dailyrpt/SKILL.md) 自动分析当天开发并填报日报，或按用户内容直接上报本人当前项目/指定任务工时。
 
 ## 版本、状态与退出
 

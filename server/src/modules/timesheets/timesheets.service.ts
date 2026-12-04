@@ -8,6 +8,13 @@ import { newId } from '../../common/utils/id.js';
 import { calendarDate, todayIn } from '../../common/utils/calendar.js';
 import { hours, validateHours } from '../../common/utils/exact-hours.js';
 import { idempotent, requestHash } from '../../common/utils/idempotency.js';
+import { dbTransaction } from '../../common/utils/db-transaction.js';
+import { timeReportResult } from './dto/time-reports.dto.js';
+import type {
+  TimeReportQuery,
+  TimeReportSubmit,
+  TimeReportSource,
+} from './dto/time-reports.dto.js';
 import { runHeavyQuery } from '../../common/utils/query-budget.js';
 import { writeAudit } from '../../common/utils/audit.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
@@ -331,6 +338,362 @@ export class TimesheetsService {
     };
   }
 
+  private async insertEntry(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    userId: string,
+    input: EntryCreate,
+    amount: Prisma.Decimal,
+    reportSourceKey: string | null = null,
+  ): Promise<EntryResponse> {
+    const row = await tx.timeEntries.create({
+      data: {
+        id: newId(),
+        tenantId,
+        projectId,
+        userId,
+        taskId: input.taskId ?? null,
+        workDate: calendarDate(input.workDate),
+        hours: amount,
+        note: input.note ?? null,
+        reportSourceKey,
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      },
+      include: entryUser,
+    });
+    await writeAudit(tx, {
+      tenantId,
+      actorUserId: actor.userId,
+      action: 'time.create',
+      objectType: 'time_entry',
+      objectId: row.id,
+    });
+    return this.entryResponse(row);
+  }
+
+  private async resolveReportReferences(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    references: TimeReportQuery['references'],
+  ) {
+    const result: {
+      projectId: string;
+      type: 'task' | 'defect';
+      id: string;
+      code: string;
+      title: string;
+    }[] = [];
+    for (const projectId of [
+      ...new Set(references.map((reference) => reference.projectId)),
+    ].sort()) {
+      await this.access.project(actor, tenantId, projectId, { tx, protect: false });
+      const codes = [
+        ...new Set(
+          references
+            .filter((reference) => reference.projectId === projectId)
+            .map((reference) => reference.code),
+        ),
+      ];
+      const tasks = await tx.tasks.findMany({
+        where: { tenantId, projectId, code: { in: codes } },
+        select: { id: true, code: true, title: true },
+      });
+      const defects = await tx.defects.findMany({
+        where: { tenantId, projectId, code: { in: codes } },
+        select: { id: true, code: true, title: true },
+      });
+      for (const code of codes) {
+        const type = /-[Tt]-[1-9]\d{0,9}$/.test(code) ? 'task' : 'defect';
+        const candidates = type === 'task' ? tasks : defects;
+        const item = candidates.find(
+          (candidate) => candidate.code.toLowerCase() === code.toLowerCase(),
+        );
+        if (!item) throw new BusinessError(404, 'NOT_FOUND', '当前项目未找到指定任务或缺陷编号。');
+        result.push({ ...item, projectId, type });
+      }
+    }
+    return result;
+  }
+
+  async reportDay(actor: Actor, tenantId: string, input: TimeReportQuery) {
+    return this.db.$transaction(
+      async (tx) => {
+        await this.access.tenant(actor, tenantId, { tx, protect: false });
+        const settings = await this.settings(tx, tenantId, false);
+        const resolvedSources = await this.resolveReportReferences(
+          tx,
+          actor,
+          tenantId,
+          input.references,
+        );
+        const today = todayIn(settings.timezone);
+        const workDate = calendarDate(today);
+        const total = await tx.timeEntryDailyTotals.findUnique({
+          where: { tenantId_userId_workDate: { tenantId, userId: actor.userId, workDate } },
+        });
+        const dayVersion = total?.version ?? 0;
+        const signature = requestHash({
+          tenantId,
+          userId: actor.userId,
+          personalTokenId: actor.personalTokenId ?? null,
+          today,
+          dayVersion,
+        });
+        let before: string | undefined;
+        if (input.cursor) {
+          const parsed = z
+            .strictObject({ id: z.uuid(), signature: z.literal(signature) })
+            .safeParse(this.readReportCursor(input.cursor));
+          if (!parsed.success)
+            throw new BusinessError(
+              409,
+              'VERSION_CONFLICT',
+              '当天记录已变化或分页游标无效，请从首页重新读取。',
+            );
+          before = parsed.data.id;
+        }
+        const visibleProject: Prisma.TimeEntriesWhereInput = {
+          projectIdRelation: {
+            tenantId,
+            projectMembersByProjectId: {
+              some: { tenantId, userId: actor.userId, status: 'active' },
+            },
+          },
+        };
+        const ownDay = { tenantId, userId: actor.userId, workDate };
+        const items = await tx.timeEntries.findMany({
+          where: { ...ownDay, ...visibleProject, ...(before ? { id: { lt: before } } : {}) },
+          orderBy: { id: 'desc' },
+          take: input.limit + 1,
+          include: {
+            projectIdRelation: { select: { name: true } },
+            taskIdRelation: { select: { code: true, title: true } },
+          },
+        });
+        const hidden = await tx.timeEntries.count({ where: { ...ownDay, NOT: visibleProject } });
+        const page = items.slice(0, input.limit);
+        const last = page.at(-1);
+        return {
+          today,
+          timezone: settings.timezone,
+          stepHours: settings.step.toFixed(2),
+          dailyMaxHours: settings.maximum.toFixed(2),
+          editWindowDays: settings.window,
+          totalHours: total?.totalHours.toFixed(2) ?? '0.00',
+          dayVersion,
+          hasRestrictedEntries: hidden > 0,
+          resolvedSources,
+          items: page.map((entry) => ({
+            id: entry.id,
+            projectId: entry.projectId,
+            projectName: entry.projectIdRelation.name,
+            taskId: entry.taskId,
+            taskCode: entry.taskIdRelation?.code ?? null,
+            taskTitle: entry.taskIdRelation?.title ?? null,
+            hours: entry.hours.toFixed(2),
+            note: entry.note,
+            reportSourceKey: entry.reportSourceKey,
+            version: entry.version,
+          })),
+          nextCursor:
+            items.length > input.limit && last
+              ? Buffer.from(JSON.stringify({ id: last.id, signature })).toString('base64url')
+              : null,
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  private readReportCursor(cursor: string): unknown {
+    try {
+      return JSON.parse(Buffer.from(cursor, 'base64url').toString()) as unknown;
+    } catch {
+      return null;
+    }
+  }
+
+  private reportKey(source: TimeReportSource): string {
+    switch (source.type) {
+      case 'task':
+        return 'task:' + source.taskId;
+      case 'defect':
+        return 'defect:' + source.defectId;
+      case 'activity':
+        return 'activity:' + source.repositoryKey + ':' + source.activityId;
+    }
+  }
+
+  async submitReport(actor: Actor, tenantId: string, input: TimeReportSubmit) {
+    return dbTransaction(
+      this.db,
+      async (tx) => {
+        await this.access.tenant(actor, tenantId, { tx });
+        const settings = await this.settings(tx, tenantId);
+        const scopes = new Map<string, ProjectContext>();
+        for (const projectId of [
+          ...new Set(input.entries.map((entry) => entry.projectId)),
+        ].sort()) {
+          scopes.set(
+            projectId,
+            await this.access.project(actor, tenantId, projectId, { tx, write: true }),
+          );
+        }
+        return idempotent(
+          tx,
+          {
+            tenantId,
+            userId: actor.userId,
+            scope: 'time.report',
+            key: input.idempotencyKey,
+            method: 'POST',
+            path: '/api/developer/timesheets/day/submit',
+            body: { ...input, personalTokenId: actor.personalTokenId ?? null },
+            validateReplay: async (result) => {
+              for (const id of result.entryIds) {
+                const entry = await tx.timeEntries.findFirst({
+                  where: { id, tenantId, userId: actor.userId },
+                });
+                const scope = entry ? scopes.get(entry.projectId) : undefined;
+                if (!entry || !scope) throw new BusinessError(404, 'NOT_FOUND');
+                this.owner(actor, scope, actor.userId, day(entry.workDate), settings);
+              }
+            },
+          },
+          timeReportResult,
+          async () => {
+            if (input.workDate !== todayIn(settings.timezone))
+              throw new BusinessError(
+                409,
+                'STATE_CONFLICT',
+                '组织日期已变化，请重新读取当天记录。',
+              );
+            const amounts = input.entries.map((entry) => {
+              validateHours(entry.hours, '0.50', '24.00');
+              return validateHours(
+                entry.hours,
+                settings.step.toFixed(2),
+                settings.maximum.toFixed(2),
+              );
+            });
+            const submitted = amounts.reduce((sum, value) => sum.plus(value), zero());
+            if (submitted.gt(24))
+              throw new BusinessError(400, 'FIELD_VALIDATION', '本次上报不能超过 24 小时。');
+            const sources = new Set<string>();
+            const defectCodes = new Map<string, string>();
+            // Match the existing entry path: lock projects and task sources before the daily total.
+            for (const entry of [...input.entries].sort((a, b) =>
+              (a.projectId + this.reportKey(a.source)).localeCompare(
+                b.projectId + this.reportKey(b.source),
+              ),
+            )) {
+              const key = entry.projectId + ':' + this.reportKey(entry.source);
+              if (sources.has(key))
+                throw new BusinessError(409, 'STATE_CONFLICT', '本批次包含重复事项。');
+              sources.add(key);
+              if (entry.source.type === 'task') {
+                await this.tasks(
+                  tx,
+                  tenantId,
+                  entry.projectId,
+                  [entry.source.taskId],
+                  input.workDate,
+                  settings.timezone,
+                  entry.source.taskId,
+                );
+              }
+              if (entry.source.type === 'defect') {
+                const [defect] = z.array(z.object({ code: z.string() })).parse(
+                  await tx.$queryRaw`
+              SELECT code FROM defects WHERE id=${entry.source.defectId}
+              AND tenant_id=${tenantId} AND project_id=${entry.projectId} FOR SHARE`,
+                );
+                if (!defect) throw new BusinessError(404, 'NOT_FOUND');
+                defectCodes.set(key, defect.code);
+              }
+            }
+            const workDate = calendarDate(input.workDate);
+            await this.lockDailyTotal(tx, tenantId, actor.userId, workDate);
+            const total = await tx.timeEntryDailyTotals.findUniqueOrThrow({
+              where: { tenantId_userId_workDate: { tenantId, userId: actor.userId, workDate } },
+            });
+            if (total.version !== input.expectedDayVersion)
+              throw new BusinessError(
+                409,
+                'VERSION_CONFLICT',
+                '当天工时已变化，请重新核查已填事项。',
+              );
+            const existing = await tx.timeEntries.findMany({
+              where: { tenantId, userId: actor.userId, workDate },
+              select: { taskId: true, projectId: true, reportSourceKey: true, note: true },
+            });
+            for (const entry of input.entries) {
+              const key = this.reportKey(entry.source);
+              const defectCode = defectCodes.get(entry.projectId + ':' + key);
+              const recorded = existing.some(
+                (old) =>
+                  old.projectId === entry.projectId &&
+                  ((entry.source.type === 'task' && old.taskId === entry.source.taskId) ||
+                    old.reportSourceKey === key ||
+                    (defectCode !== undefined &&
+                      new RegExp('(^|[^A-Za-z0-9_-])' + defectCode + '(?![A-Za-z0-9_-])').test(
+                        old.note ?? '',
+                      ))),
+              );
+              if (recorded)
+                throw new BusinessError(
+                  409,
+                  'STATE_CONFLICT',
+                  '所选任务或事项当天已经填报，请刷新后排除。',
+                );
+            }
+            const nextTotal = total.totalHours.plus(submitted);
+            if (input.mode === 'daily_target' && !nextTotal.eq(hours(input.targetHours)))
+              throw new BusinessError(409, 'STATE_CONFLICT', '已填加本次工时与当天目标不一致。');
+            await this.addDailyHours(
+              tx,
+              tenantId,
+              actor.userId,
+              workDate,
+              submitted,
+              settings.maximum,
+            );
+            const entryIds: string[] = [];
+            for (const [index, entry] of input.entries.entries()) {
+              const amount = amounts[index];
+              if (!amount) throw new BusinessError(400, 'FIELD_VALIDATION');
+              const taskId = entry.source.type === 'task' ? entry.source.taskId : null;
+              const saved = await this.insertEntry(
+                tx,
+                actor,
+                tenantId,
+                entry.projectId,
+                actor.userId,
+                { taskId, workDate: input.workDate, hours: entry.hours, note: entry.note },
+                amount,
+                taskId ? null : this.reportKey(entry.source),
+              );
+              entryIds.push(saved.id);
+            }
+            return {
+              mode: input.mode,
+              workDate: input.workDate,
+              submittedHours: submitted.toFixed(2),
+              totalHours: nextTotal.toFixed(2),
+              dayVersion: total.version + 1,
+              entryIds,
+            };
+          },
+        );
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 15000 },
+    );
+  }
+
   async create(actor: Actor, tenantId: string, projectId: string, input: EntryCreate, key: string) {
     return this.db.$transaction(async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
@@ -378,29 +741,7 @@ export class TimesheetsService {
         async () => {
           const workDate = calendarDate(input.workDate);
           await this.addDailyHours(tx, tenantId, userId, workDate, amount, settings.maximum);
-          const row = await tx.timeEntries.create({
-            data: {
-              id: newId(),
-              tenantId,
-              projectId,
-              userId,
-              taskId: input.taskId ?? null,
-              workDate,
-              hours: amount,
-              note: input.note ?? null,
-              createdBy: actor.userId,
-              updatedBy: actor.userId,
-            },
-            include: entryUser,
-          });
-          await writeAudit(tx, {
-            tenantId,
-            actorUserId: actor.userId,
-            action: 'time.create',
-            objectType: 'time_entry',
-            objectId: row.id,
-          });
-          return this.entryResponse(row);
+          return this.insertEntry(tx, actor, tenantId, projectId, userId, input, amount);
         },
       );
     });
@@ -513,6 +854,9 @@ export class TimesheetsService {
               data: {
                 userId,
                 taskId,
+                ...(taskId !== old.taskId || userId !== old.userId
+                  ? { reportSourceKey: null }
+                  : {}),
                 workDate: calendarDate(date),
                 hours: amount,
                 ...(input.note !== undefined ? { note: input.note } : {}),

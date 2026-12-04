@@ -15,6 +15,8 @@ import { DeveloperPlanningService } from './developer-planning.service.js';
 import { DeveloperAuthoringService } from './developer-authoring.service.js';
 import { TestingModule } from '../testing/testing.module.js';
 import { Module } from '@nestjs/common';
+import { TimesheetsModule } from '../timesheets/timesheets.module.js';
+import { DeveloperTimesheetsController } from './developer-timesheets.controller.js';
 import { DatabaseModule } from '../../infrastructure/database/database.module.js';
 import { AccessModule } from '../access/access.module.js';
 import { RequirementsModule } from '../requirements/requirements.module.js';
@@ -44,8 +46,10 @@ import {
     CommentsModule,
     TestingModule,
     DefectsModule,
+    TimesheetsModule,
   ],
   controllers: [
+    DeveloperTimesheetsController,
     DeveloperSourcesController,
     DeveloperSessionController,
     DeveloperRestController,

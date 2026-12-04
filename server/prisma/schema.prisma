@@ -738,6 +738,7 @@ model TimeEntries {
   workDate          DateTime @map("work_date") @db.Date
   hours             Decimal  @db.Decimal(4, 2)
   note              String?  @db.VarChar(500)
+  reportSourceKey   String?  @map("report_source_key") @db.VarChar(191)
   createdBy         String   @map("created_by") @db.Char(36)
   updatedBy         String   @map("updated_by") @db.Char(36)
   version           Int      @default(0) @db.UnsignedInt

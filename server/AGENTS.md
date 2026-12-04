@@ -23,6 +23,8 @@
 
 项目规则读写与并发版本校验由 [ProjectCodingRulesService](src/modules/projects/project-coding-rules.service.ts) 统一处理，开发者 REST 复用该服务。本人任务和缺陷的编号筛选属于开发者上下文查询，保留项目访问、负责人和游标作用域。
 
+工时填报开发者接口在 `developer-timesheets.controller.ts`，复用 `TimesheetsService.reportDay/submitReport` 和工时模块 DTO；日快照绑定本人和日版本，批次与单笔共用工时、日汇总及审计写入。
+
 ## 修改约定
 
 - 新增或调整业务操作时按 [权限体系速览](../docs/permissions.md) 核对主体、作用域、对象关系和状态；明确时复用现有校验，不明确时按根约定请用户确认场景并回写产品权限矩阵。授权变化补直接相关的允许/拒绝路径；等价判断可共享，已注明的角色条件及幂等复核差异保持原样。

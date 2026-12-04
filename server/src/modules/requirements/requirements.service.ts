@@ -406,6 +406,7 @@ export class RequirementsService {
             body.acceptanceCriteriaMd !== undefined ||
             body.documents !== undefined;
           const needsContent = contentChanged || body.attachments !== undefined;
+          const command = body.clarification;
           const [old] = z
             .array(
               z.object({
@@ -417,27 +418,29 @@ export class RequirementsService {
                 descriptionMd: z.string().nullable().optional(),
                 acceptanceCriteriaMd: z.string().nullable().optional(),
                 documents: z.unknown().optional(),
+                clarifications: z.unknown().optional(),
+                prdVersion: z.coerce.number().int().nonnegative().optional(),
+                status: z.string().optional(),
               }),
             )
             .parse(
               await tx.$queryRaw`SELECT id,version,title,priority,assignee_id AS assigneeId
             ${needsContent ? Prisma.sql`,documents_json AS documents,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd` : Prisma.empty}
+            ${command ? Prisma.sql`,clarifications_json AS clarifications,prd_version AS prdVersion,status` : Prisma.empty}
             FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
             );
           if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           if (old.version !== body.version)
             throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           const updatedAt = new Date();
-          const command = body.clarification;
           let clarifications: z.infer<typeof dto.clarification>[] | undefined;
           let clarificationChange: string | undefined;
           if (command) {
-            const parent = await tx.requirements.findUniqueOrThrow({
-              where: { id },
-              select: { clarifications: true, prdVersion: true, status: true },
-            });
-            if (parent.status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
-            clarifications = z.array(dto.clarification).parse(parent.clarifications ?? []);
+            const { status, prdVersion } = z
+              .object({ status: z.string(), prdVersion: z.number() })
+              .parse(old);
+            if (status === 'cancelled') throw new BusinessError(409, 'STATE_CONFLICT');
+            clarifications = z.array(dto.clarification).parse(old.clarifications ?? []);
             if (command.action === 'raise') {
               if (
                 clarifications.some((item) => !item.decision && item.question === command.question)
@@ -457,13 +460,13 @@ export class RequirementsService {
               clarificationChange = `提出待明确项：${command.question}`;
             } else {
               const item = clarifications.find((entry) => entry.id === command.id);
-              if (!item || item.decision || parent.prdVersion !== command.prdVersion)
+              if (!item || item.decision || prdVersion !== command.prdVersion)
                 throw new BusinessError(409, 'SOURCE_CHANGED');
               Object.assign(item, {
                 decision: command.decision,
                 confirmedAt: updatedAt.toISOString(),
                 confirmedBy: actor.userId,
-                prdVersion: parent.prdVersion,
+                prdVersion,
               });
               clarificationChange = `确认待明确项：${item.question}`;
             }

@@ -176,7 +176,7 @@ describe('iteration planned maintenance', () => {
       (await req(leader, 'POST', '', { ...input, plannedEndDate: '2026-02-30' })).statusCode,
     ).toBe(400);
     expect((await req(leader, 'POST', '', { ...input, status: 'active' })).statusCode).toBe(400);
-    const page = await req(member, 'GET', '?limit=1&status=planned');
+    const page = await req(member, 'GET', '?limit=1&status=not_started');
     expect(page.statusCode, page.body).toBe(200);
     const data = iterationListResponse.parse(page.json<unknown>());
     expect(data.items).toHaveLength(1);

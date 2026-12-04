@@ -87,6 +87,8 @@ const patchStateSchema = z.object({
   requirementId: z.string().nullable(),
   iterationId: z.string().nullable(),
   title: z.string(),
+  documents: z.unknown().optional(),
+  descriptionMd: z.string().nullable().optional(),
 });
 function taskPatchData(
   body: TaskPatch,
@@ -607,28 +609,18 @@ export class TasksService {
         if (requirementId)
           targetRequirement = await this.requirement(tx, tenantId, projectId, requirementId);
       }
-      const [locked] = z.array(patchStateSchema).parse(
-        await tx.$queryRaw`SELECT id,version,status,assignee_id AS assigneeId,
-          requirement_id AS requirementId,iteration_id AS iterationId,
-          ${body.assigneeId === undefined ? Prisma.sql`''` : Prisma.sql`title`} AS title
-          FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
-      );
-      if (!locked) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const needsContent =
         body.descriptionMd !== undefined ||
         body.documents !== undefined ||
         body.attachments !== undefined;
-      const content = needsContent
-        ? await tx.tasks.findUniqueOrThrow({
-            where: { id, tenantId, projectId },
-            select: { documents: true, descriptionMd: true },
-          })
-        : null;
-      const old = {
-        ...locked,
-        documents: content?.documents ?? null,
-        descriptionMd: content?.descriptionMd ?? null,
-      };
+      const [old] = z.array(patchStateSchema).parse(
+        await tx.$queryRaw`SELECT id,version,status,assignee_id AS assigneeId,
+          requirement_id AS requirementId,iteration_id AS iterationId,
+          ${body.assigneeId === undefined ? Prisma.sql`''` : Prisma.sql`title`} AS title
+          ${needsContent ? Prisma.sql`,documents_json AS documents,description_md AS descriptionMd` : Prisma.empty}
+          FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`,
+      );
+      if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       if (actor.personalTokenId && old.assigneeId !== actor.userId)
         throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
       if (old.version !== body.version)
@@ -649,7 +641,7 @@ export class TasksService {
           : undefined;
       const documents = changedDocuments ?? old.documents;
       const descriptionMd =
-        body.descriptionMd === undefined ? old.descriptionMd : body.descriptionMd;
+        body.descriptionMd === undefined ? (old.descriptionMd ?? null) : body.descriptionMd;
       const changed = await tx.tasks.updateMany({
         where: { id, tenantId, projectId, version: body.version },
         data: { ...taskPatchData(body, changedDocuments, requirementId, iterationId), updatedAt },

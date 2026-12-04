@@ -19,7 +19,9 @@ import * as dto from './dto/iteration-execution.dto.js';
 import { taskExecutionStatusValues } from '../work-items/work-item-status.js';
 
 type Tx = Prisma.TransactionClient;
-const riskSelect = { id: true, code: true, title: true, status: true } as const;
+const releaseRiskRow = dto.iterationRisks.shape.tasks.element.extend({
+  kind: z.enum(['tasks', 'testCases', 'defects']),
+});
 
 @Injectable()
 export class IterationExecutionService {
@@ -31,40 +33,72 @@ export class IterationExecutionService {
 
   private async row(tx: Tx, tenantId: string, projectId: string, id: string, exclusive = false) {
     if (exclusive)
-      await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM iterations FORCE INDEX (PRIMARY) WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
     const row = await tx.iterations.findFirst({ where: { tenantId, projectId, id } });
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
 
   private async risks(tx: Tx, tenantId: string, projectId: string, iterationId: string) {
-    const scope = { tenantId, projectId };
-    const requirement = { ...scope, iterationId };
-    const [tasks, testCases, defects] = await Promise.all([
-      tx.tasks.findMany({
-        where: { ...requirement, status: { in: [...taskExecutionStatusValues] } },
-        select: riskSelect,
-        orderBy: { id: 'asc' },
-      }),
-      tx.testCases.findMany({
-        where: { ...scope, state: 'active', executionStatus: { not: 'passed' }, requirement },
-        select: { id: true, code: true, title: true, executionStatus: true },
-        orderBy: { id: 'asc' },
-      }),
-      tx.defects.findMany({
-        where: { ...scope, status: { not: 'closed' }, requirementIdRelation: requirement },
-        select: riskSelect,
-        orderBy: { id: 'asc' },
-      }),
-    ]);
-    return dto.iterationRisks.parse({
-      tasks,
-      testCases: testCases.map(({ executionStatus, ...item }) => ({
-        ...item,
-        status: executionStatus,
-      })),
-      defects,
-    });
+    const rows = z.array(releaseRiskRow).parse(
+      await tx.$queryRaw`
+      SELECT 'tasks' AS kind, t.id, t.code, t.title, t.status
+      FROM tasks t
+      WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iterationId}
+        AND t.status IN (${Prisma.join(taskExecutionStatusValues)})
+      UNION ALL
+      SELECT 'testCases', c.id, c.code, c.title, c.execution_status
+      FROM requirements r
+      JOIN test_cases c ON c.requirement_id=r.id AND c.tenant_id=r.tenant_id AND c.project_id=r.project_id
+      WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.iteration_id=${iterationId}
+        AND c.state='active' AND c.execution_status<>'passed'
+      UNION ALL
+      SELECT 'defects', d.id, d.code, d.title, d.status
+      FROM requirements r
+      JOIN defects d ON d.requirement_id=r.id AND d.tenant_id=r.tenant_id AND d.project_id=r.project_id
+      WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.iteration_id=${iterationId}
+        AND d.status<>'closed'
+      ORDER BY id ASC
+    `,
+    );
+    const risks: z.infer<typeof dto.iterationRisks> = { tasks: [], testCases: [], defects: [] };
+    for (const { kind, ...item } of rows) risks[kind].push(item);
+    return risks;
+  }
+
+  /** Only called for release, after taking the target iteration's primary-key lock. */
+  private async lockReleaseScope(tx: Tx, tenantId: string, projectId: string, iterationId: string) {
+    // Incoming requirements and tasks need the iteration FK lock. Incoming tests
+    // and defects need the requirement FK locks, so freeze parents before children.
+    await tx.$queryRaw`
+      SELECT id FROM requirements FORCE INDEX (idx_req_project_iteration)
+      WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${iterationId}
+      FOR UPDATE
+    `;
+    // Read the non-indexed title to lock the clustered record too. Every current
+    // row matters, including rows which can become a risk during confirmation.
+    await tx.$queryRaw`
+      SELECT t.id, CHAR_LENGTH(t.title) AS titleLength
+      FROM tasks t FORCE INDEX (idx_tasks_project_iteration)
+      WHERE t.tenant_id=${tenantId} AND t.project_id=${projectId} AND t.iteration_id=${iterationId}
+      FOR SHARE
+    `;
+    await tx.$queryRaw`
+      SELECT c.id, CHAR_LENGTH(c.title) AS titleLength
+      FROM requirements r FORCE INDEX (idx_req_project_iteration)
+      STRAIGHT_JOIN test_cases c FORCE INDEX (idx_test_cases_requirement)
+        ON c.tenant_id=r.tenant_id AND c.project_id=r.project_id AND c.requirement_id=r.id
+      WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.iteration_id=${iterationId}
+      FOR SHARE OF c
+    `;
+    await tx.$queryRaw`
+      SELECT d.id, CHAR_LENGTH(d.title) AS titleLength
+      FROM requirements r FORCE INDEX (idx_req_project_iteration)
+      STRAIGHT_JOIN defects d FORCE INDEX (idx_defects_requirement_status)
+        ON d.tenant_id=r.tenant_id AND d.project_id=r.project_id AND d.requirement_id=r.id
+      WHERE r.tenant_id=${tenantId} AND r.project_id=${projectId} AND r.iteration_id=${iterationId}
+      FOR SHARE OF d
+    `;
   }
 
   async preview(actor: Actor, tenantId: string, projectId: string, id: string) {
@@ -91,103 +125,107 @@ export class IterationExecutionService {
   ) {
     const publishing = body.to === 'published';
     const execute = () =>
-      dbTransaction(this.db, async (tx) => {
-        await this.access.project(actor, tenantId, projectId, {
-          tx,
-          write: true,
-          manage: true,
-          exclusiveProject: publishing,
-        });
-        const row = await this.row(tx, tenantId, projectId, id, true);
-        return idempotent(
-          tx,
-          {
-            tenantId,
-            userId: actor.userId,
-            scope: 'iteration.transition',
-            method: 'POST',
-            path: `/tenants/${tenantId}/projects/${projectId}/iterations/${id}/transition`,
-            key,
-            body,
-          },
-          iterationResponseSchema,
-          async () => {
-            if (row.version !== body.version)
-              throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-            const from = iterationStatus.parse(row.status);
-            const before = iterationStatusValues.indexOf(from);
-            const after = iterationStatusValues.indexOf(body.to);
-            const backward = after < before;
-            if (from === 'published' || (!backward && after !== before + 1))
-              throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-            const reason = body.reasonMd || null;
-            if (backward && !reason)
-              throw new BusinessError(
-                400,
-                commonErrorCodes.FIELD_VALIDATION,
-                'A rollback reason is required.',
-              );
-            if (!publishing && (body.riskHash || body.confirmRisk))
-              throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
+      dbTransaction(
+        this.db,
+        async (tx) => {
+          await this.access.project(actor, tenantId, projectId, {
+            tx,
+            write: true,
+            manage: true,
+          });
+          const row = await this.row(tx, tenantId, projectId, id, true);
+          return idempotent(
+            tx,
+            {
+              tenantId,
+              userId: actor.userId,
+              scope: 'iteration.transition',
+              method: 'POST',
+              path: `/tenants/${tenantId}/projects/${projectId}/iterations/${id}/transition`,
+              key,
+              body,
+            },
+            iterationResponseSchema,
+            async () => {
+              if (row.version !== body.version)
+                throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+              const from = iterationStatus.parse(row.status);
+              const before = iterationStatusValues.indexOf(from);
+              const after = iterationStatusValues.indexOf(body.to);
+              const backward = after < before;
+              if (from === 'published' || (!backward && after !== before + 1))
+                throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
+              const reason = body.reasonMd || null;
+              if (backward && !reason)
+                throw new BusinessError(
+                  400,
+                  commonErrorCodes.FIELD_VALIDATION,
+                  'A rollback reason is required.',
+                );
+              if (!publishing && (body.riskHash || body.confirmRisk))
+                throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
 
-            const risks = publishing ? await this.risks(tx, tenantId, projectId, id) : null;
-            if (risks) {
-              if (!body.riskHash)
+              if (publishing && !body.riskHash)
                 throw new BusinessError(
                   400,
                   commonErrorCodes.FIELD_VALIDATION,
                   'Preview the release before confirming.',
                 );
-              if (requestHash(risks) !== body.riskHash)
-                throw new BusinessError(409, 'CONTEXT_CHANGED');
-              if (
-                (risks.tasks.length || risks.testCases.length || risks.defects.length) &&
-                (!reason || !body.confirmRisk)
-              )
-                throw new BusinessError(
-                  400,
-                  commonErrorCodes.FIELD_VALIDATION,
-                  'Confirm the release risks and enter an explanation.',
-                );
-            }
-            const now = new Date();
-            const version = row.version + 1;
-            await tx.iterations.update({
-              where: { id, version: row.version },
-              data: {
-                status: body.to,
-                version,
-                ...(body.to === 'in_development' && !row.actualStartedAt
-                  ? { actualStartedAt: now }
-                  : {}),
-                ...(publishing ? { actualEndedAt: now } : {}),
-              },
-            });
-            await tx.iterationStatusHistories.create({
-              data: {
-                id: newId(),
-                iterationId: id,
-                version,
-                fromStatus: from,
-                toStatus: body.to,
-                actorId: actor.userId,
-                reasonMd: reason,
-                risks: risks ?? Prisma.DbNull,
-                createdAt: now,
-              },
-            });
-            await writeAudit(tx, {
-              tenantId,
-              actorUserId: actor.userId,
-              action: 'iteration.transition',
-              objectType: 'iteration',
-              objectId: id,
-              metadata: { from, to: body.to, version },
-            });
-            return this.iterations.responseInTransaction(tx, actor, tenantId, projectId, id);
-          },
-        );
-      });
+              if (publishing) await this.lockReleaseScope(tx, tenantId, projectId, id);
+              const risks = publishing ? await this.risks(tx, tenantId, projectId, id) : null;
+              if (risks) {
+                if (requestHash(risks) !== body.riskHash)
+                  throw new BusinessError(409, 'CONTEXT_CHANGED');
+                if (
+                  (risks.tasks.length || risks.testCases.length || risks.defects.length) &&
+                  (!reason || !body.confirmRisk)
+                )
+                  throw new BusinessError(
+                    400,
+                    commonErrorCodes.FIELD_VALIDATION,
+                    'Confirm the release risks and enter an explanation.',
+                  );
+              }
+              const now = new Date();
+              const version = row.version + 1;
+              const updated = await tx.iterations.update({
+                where: { id, version: row.version },
+                data: {
+                  status: body.to,
+                  version,
+                  ...(body.to === 'in_development' && !row.actualStartedAt
+                    ? { actualStartedAt: now }
+                    : {}),
+                  ...(publishing ? { actualEndedAt: now } : {}),
+                },
+              });
+              await tx.iterationStatusHistories.create({
+                data: {
+                  id: newId(),
+                  iterationId: id,
+                  version,
+                  fromStatus: from,
+                  toStatus: body.to,
+                  actorId: actor.userId,
+                  reasonMd: reason,
+                  risks: risks ?? Prisma.DbNull,
+                  createdAt: now,
+                },
+              });
+              await writeAudit(tx, {
+                tenantId,
+                actorUserId: actor.userId,
+                action: 'iteration.transition',
+                objectType: 'iteration',
+                objectId: id,
+                metadata: { from, to: body.to, version },
+              });
+              return this.iterations.responseForAuthorizedRow(tx, updated);
+            },
+          );
+        },
+        publishing ? { isolationLevel: 'ReadCommitted' } : undefined,
+      );
     return publishing ? runHeavyQuery(tenantId, execute) : execute();
   }
 

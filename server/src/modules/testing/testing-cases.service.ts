@@ -375,7 +375,7 @@ export class TestingCasesService {
               throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
             if (current.state !== 'active')
               throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-            await tx.testCases.update({
+            const updated = await tx.testCases.update({
               where: { id: caseId },
               data: {
                 ...(result.kind === 'smoke'
@@ -384,6 +384,7 @@ export class TestingCasesService {
                 version: { increment: 1 },
                 updatedBy: actor.userId,
               },
+              select: detailSelect,
             });
             await writeAudit(tx, {
               tenantId,
@@ -399,12 +400,7 @@ export class TestingCasesService {
                 version: body.version + 1,
               },
             });
-            const row = await tx.testCases.findFirst({
-              where: { tenantId, projectId, id: caseId },
-              select: detailSelect,
-            });
-            if (!row) throw CASE_NOT_FOUND();
-            return detail(row);
+            return detail(updated);
           },
         ),
       { maxWait: 200, timeout: 8000 },

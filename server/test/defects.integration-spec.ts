@@ -543,4 +543,70 @@ describe('defects lifecycle', () => {
       }),
     ).toBe(1);
   });
+
+  it('commits a priority edit with its history and audit, and rejects the competing version', async () => {
+    const row = await create();
+    const path = `/defects/${row.id}`;
+    const results = await Promise.all([
+      f.request(f.member, 'PATCH', path, { version: row.version, priority: 'P0' }),
+      f.request(f.member, 'PATCH', path, { version: row.version, priority: 'P1' }),
+    ]);
+    expect(results.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+    const saved = results.find((response) => response.statusCode === 200);
+    const detail = await f.request(f.member, 'GET', path);
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(detail.json()).toEqual(saved?.json());
+    const expectedEdit = {
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      defectId: row.id,
+      action: 'edit',
+    };
+    expect(await f.db.defectStatusHistories.findMany({ where: expectedEdit })).toMatchObject([
+      {
+        fromStatus: row.status,
+        toStatus: row.status,
+        defectVersion: row.version + 1,
+        source: 'web',
+      },
+    ]);
+    expect(
+      await f.db.auditLogs.count({
+        where: {
+          tenantId: f.tenantId,
+          objectId: row.id,
+          action: 'defect.update',
+          actorUserId: f.member.userId,
+        },
+      }),
+    ).toBe(1);
+  });
+
+  it.skipIf(process.env.DEFECT_PRIORITY_SQL_COMMAND !== '1')(
+    'rolls priority and history back when the procedure audit insert fails',
+    async () => {
+      const defect = await create();
+      const existingAudit = await f.db.auditLogs.findFirstOrThrow({
+        where: { tenantId: f.tenantId, objectId: defect.id },
+        select: { id: true },
+      });
+      await expect(
+        f.db.$transaction(
+          (tx) => tx.$queryRaw`CALL specflow_edit_defect_priority(
+        ${f.tenantId}, ${f.projectId}, ${defect.id}, ${defect.version}, 'P0', ${f.member.userId},
+        'web', ${newId()}, ${existingAudit.id}
+      )`,
+        ),
+      ).rejects.toMatchObject({ code: 'P2010' });
+      expect(await f.db.defects.findUnique({ where: { id: defect.id } })).toMatchObject({
+        priority: defect.priority,
+        version: defect.version,
+      });
+      expect(
+        await f.db.defectStatusHistories.count({
+          where: { tenantId: f.tenantId, defectId: defect.id, action: 'edit' },
+        }),
+      ).toBe(0);
+    },
+  );
 });

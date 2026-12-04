@@ -27,6 +27,16 @@ Node镜像沿固定22.23.4基线，pnpm10.33.4；server运行镜像去除开发�
 
 HTTP 部署同样使用 `NODE_ENV=production`，保留生产凭据校验和后台任务。前端在 Web Locks 不可用时通过 IndexedDB 保持认证 Cookie 写请求的跨标签串行，并兼容 HTTP 下的 UUID 和复制操作；不在浏览器持久化凭据。
 
+## 缺陷优先级库端命令
+
+缺陷优先级可以试用库端写命令。先应用本版本全部迁移，再授予执行权。由数据库管理员向实际运行账号单独授予该过程的执行权。下面使用默认 Compose 的库和运行账号。
+
+```sql
+GRANT EXECUTE ON PROCEDURE krflow.specflow_edit_defect_priority TO 'krflow'@'%';
+```
+
+将 `DEFECT_PRIORITY_SQL_COMMAND=1` 传给 API 副本并滚动更新，即可试点。过程使用 `SQL SECURITY INVOKER`，沿用运行账号原有表权限。关闭开关并更新副本可恢复原有执行路径。试点前后对比相同环境的实际写请求和错误率。
+
 ## 平台和演示初始化
 
 平台命令复用已有一次性初始化/人工核验恢复流程；凭据通过环境文件或秘密管理注入，不写在命令参数或终端历史中。

@@ -5,6 +5,8 @@ import {
   resourceMarkdown,
 } from '../../common/rich-text/rich-text.js';
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Environment } from '../../config/environment.js';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
@@ -30,6 +32,18 @@ type DefectQuery = z.infer<typeof dto.defectQuery>;
 
 // Cached results may precede the current response schema.
 const defectReplay = dto.defectResponse.strip();
+const defectPatchRowSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  title: z.string(),
+  status: z.string(),
+  version: z.coerce.number().int().nonnegative(),
+  requirementId: z.string().nullable(),
+  sourceTestCaseId: z.string().nullable(),
+  reporterId: z.string(),
+  assigneeId: z.string().nullable(),
+  documents: z.unknown().optional(),
+});
 
 const summarySelect = {
   id: true,
@@ -172,6 +186,7 @@ export class DefectsService {
     private readonly access: AccessService,
     private readonly attachments: AttachmentsService,
     private readonly notifications: NotificationsService,
+    private readonly config: ConfigService<Environment, true>,
   ) {}
 
   private async activeMemberIds(tx: Tx, tenantId: string, projectId: string, ids: string[]) {
@@ -469,22 +484,14 @@ export class DefectsService {
     const changesContent = body.descriptionMd !== undefined || body.documents !== undefined;
     return dbTransaction(this.db, async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
-      await tx.$queryRaw`SELECT id FROM defects WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE`;
-      const current = await tx.defects.findFirst({
-        where: { tenantId, projectId, id },
-        select: {
-          id: true,
-          code: true,
-          title: true,
-          status: true,
-          version: true,
-          requirementId: true,
-          sourceTestCaseId: true,
-          reporterId: true,
-          assigneeId: true,
-          ...(changesContent ? { documents: true, descriptionMd: true } : {}),
-        },
-      });
+      const [current] = z.array(defectPatchRowSchema).parse(
+        await tx.$queryRaw`
+        SELECT id,code,title,status,version,requirement_id AS requirementId,
+          source_test_case_id AS sourceTestCaseId,reporter_id AS reporterId,assignee_id AS assigneeId
+          ${changesContent ? Prisma.sql`,documents_json AS documents` : Prisma.empty}
+        FROM defects WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR UPDATE
+      `,
+      );
       if (!current) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
       const manage = this.canManage(scope, actor);
       if (actor.personalTokenId && current.assigneeId !== actor.userId)
@@ -505,6 +512,22 @@ export class DefectsService {
           commonErrorCodes.FIELD_VALIDATION,
           'The linked requirement cannot be cleared.',
         );
+      const { priority, version, ...otherFields } = body;
+      if (
+        this.config.get('DEFECT_PRIORITY_SQL_COMMAND', { infer: true }) === '1' &&
+        priority !== undefined &&
+        Object.values(otherFields).every((value) => value === undefined)
+      ) {
+        // Prisma uses a synthetic f0 column for a procedure result set.
+        const [{ f0: updated }] = z.tuple([z.object({ f0: z.coerce.number().int() })]).parse(
+          await tx.$queryRaw`CALL specflow_edit_defect_priority(
+            ${tenantId}, ${projectId}, ${id}, ${version}, ${priority}, ${actor.userId},
+            ${actor.personalTokenId ? 'developer-rest' : 'web'}, ${newId()}, ${newId()}
+          )`,
+        );
+        if (updated !== 1) throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
+        return this.responseInTransaction(tx, tenantId, projectId, id);
+      }
       await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
       const requirement =
         body.requirementId === undefined

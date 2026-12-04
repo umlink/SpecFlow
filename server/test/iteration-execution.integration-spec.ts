@@ -1,6 +1,9 @@
 import { fixtureCode } from './support/business-code.js';
 import { errorCodeNumbers } from '../src/common/errors/error-code-numbers.js';
-import { beforeAll, afterAll, describe, it, expect } from 'vitest';
+import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
+import { setTimeout as delay } from 'node:timers/promises';
+import { AccessService } from '../src/modules/access/access.service.js';
+import { IterationsService } from '../src/modules/iterations/iterations.service.js';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
 import { newId } from '../src/common/utils/id.js';
@@ -8,6 +11,13 @@ import { todayIn, calendarDate } from '../src/common/utils/calendar.js';
 import { iterationResponseSchema } from '../src/modules/iterations/dto/iterations.dto.js';
 import * as dto from '../src/modules/iterations/dto/iteration-execution.dto.js';
 import { taskResponse } from '../src/modules/tasks/dto/tasks.dto.js';
+function transactionGate() {
+  let resolve = () => {};
+  const promise = new Promise<void>((release) => {
+    resolve = release;
+  });
+  return { promise, resolve };
+}
 let f: ScopedFixture;
 beforeAll(async () => {
   f = await scopedFixture();
@@ -97,6 +107,149 @@ describe('parallel iterations, release and burndown', () => {
     expect(iterationResponseSchema.parse(response.json<unknown>()).status).toBe('published');
   });
 
+  it('lets another iteration write while release waits for an in-flight risk update', async () => {
+    const target = await iteration();
+    const other = await iteration();
+    await pendingRelease(target.id);
+    const task = async (iterationId: string) => {
+      const created = await f.request(f.member, 'POST', '/tasks', { title: 'Before', iterationId });
+      expect(created.statusCode, created.body).toBe(200);
+      return taskResponse.parse(created.json<unknown>());
+    };
+    const risk = await task(target.id);
+    const unrelated = await task(other.id);
+    const beforeEdit = await preview(target.id);
+    const changed = transactionGate();
+    const release = transactionGate();
+    const writer = f.db.$transaction(
+      async (tx) => {
+        await tx.tasks.update({
+          where: { id: risk.id },
+          data: { title: 'Committed concurrently' },
+        });
+        changed.resolve();
+        await release.promise;
+      },
+      { timeout: 10000 },
+    );
+    await Promise.race([changed.promise, writer]);
+
+    const access = f.app.get(AccessService);
+    const authorize = access.project.bind(access);
+    const authorized = transactionGate();
+    const spy = vi.spyOn(access, 'project').mockImplementation(async (...args) => {
+      const result = await authorize(...args);
+      if (args[3]?.manage && args[3]?.write) authorized.resolve();
+      return result;
+    });
+    const publishing = f.request(f.leader, 'POST', `/iterations/${target.id}/transition`, {
+      version: beforeEdit.version,
+      to: 'published',
+      riskHash: beforeEdit.riskHash,
+      confirmRisk: true,
+      reasonMd: 'Reviewed known work',
+    });
+    const timer = new AbortController();
+    try {
+      const unrelatedWrite = await Promise.race([
+        authorized.promise.then(() =>
+          f.request(f.member, 'PATCH', `/tasks/${unrelated.id}`, {
+            title: 'Other iteration continued',
+            version: unrelated.version,
+          }),
+        ),
+        delay(2500, null, { signal: timer.signal }),
+      ]);
+      expect(unrelatedWrite?.statusCode, unrelatedWrite?.body).toBe(200);
+    } finally {
+      timer.abort();
+      release.resolve();
+      await Promise.allSettled([writer, publishing]);
+      spy.mockRestore();
+    }
+    const response = await publishing;
+    expect(response.statusCode, response.body).toBe(409);
+    expect(response.json<{ code: number }>().code).toBe(errorCodeNumbers.CONTEXT_CHANGED);
+    expect(await f.db.iterations.findUnique({ where: { id: target.id } })).toMatchObject({
+      status: 'pending_release',
+    });
+  });
+
+  it('holds newly linked work outside the confirmed risk snapshot until publication commits', async () => {
+    const target = await iteration();
+    await pendingRelease(target.id);
+    const requirement = await f.request(f.member, 'POST', '/requirements', {
+      title: 'Candidate for release',
+      iterationId: target.id,
+    });
+    expect(requirement.statusCode, requirement.body).toBe(200);
+    const requirementId = requirement.json<{ id: string }>().id;
+    const confirmation = await preview(target.id);
+
+    const written = transactionGate();
+    const commit = transactionGate();
+    const iterations = f.app.get(IterationsService);
+    const render = iterations.responseForAuthorizedRow.bind(iterations);
+    const spy = vi
+      .spyOn(iterations, 'responseForAuthorizedRow')
+      .mockImplementation(async (...args) => {
+        if (args[1].id === target.id && args[1].status === 'published') {
+          written.resolve();
+          await commit.promise;
+        }
+        return render(...args);
+      });
+    const publishing = f.request(f.leader, 'POST', `/iterations/${target.id}/transition`, {
+      version: confirmation.version,
+      to: 'published',
+      riskHash: confirmation.riskHash,
+    });
+    const timer = new AbortController();
+    let insertion: Promise<unknown> | undefined;
+    try {
+      await Promise.race([
+        written.promise,
+        publishing.then((response) => {
+          throw new Error('Release finished before the commit gate: ' + response.body);
+        }),
+      ]);
+      insertion = f.db.testCases.create({
+        data: {
+          id: newId(),
+          code: 'SCOPED-C-9010',
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          requirementId,
+          title: 'Case added during publication',
+          priority: 'P2',
+          method: 'manual',
+          stepsJson: [],
+          sourceRefsJson: [],
+          createdBy: f.member.userId,
+          updatedBy: f.member.userId,
+        },
+      });
+      const completedEarly = await Promise.race([
+        insertion.then(() => true),
+        delay(500, false, { signal: timer.signal }),
+      ]);
+      expect(completedEarly).toBe(false);
+    } finally {
+      timer.abort();
+      commit.resolve();
+      await Promise.allSettled([insertion, publishing]);
+      spy.mockRestore();
+    }
+    const response = await publishing;
+    expect(response.statusCode, response.body).toBe(200);
+    await expect(insertion).resolves.toMatchObject({ requirementId });
+    expect(
+      await f.db.iterationStatusHistories.findFirst({
+        where: { iterationId: target.id, toStatus: 'published' },
+      }),
+    ).toMatchObject({ risks: { tasks: [], testCases: [], defects: [] } });
+  });
+
   it('detects replaced risks with unchanged counts and retains the confirmed record without moving work', async () => {
     const first = await iteration();
     const next = await iteration();
@@ -123,9 +276,36 @@ describe('parallel iterations, release and burndown', () => {
       requirementId: requirement.id,
     });
     expect(bug.statusCode, bug.body).toBe(200);
+    const riskCase = newId();
+    const commonCase = {
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      requirementId: requirement.id,
+      title: 'Release verification',
+      priority: 'P2',
+      method: 'manual',
+      stepsJson: [],
+      sourceRefsJson: [],
+      createdBy: f.member.userId,
+      updatedBy: f.member.userId,
+    };
+    await f.db.testCases.createMany({
+      data: [
+        { ...commonCase, id: riskCase, code: 'SCOPED-C-9001' },
+        { ...commonCase, id: newId(), code: 'SCOPED-C-9002', executionStatus: 'passed' },
+        { ...commonCase, id: newId(), code: 'SCOPED-C-9003', state: 'retired' },
+      ],
+    });
     const original = await preview(first.id);
     expect(original.risks.tasks.map((item) => item.id)).toEqual([oldRisk.id]);
     expect(original.risks.defects).toHaveLength(1);
+    expect(original.risks.testCases.map((item) => item.id)).toEqual([riskCase]);
+    const planned = await f.request(f.leader, 'GET', `/iterations/${first.id}`);
+    expect(planned.statusCode, planned.body).toBe(200);
+    expect(iterationResponseSchema.parse(planned.json())).toMatchObject({
+      requirementCount: 1,
+      taskCount: 2,
+    });
     await f.db.tasks.update({ where: { id: oldRisk.id }, data: { status: 'done' } });
     const newRisk = await createTask('New risk', true);
     const rejected = await f.request(f.leader, 'POST', `/iterations/${first.id}/transition`, {

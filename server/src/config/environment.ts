@@ -42,6 +42,7 @@ export const environmentSchema = z
       }),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     DATABASE_URL: z.string().url().startsWith('mysql://').optional(),
+    DEFECT_PRIORITY_SQL_COMMAND: z.enum(['0', '1']).default('0'),
     PLATFORM_ADMIN_RECOVERY_REASON: z.string().trim().min(1).max(500).optional(),
     PLATFORM_ADMIN_EMAIL: z.string().email().optional(),
     PLATFORM_ADMIN_PASSWORD: z.string().min(8).max(128).optional(),

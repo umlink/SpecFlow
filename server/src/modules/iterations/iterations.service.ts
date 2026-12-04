@@ -19,6 +19,12 @@ import { iterationResponseSchema, iterationListItemSchema } from './dto/iteratio
 import type { IterationCreate, IterationPatch, iterationListQuery } from './dto/iterations.dto.js';
 type Tx = Prisma.TransactionClient;
 const emptySchema = z.strictObject({});
+const iterationCountsSchema = z.tuple([
+  z.object({
+    requirementCount: z.coerce.number().int().nonnegative(),
+    taskCount: z.coerce.number().int().nonnegative(),
+  }),
+]);
 
 @Injectable()
 export class IterationsService {
@@ -34,7 +40,7 @@ export class IterationsService {
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     return row;
   }
-  private async view(
+  async responseForAuthorizedRow(
     tx: Tx,
     row: Iterations,
     counts?: {
@@ -42,16 +48,16 @@ export class IterationsService {
       taskCount: number;
     },
   ) {
-    const [requirementCount, taskCount] = counts
-      ? [counts.requirementCount, counts.taskCount]
-      : await Promise.all([
-          tx.requirements.count({
-            where: { tenantId: row.tenantId, projectId: row.projectId, iterationId: row.id },
-          }),
-          tx.tasks.count({
-            where: { tenantId: row.tenantId, projectId: row.projectId, iterationId: row.id },
-          }),
-        ]);
+    const { tenantId, projectId, id } = row;
+    const { requirementCount, taskCount } =
+      counts ??
+      iterationCountsSchema.parse(
+        await tx.$queryRaw`
+        SELECT
+          (SELECT COUNT(*) FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${id}) AS requirementCount,
+          (SELECT COUNT(*) FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${id}) AS taskCount
+      `,
+      )[0];
     return iterationResponseSchema.parse({
       id: row.id,
       code: row.code,
@@ -144,7 +150,7 @@ export class IterationsService {
         items: await Promise.all(
           rows.map(async (row) =>
             iterationListItemSchema.strip().parse(
-              await this.view(
+              await this.responseForAuthorizedRow(
                 tx,
                 { ...row, goalMd: null },
                 {
@@ -161,23 +167,13 @@ export class IterationsService {
       };
     });
   }
-  async responseInTransaction(
-    tx: Prisma.TransactionClient,
-    actor: Actor,
-    tenantId: string,
-    projectId: string,
-    id: string,
-  ) {
-    await this.access.project(actor, tenantId, projectId, { tx });
-    return this.view(tx, await this.row(tx, tenantId, projectId, id));
-  }
   async get(actor: Actor, tenantId: string, projectId: string, id: string) {
     return runHeavyQuery(tenantId, () =>
       this.db.$transaction(async (tx) => {
         await this.access.project(actor, tenantId, projectId, { tx });
         await tx.$queryRaw`SELECT id FROM iterations WHERE tenant_id=${tenantId} AND project_id=${projectId} AND id=${id} FOR SHARE`;
         const row = await this.row(tx, tenantId, projectId, id),
-          response = await this.view(tx, row);
+          response = await this.responseForAuthorizedRow(tx, row);
         return {
           ...response,
           summary: await iterationStatistics(
@@ -247,7 +243,7 @@ export class IterationsService {
             objectType: 'iteration',
             objectId: row.id,
           });
-          return this.view(tx, row);
+          return this.responseForAuthorizedRow(tx, row);
         },
       );
     });
@@ -285,7 +281,7 @@ export class IterationsService {
         objectType: 'iteration',
         objectId: id,
       });
-      return this.view(tx, updated);
+      return this.responseForAuthorizedRow(tx, updated);
     });
   }
   async remove(
@@ -316,10 +312,17 @@ export class IterationsService {
             throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
           if (row.status !== 'not_started' || row.actualStartedAt)
             throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
-          const count =
-            (await tx.requirements.count({ where: { tenantId, projectId, iterationId: id } })) +
-            (await tx.tasks.count({ where: { tenantId, projectId, iterationId: id } }));
-          if (count) throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
+          const [{ hasWork }] = z
+            .tuple([z.object({ hasWork: z.union([z.boolean(), z.number(), z.bigint()]) })])
+            .parse(
+              await tx.$queryRaw`
+              SELECT (
+                EXISTS(SELECT 1 FROM requirements WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${id}) OR
+                EXISTS(SELECT 1 FROM tasks WHERE tenant_id=${tenantId} AND project_id=${projectId} AND iteration_id=${id})
+              ) AS hasWork
+            `,
+            );
+          if (hasWork) throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
           await tx.iterations.delete({ where: { id, version } });
           await writeAudit(tx, {
             tenantId,

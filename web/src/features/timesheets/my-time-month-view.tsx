@@ -183,7 +183,7 @@ function DayCell({
       className={cn(
         'group relative align-top p-0 transition-colors',
         cellBackground,
-        current && 'rounded-lg ring-2 ring-inset ring-primary',
+        current && 'ring-2 ring-inset ring-black dark:ring-foreground',
       )}
     >
       <div className="flex h-24 flex-col justify-between px-1.5 py-2 sm:h-[clamp(6rem,11vh,8rem)] sm:p-4">

@@ -205,6 +205,17 @@ python3 web/scripts/package-specflow.py --check
 
 `specflow-dailyrpt` 可自动分析当天代码并按全天目标拆分，或按用户工作内容与本笔时长直接上报。默认目标8h，自定义0.5～24h且为0.5倍数；手动本笔另满足组织步长。任务编号直接从自然语言识别，有效当前项目中精确定位。先读取当天记录，已有记录列出并集中确认，排除已填事项。查询、原子提交与恢复分别见 [当天工时](../public/skills/specflow/references/api/query-time-report-day.md) 和 [提交工时](../public/skills/specflow/references/api/submit-time-report.md)。
 
+常用调用可直接输入工作内容、时长和任务编号，编号可放在内容前后，无需固定参数。
+
+```text
+specflow-dailyrpt
+specflow-dailyrpt 10h
+specflow-dailyrpt 修复筛选问题 2h
+specflow-dailyrpt FLOW-T-123 完成异常处理 1.5小时
+```
+
+前两种表示当天累计目标，默认 8h；后两种表示本笔时长。已有当天记录时先列出事项和用时供用户调整，自动忽略已填内容。
+
 ## 当前能力边界
 
 平台不再提供模型、聊天或生成草稿，推理由宿主自行完成。按目标选择只读入口：`specflow-prd` 可只分析；`specflow-test` 可独立分析当前覆盖，或按用例来源快照分页比较历史影响。资料可按指定修订读取 PRD 原文、HTML 静态语义或原始文件；编辑 HTML/ZIP 必须下载原字节或原包，不能以静态文本重建。缺少历史基线或存在歧义时先确认，不自动退回当前资料。新增只读接口见 [接口索引](../public/skills/specflow/references/api/index.md)。

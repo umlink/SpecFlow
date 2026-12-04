@@ -4,6 +4,7 @@ import {
   getMyTime,
   getMyTimeRows,
   getMyTimeSummary,
+  getWorkCalendar,
   getTimePolicy,
   getTimeSummary,
   listTimeEntries,
@@ -118,3 +119,13 @@ export async function invalidateTime(
     }),
   ]);
 }
+
+export const workCalendarScope = (tenantId: string) =>
+  ['tenant', tenantId, 'work-calendar'] as const;
+export const workCalendarQuery = (tenantId: string, range: DateRange) =>
+  queryOptions({
+    queryKey: [...workCalendarScope(tenantId), range],
+    queryFn: ({ signal }) => getWorkCalendar(tenantId, range, signal),
+    gcTime: 0,
+    retry: retryReadFailure,
+  });

@@ -1,3 +1,4 @@
+import { WorkCalendarService } from './work-calendar.service.js';
 import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
@@ -76,6 +77,7 @@ export class TimesheetsService {
   constructor(
     private readonly db: PrismaService,
     private readonly access: AccessService,
+    private readonly calendar: WorkCalendarService,
   ) {}
   private async settings(tx: Prisma.TransactionClient, tenantId: string, protect = true) {
     const [settings] = z
@@ -431,6 +433,15 @@ export class TimesheetsService {
           input.references,
         );
         const today = todayIn(settings.timezone);
+        const calendarSettings = await tx.tenantSettings.findUniqueOrThrow({
+          where: { tenantId },
+          select: { workdays: true },
+        });
+        const workdays = z
+          .array(z.number().int().min(1).max(7))
+          .max(7)
+          .parse(calendarSettings.workdays);
+        const calendarDay = this.calendar.day(today, workdays);
         const workDate = calendarDate(today);
         const total = await tx.timeEntryDailyTotals.findUnique({
           where: { tenantId_userId_workDate: { tenantId, userId: actor.userId, workDate } },
@@ -487,6 +498,7 @@ export class TimesheetsService {
           dayVersion,
           hasRestrictedEntries: hidden > 0,
           resolvedSources,
+          calendarDay,
           items: page.map((entry) => ({
             id: entry.id,
             projectId: entry.projectId,

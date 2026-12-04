@@ -199,11 +199,13 @@ python3 web/scripts/package-specflow.py
 python3 web/scripts/package-specflow.py --check
 ```
 
-打包命令同步全部 Skill 版本、生成公开 `web/public/skills/specflow-release.json` 并重建 Markdown ZIP；检查模式不改文件，核对服务端 OpenAPI 与每份接口模板及指纹、分发源与本仓库 `.agents/skills/`、`.claude/skills/` 两份副本的 Markdown、版本清单及 ZIP 内容。分发调整后，用同一份 ZIP 同步两个宿主的副本与安装锁文件，再执行检查。接入页从同一版本源编译，版本源变化须在正式发布前构建，并将网页与公开元数据、ZIP 一起发布；仅规则文档和结构未变的版本数据修订，先做内容、格式及打包一致性检查，不为开发批次内每次编辑重复构建。消费代码、构建或加载逻辑变化仍按根约定验证。不要仅替换 ZIP 而留下旧版本信息；不在包中包含凭据、脚本或用户状态。项目内安装副本由安装/同步更新，打包命令不覆盖它们的本地修改。
+打包命令同步全部 Skill 版本、生成公开 `web/public/skills/specflow-release.json` 并重建 Markdown ZIP；检查模式不改文件，核对服务端 OpenAPI 与每份接口模板及指纹、版本清单、ZIP 内容及本仓库已安装的 `.agents/skills/`、`.claude/skills/` SpecFlow 副本。未安装的宿主目录跳过，不为打包重新安装副本；已安装时，用同一份 ZIP 同步其内容和安装锁，再执行检查。接入页从同一版本源编译，版本源变化须在正式发布前构建，并将网页与公开元数据、ZIP 一起发布；仅规则文档和结构未变的版本数据修订，先做内容、格式及打包一致性检查，不为开发批次内每次编辑重复构建。消费代码、构建或加载逻辑变化仍按根约定验证。不要仅替换 ZIP 而留下旧版本信息；不在包中包含凭据、脚本或用户状态。项目内安装副本由安装/同步更新，打包命令不覆盖它们的本地修改。
 
 ## 本人工时填报
 
 `specflow-dailyrpt` 可自动分析当天代码并按全天目标拆分，或按用户工作内容与本笔时长直接上报。默认目标8h，自定义0.5～24h且为0.5倍数；手动本笔另满足组织步长。任务编号直接从自然语言识别，有效当前项目中精确定位。先读取当天记录，已有记录列出并集中确认，排除已填事项。查询、原子提交与恢复分别见 [当天工时](../public/skills/specflow/references/api/query-time-report-day.md) 和 [提交工时](../public/skills/specflow/references/api/submit-time-report.md)。
+
+当天查询同时提供节日名称、农历日期与组织工作周；传统节日仅作标注，不自动改变填报或放假规则。
 
 常用调用可直接输入工作内容、时长和任务编号，编号可放在内容前后，无需固定参数。
 

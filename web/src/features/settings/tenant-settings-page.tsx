@@ -28,6 +28,7 @@ import { MembersPanel } from './settings-members-panel';
 import { InvitationsPanel } from './settings-invitations-panel';
 import { AuditPanel } from '@/features/audit/audit-panel';
 import { settingsQuery } from './queries';
+import { workCalendarScope } from '@/features/timesheets/queries';
 import { notificationDefaultKeys, tenantSettingsFormSchema, workdayLabels } from './schemas';
 import type { TenantSettings, TenantSettingsForm } from './schemas';
 
@@ -116,6 +117,7 @@ function SettingsForm({
       updateTenantSettings(tenantId, { ...settings, version }, values),
     onSuccess: (next) => {
       queryClient.setQueryData(settingsQuery(tenantId).queryKey, next);
+      void queryClient.invalidateQueries({ queryKey: workCalendarScope(tenantId) });
       form.reset(formFrom(next));
       setVersion(next.version);
       setConflict(false);

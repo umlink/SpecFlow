@@ -23,6 +23,8 @@
 
 项目规则读写与并发版本校验由 [ProjectCodingRulesService](src/modules/projects/project-coding-rules.service.ts) 统一处理，开发者 REST 复用该服务。本人任务和缺陷的编号筛选属于开发者上下文查询，保留项目访问、负责人和游标作用域。
 
+工作日历由 `timesheets/work-calendar.service.ts` 读取同模块 `data/cn-work-calendar.rules.json`，按可见日期范围计算节日及农历；网页日历与日报当天查询共用结果，组织工作周独立判断。
+
 工时填报开发者接口在 `developer-timesheets.controller.ts`，复用 `TimesheetsService.reportDay/submitReport` 和工时模块 DTO；日快照绑定本人和日版本，批次与单笔共用工时、日汇总及审计写入。
 
 ## 修改约定

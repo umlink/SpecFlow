@@ -141,3 +141,21 @@ export type MyTime = z.infer<typeof myTimeSchema>;
 export type MyTimeSummary = z.infer<typeof myTimeSummarySchema>;
 export type MyDayEntry = z.infer<typeof myDayEntriesSchema>['items'][number];
 export type MyTimeRows = z.infer<typeof myTimeRowsSchema>;
+
+export const workCalendarDaySchema = z.object({
+  date: z.iso.date(),
+  festivals: z.array(z.object({ id: z.string(), name: z.string() })),
+  lunarDateText: z.string().nullable(),
+  festivalStatus: z.enum(['calculated', 'unavailable']),
+  isWorkday: z.boolean(),
+  scheduleSource: z.literal('tenant_workdays'),
+});
+export const workCalendarSchema = z.object({
+  dateRange: dateRangeSchema,
+  calendarCode: z.literal('CN'),
+  timezone: z.string(),
+  days: z.array(workCalendarDaySchema).max(42),
+}) satisfies z.ZodType<
+  operations['getMyWorkCalendar']['responses'][200]['content']['application/json']['data']
+>;
+export type WorkCalendarDay = z.infer<typeof workCalendarDaySchema>;

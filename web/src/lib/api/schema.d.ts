@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: cab30643d0c107491db4b935bb470f836a2ed66a7ee239d4203c3d0c45e0e0a8
+// Generated from web/openapi.json; SHA-256: 7c22112ee09989b0bf9c636d3995212112445b14aba56e7873cb6d8a6d8fc72f
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -1243,6 +1243,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getTimeSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenants/{tenantId}/my-time/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyWorkCalendar"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18987,6 +19003,172 @@ export interface operations {
             };
         };
     };
+    getMyWorkCalendar: {
+        parameters: {
+            query: {
+                startDate: string;
+                endDate: string;
+            };
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            dateRange: {
+                                /** Format: date */
+                                startDate: string;
+                                /** Format: date */
+                                endDate: string;
+                            };
+                            /** @enum {string} */
+                            calendarCode: "CN";
+                            timezone: string;
+                            days: {
+                                /** Format: date */
+                                date: string;
+                                festivals: {
+                                    id: string;
+                                    name: string;
+                                }[];
+                                lunarDateText: string | null;
+                                /** @enum {string} */
+                                festivalStatus: "calculated" | "unavailable";
+                                isWorkday: boolean;
+                                /** @enum {string} */
+                                scheduleSource: "tenant_workdays";
+                            }[];
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getTimePolicy: {
         parameters: {
             query?: {
@@ -26904,6 +27086,20 @@ export interface operations {
                             totalHours: string;
                             dayVersion: number;
                             hasRestrictedEntries: boolean;
+                            calendarDay: {
+                                /** Format: date */
+                                date: string;
+                                festivals: {
+                                    id: string;
+                                    name: string;
+                                }[];
+                                lunarDateText: string | null;
+                                /** @enum {string} */
+                                festivalStatus: "calculated" | "unavailable";
+                                isWorkday: boolean;
+                                /** @enum {string} */
+                                scheduleSource: "tenant_workdays";
+                            };
                             resolvedSources: {
                                 /** Format: uuid */
                                 projectId: string;

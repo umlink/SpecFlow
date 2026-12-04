@@ -2,10 +2,10 @@
 name: specflow-test
 description: 从 SpecFlow 需求生成增量测试用例，确认后保存；也可读取、更新、正式执行或冒烟自测，也可只登记已有正式或冒烟结果，支持停用、恢复、确认后永久删除。可直接使用网页复制的需求或用例引用。
 metadata:
-  version: 1.2.0
+  version: 1.3.0
 ---
 
-版本：`1.2.0`。
+版本：`1.3.0`。
 
 # SpecFlow 测试用例
 

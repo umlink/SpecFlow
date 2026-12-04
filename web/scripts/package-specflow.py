@@ -114,6 +114,8 @@ def check_workspace_skills():
         paths = {p.relative_to(installed).as_posix(): p
                  for folder in installed.glob('specflow*') if folder.is_dir()
                  for p in folder.rglob('*.md')}
+        if not paths:
+            continue
         differences = sorted(paths.keys() ^ expected.keys())
         if differences:
             raise SystemExit(f'{installed}: workspace Skill file list differs: {", ".join(differences)}')

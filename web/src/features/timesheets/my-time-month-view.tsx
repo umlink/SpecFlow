@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useInfiniteQuery, useQueries, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, TriangleAlert } from 'lucide-react';
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, PartyPopper, Plus, TriangleAlert } from 'lucide-react';
 import { TimePeriodPicker } from './time-period-picker';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
@@ -19,8 +19,8 @@ import {
   monthStart,
   shiftDate,
 } from './calendar';
-import { myDayEntriesQuery, myTimeSummaryQuery } from './queries';
-import type { DateRange, MyDayEntry } from './schemas';
+import { myDayEntriesQuery, myTimeSummaryQuery, workCalendarQuery } from './queries';
+import type { DateRange, MyDayEntry, WorkCalendarDay } from './schemas';
 import { TimeError } from './time-feedback';
 
 const dayColumns: ColumnDef<MyDayEntry>[] = [
@@ -109,7 +109,7 @@ function DayEntries({ tenantId, date }: { tenantId: string; date: string }) {
 function DayCell({
   date,
   today,
-  weekend,
+  calendarDay,
   outsideMonth,
   hours,
   onAdd,
@@ -118,7 +118,7 @@ function DayCell({
 }: {
   date: string;
   today: string;
-  weekend: boolean;
+  calendarDay?: WorkCalendarDay;
   outsideMonth: boolean;
   hours?: string;
   onAdd: (date: string) => void;
@@ -128,6 +128,8 @@ function DayCell({
   const current = date === today,
     future = date > today;
   const units = hours === undefined ? undefined : hourUnits(hours);
+  const festivalNames = calendarDay?.festivals.map((festival) => festival.name).join('、') ?? '';
+  const isFestival = festivalNames.length > 0;
   let cellBackground = cn(
     outsideMonth && 'bg-muted/20',
     'hover:bg-muted/40 focus-within:bg-muted/40',
@@ -153,7 +155,7 @@ function DayCell({
           <span className="text-xs font-medium tracking-normal">h</span>
         </button>
       );
-    } else if (!weekend) {
+    } else if (calendarDay?.isWorkday) {
       const label = current ? '今天尚未记录工时' : date + ' 未记录工时';
       value = (
         <Tooltip>
@@ -186,17 +188,39 @@ function DayCell({
         current && 'ring-2 ring-inset ring-black dark:ring-foreground',
       )}
     >
-      <div className="flex h-24 flex-col justify-between px-1.5 py-2 sm:h-[clamp(6rem,11vh,8rem)] sm:p-4">
+      <div className="flex h-32 flex-col justify-between px-1.5 py-2 sm:h-[clamp(8rem,15vh,10rem)] sm:p-4">
         <div className="flex flex-wrap items-baseline gap-x-2 text-xs sm:text-sm tabular-nums">
           <time
             dateTime={date}
-            className={
-              future || outsideMonth ? 'font-normal text-muted-foreground' : 'font-semibold'
-            }
+            className={cn(
+              future || outsideMonth ? 'font-normal text-muted-foreground' : 'font-semibold',
+              isFestival && 'text-destructive',
+              isFestival && outsideMonth && 'text-destructive/85',
+            )}
           >
             {Number(date.slice(-2))}
           </time>
           {current && <span className="text-xs font-medium text-muted-foreground">今天</span>}
+          {isFestival && (
+            <Tooltip>
+              <TooltipTrigger
+                aria-label={date + ' ' + festivalNames + ' ' + (calendarDay?.lunarDateText ?? '')}
+                className={cn(
+                  'min-w-0 basis-full text-left text-xs leading-4 text-destructive focus-visible:outline-2 focus-visible:outline-ring',
+                  outsideMonth && 'font-normal text-destructive/85',
+                )}
+              >
+                <span className="flex items-start gap-1">
+                  <PartyPopper aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                  <span className="min-w-0 break-words whitespace-normal">{festivalNames}</span>
+                </span>
+                <span className="block font-normal">{calendarDay?.lunarDateText}</span>
+              </TooltipTrigger>
+              <TooltipContent role="tooltip">
+                {festivalNames} · {calendarDay?.lunarDateText}
+              </TooltipContent>
+            </Tooltip>
+          )}
         </div>
         <div className="min-h-6">{value}</div>
       </div>
@@ -249,16 +273,29 @@ export function MyMonth({
   if (last && last >= next && next <= today)
     ranges.push({ startDate: next, endDate: last < today ? last : today });
   const periods = ranges.map((period) => myTimeSummaryQuery(tenantId, period));
+  const calendarOptions = workCalendarQuery(tenantId, {
+    startDate: first ?? range.startDate,
+    endDate: last ?? range.endDate,
+  });
+  const calendar = useQuery({ ...calendarOptions, enabled: !accessError });
+  const days = new Map(calendar.data?.days.map((day) => [day.date, day]));
+  const calendarIncomplete = calendar.data?.days.some(
+    (day) => day.festivalStatus === 'unavailable',
+  );
   const summaries = useQueries({ queries: accessError ? [] : periods });
-  const failed = summaries.filter((result) => result.isError);
-  const denied = failed.find(({ error }) => isReadAccessFailure(error));
+  const failed = [...summaries, calendar].filter((result) => result.isError);
+  const denied = failed
+    .map(({ error }) => error)
+    .find((error): error is Error => error instanceof Error && isReadAccessFailure(error));
   if (denied && !accessError) {
-    setAccessError(denied.error);
+    setAccessError(denied);
     setDetail(null);
   }
   async function reloadAfterAccessError() {
     await Promise.all(
-      periods.map(({ queryKey }) => client.resetQueries({ queryKey, exact: true })),
+      [...periods, calendarOptions].map(({ queryKey }) =>
+        client.resetQueries({ queryKey, exact: true }),
+      ),
     );
     setAccessError(null);
   }
@@ -320,10 +357,19 @@ export function MyMonth({
       {accessError && <TimeError error={accessError} retry={() => void reloadAfterAccessError()} />}
       {!accessError && failed[0] && (
         <TimeError
+          title={failed[0] === calendar ? '工作日历暂不可用' : '工时内容暂不可用'}
           error={failed[0].error}
           retry={() => {
             for (const result of failed) void result.refetch();
           }}
+        />
+      )}
+      {!accessError && failed.length === 0 && calendarIncomplete && (
+        <TimeError
+          title="节日信息暂不可用"
+          message="部分日期的节日和农历信息无法计算，工时查看与填报仍可使用。"
+          error={calendar.data}
+          retry={() => void calendar.refetch()}
         />
       )}
       <div
@@ -332,7 +378,7 @@ export function MyMonth({
       >
         <table
           aria-label="月工时日历"
-          aria-busy={summaries.some((result) => result.isPending)}
+          aria-busy={calendar.isPending || summaries.some((result) => result.isPending)}
           className="w-full table-fixed border-separate border-spacing-0"
         >
           <colgroup>
@@ -358,13 +404,13 @@ export function MyMonth({
               .filter((_, i) => i % 7 === 0)
               .map((monday, i) => (
                 <tr key={monday}>
-                  {dates.slice(i * 7, i * 7 + 7).map((date, weekdayIndex) => {
+                  {dates.slice(i * 7, i * 7 + 7).map((date) => {
                     const result = summaryFor(date);
                     if (result?.isPending)
                       return (
                         <td
                           key={date}
-                          className="h-24 px-1.5 py-2 align-top sm:h-[clamp(6rem,11vh,8rem)] sm:p-4"
+                          className="h-32 px-1.5 py-2 align-top sm:h-[clamp(8rem,15vh,10rem)] sm:p-4"
                         >
                           <Skeleton className="h-4 w-6" />
                         </td>
@@ -374,7 +420,7 @@ export function MyMonth({
                         key={date}
                         date={date}
                         today={today}
-                        weekend={weekdayIndex >= 5}
+                        calendarDay={calendar.isSuccess ? days.get(date) : undefined}
                         outsideMonth={date < start || date > range.endDate}
                         hours={result?.isSuccess ? result.data.dailyTotals[date] : undefined}
                         onDetails={setDetail}

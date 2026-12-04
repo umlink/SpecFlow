@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { workCalendarDaySchema } from './work-calendar.dto.js';
 import { businessCodeSchema } from '../../work-items/business-code.js';
 import { entryCreateSchema } from './timesheets.dto.js';
 
@@ -70,6 +71,7 @@ export const timeReportDay = z.strictObject({
   totalHours: amount,
   dayVersion: version,
   hasRestrictedEntries: z.boolean(),
+  calendarDay: workCalendarDaySchema,
   resolvedSources: z.array(
     z.strictObject({
       projectId: z.uuid(),

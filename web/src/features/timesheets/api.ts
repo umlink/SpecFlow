@@ -7,6 +7,7 @@ import {
   myTimeSchema,
   myTimeRowsSchema,
   myTimeSummarySchema,
+  workCalendarSchema,
   timePolicySchema,
   timeSummarySchema,
 } from './schemas';
@@ -175,4 +176,15 @@ export async function deleteTimeEntry(
     },
   );
   if (!result.response.ok) throw apiError(result.response.status, result.error);
+}
+
+export function getWorkCalendar(tenantId: string, range: DateRange, signal: AbortSignal) {
+  return readApi(
+    () =>
+      apiClient.GET('/api/tenants/{tenantId}/my-time/calendar', {
+        params: { path: { tenantId }, query: range },
+        signal,
+      }),
+    workCalendarSchema,
+  );
 }

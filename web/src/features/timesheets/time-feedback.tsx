@@ -11,15 +11,28 @@ export function TimeLoading() {
     </div>
   );
 }
-export function TimeError({ error, retry }: { error: unknown; retry: () => void }) {
+export function TimeError({
+  error,
+  retry,
+  title = '工时内容暂不可用',
+  message,
+}: {
+  error: unknown;
+  retry: () => void;
+  title?: string;
+  message?: string;
+}) {
   return (
     <>
       <FeedbackDialog
-        title="工时内容暂不可用"
+        title={title}
         eventKey={error}
         message={
           <>
-            <p>{error instanceof ApiError ? error.message : '请检查网络或当前访问资格后重试。'}</p>
+            <p>
+              {message ??
+                (error instanceof ApiError ? error.message : '请检查网络或当前访问资格后重试。')}
+            </p>
           </>
         }
       />

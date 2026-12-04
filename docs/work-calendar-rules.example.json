@@ -62,6 +62,54 @@
       "type": "gregorian",
       "month": 10,
       "day": 1
+    },
+    {
+      "id": "lantern",
+      "name": "元宵节",
+      "type": "lunar",
+      "month": 1,
+      "day": 15,
+      "leapMonth": false
+    },
+    {
+      "id": "dragon_head",
+      "name": "龙抬头",
+      "type": "lunar",
+      "month": 2,
+      "day": 2,
+      "leapMonth": false
+    },
+    {
+      "id": "qixi",
+      "name": "七夕节",
+      "type": "lunar",
+      "month": 7,
+      "day": 7,
+      "leapMonth": false
+    },
+    {
+      "id": "double_ninth",
+      "name": "重阳节",
+      "type": "lunar",
+      "month": 9,
+      "day": 9,
+      "leapMonth": false
+    },
+    {
+      "id": "cold_clothes",
+      "name": "寒衣节",
+      "type": "lunar",
+      "month": 10,
+      "day": 1,
+      "leapMonth": false
+    },
+    {
+      "id": "laba",
+      "name": "腊八节",
+      "type": "lunar",
+      "month": 12,
+      "day": 8,
+      "leapMonth": false
     }
   ]
 }

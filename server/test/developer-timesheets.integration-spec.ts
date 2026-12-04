@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { scopedFixture } from './support/scoped-fixture.js';
 import type { ScopedFixture } from './support/scoped-fixture.js';
+import { AuthService } from '../src/modules/identity/auth.service.js';
+import { workCalendarResponseSchema } from '../src/modules/timesheets/dto/work-calendar.dto.js';
 import { newId } from '../src/common/utils/id.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
 import { sessionResponse } from '../src/modules/developer-access/developer-rest.dto.js';
@@ -74,7 +76,7 @@ beforeEach(async () => {
   await f.db.timeEntryDailyTotals.deleteMany({ where: { tenantId: f.tenantId } });
   await f.db.tenantSettings.update({
     where: { tenantId: f.tenantId },
-    data: { timesheetStepHours: '0.50' },
+    data: { timesheetStepHours: '0.50', workdays: [1, 2, 3, 4, 5] },
   });
   await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'active' } });
   await f.db.projectMembers.updateMany({
@@ -385,4 +387,32 @@ it('resolves task and defect codes in the authorized project regardless of assig
     (await post('query', { references: [{ projectId: f.projectId, code: 'SCOPED-R-13' }] }))
       .statusCode,
   ).toBe(400);
+});
+
+it('serves cross-year calendars with live tenant workdays and shares the report date result', async () => {
+  await f.db.tenantSettings.update({ where: { tenantId: f.tenantId }, data: { workdays: [7] } });
+  const session = await f.app.get(AuthService).issueAccess(f.outsider, f.tenantId);
+  const request = (start: string, end: string, tenant = f.tenantId) =>
+    f.app.inject({
+      method: 'GET',
+      url: '/api/tenants/' + tenant + '/my-time/calendar?startDate=' + start + '&endDate=' + end,
+      headers: { authorization: 'Bearer ' + session.accessToken },
+    });
+  const response = await request('2026-12-28', '2027-01-03');
+  expect(response.statusCode, response.body).toBe(200);
+  const result = workCalendarResponseSchema.parse(response.json());
+  expect(result.days).toHaveLength(7);
+  expect(result.days.find((entry) => entry.date === '2027-01-01')?.festivals).toContainEqual({
+    id: 'new_year',
+    name: '元旦',
+  });
+  expect(result.days.at(-1)?.isWorkday).toBe(true);
+  expect((await request('2026-12-01', '2027-01-12')).statusCode).toBe(400);
+  expect((await request('2026-02-30', '2026-03-01')).statusCode).toBe(400);
+  expect((await request('2027-01-03', '2027-01-01')).statusCode).toBe(400);
+  expect([403, 404]).toContain((await request('2027-01-01', '2027-01-03', newId())).statusCode);
+  const snapshot = await day();
+  expect(snapshot.calendarDay.date).toBe(snapshot.today);
+  expect(snapshot.calendarDay.festivalStatus).toBe('calculated');
+  expect(snapshot.calendarDay.lunarDateText).not.toBeNull();
 });

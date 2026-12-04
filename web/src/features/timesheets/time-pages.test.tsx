@@ -8,6 +8,7 @@ import { ProjectTimePage } from './project-time-page';
 import * as api from './api';
 import { ApiError } from '@/lib/api/client';
 import { timeScope } from './queries';
+import { shiftDate } from './calendar';
 import { myTimeSummarySchema } from './schemas';
 const tid = '00000000-0000-4000-8000-000000000001',
   pid = '00000000-0000-4000-8000-000000000002',
@@ -55,6 +56,27 @@ beforeEach(() => {
     }),
   );
   vi.mocked(api.getTimePolicy).mockResolvedValue(policy);
+  vi.mocked(api.getWorkCalendar).mockImplementation((_tenant, range) => {
+    const days = [];
+    for (let date = range.startDate; date <= range.endDate; date = shiftDate(date, 1)) {
+      const weekday = new Date(date + 'T00:00:00Z').getUTCDay() || 7;
+      days.push({
+        date,
+        festivals: date === '2026-10-01' ? [{ id: 'national_day', name: '国庆节' }] : [],
+        lunarDateText: '八月廿一',
+        festivalStatus: 'calculated' as const,
+        isWorkday: weekday <= 5,
+        scheduleSource: 'tenant_workdays' as const,
+      });
+      if (date === range.endDate) break;
+    }
+    return Promise.resolve({
+      dateRange: range,
+      calendarCode: 'CN',
+      timezone: policy.timezone,
+      days,
+    });
+  });
   vi.mocked(api.getMyTime).mockImplementation((_tenant, query) =>
     Promise.resolve({
       dateRange: { startDate: query.startDate, endDate: query.endDate },
@@ -187,6 +209,41 @@ describe('time pages scope and weekly cells', () => {
     expect(await screen.findByText(/月总工时 0 小时/)).toBeVisible();
     expect(await screen.findByRole('button', { name: '2026-09-28 未记录工时' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '2026-09-28 8 小时明细' })).toBeNull();
+  });
+  it('shows festival names and lunar dates while keeping hours, details and add available', async () => {
+    vi.mocked(api.getMyTimeSummary).mockResolvedValue({
+      dateRange: { startDate: '2026-10-01', endDate: '2026-10-31' },
+      timezone: policy.timezone,
+      dailyTotals: { '2026-10-01': '8.00' },
+      totalHours: '8.00',
+    });
+    vi.mocked(api.listMyDayEntries).mockResolvedValue({ items: [], nextCursor: null });
+    const user = show(`/organizations/${tid}/my-time?month=2026-10`, 'week');
+    const festival = await screen.findByRole('button', { name: '2026-10-01 国庆节 八月廿一' });
+    expect(festival).toHaveClass('text-destructive');
+    const cell = festival.closest('td');
+    if (!cell) throw new Error('Missing festival cell');
+    expect(cell.querySelector('time')).toHaveClass('text-destructive');
+    expect(within(cell).getByRole('button', { name: '2026-10-01 8 小时明细' })).toHaveClass(
+      'text-emerald-500',
+    );
+    await user.click(within(cell).getByRole('button', { name: '2026-10-01 8 小时明细' }));
+    expect(await screen.findByRole('table', { name: '当日工时记录' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.click(within(cell).getByRole('button', { name: '添加 2026-10-01 工时' }));
+    expect(await screen.findByRole('dialog', { name: '这笔工时记在哪个项目？' })).toBeVisible();
+  });
+  it('retries calendar metadata without discarding hours or reloading summaries', async () => {
+    vi.mocked(api.getWorkCalendar).mockRejectedValueOnce(new ApiError(400, 1001, '日历读取失败'));
+    const user = show(`/organizations/${tid}/my-time?month=2026-10`, 'week');
+    const feedback = await screen.findByRole('alertdialog');
+    expect(within(feedback).getByText('工作日历暂不可用')).toBeVisible();
+    await user.click(within(feedback).getByRole('button', { name: '知道了' }));
+    expect(await screen.findByRole('button', { name: '2026-10-29 2.5 小时明细' })).toBeVisible();
+    const summaryCalls = vi.mocked(api.getMyTimeSummary).mock.calls.length;
+    await user.click(screen.getByRole('button', { name: '重新加载' }));
+    expect(await screen.findByRole('button', { name: '2026-10-01 国庆节 八月廿一' })).toBeVisible();
+    expect(api.getMyTimeSummary).toHaveBeenCalledTimes(summaryCalls);
   });
   it('prepares the project list on add intent without querying it on calendar load', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

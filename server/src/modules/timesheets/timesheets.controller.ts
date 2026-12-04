@@ -27,6 +27,8 @@ import {
   timePolicyQuerySchema,
   timePolicySchema,
 } from './dto/timesheets.dto.js';
+import { WorkCalendarService } from './work-calendar.service.js';
+import { workCalendarQuerySchema, workCalendarResponseSchema } from './dto/work-calendar.dto.js';
 const entryParams = projectScopeParams.extend({ entryId: uuidV7PathSchema });
 
 @ApiTags('timesheets')
@@ -101,7 +103,23 @@ export class TimesheetsController {
 @ApiErrors()
 @Controller('tenants/:tenantId/my-time')
 export class MyTimeController {
-  constructor(private readonly timesheets: TimesheetsService) {}
+  constructor(
+    private readonly timesheets: TimesheetsService,
+    private readonly calendar: WorkCalendarService,
+  ) {}
+  @Get('calendar')
+  @ApiEndpoint({
+    operationId: 'getMyWorkCalendar',
+    status: 200,
+    response: workCalendarResponseSchema,
+  })
+  calendarDays(
+    @CurrentActor() actor: Actor,
+    @Param('tenantId', { schema: uuidV7PathSchema }) tenantId: string,
+    @Query({ schema: workCalendarQuerySchema }) query: z.infer<typeof workCalendarQuerySchema>,
+  ) {
+    return this.calendar.range(actor, tenantId, query);
+  }
   @Get('policy')
   @ApiEndpoint({ operationId: 'getTimePolicy', status: 200, response: timePolicySchema })
   policy(

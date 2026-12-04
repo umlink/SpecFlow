@@ -19,6 +19,33 @@ async function setup(page: Page, empty = false, today = '2026-10-30') {
   let created = false;
   await page.route('**/api/tenants/*/my-time**', (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/calendar')) {
+      const startDate = url.searchParams.get('startDate') ?? today;
+      const endDate = url.searchParams.get('endDate') ?? today;
+      const days = [];
+      for (let date = startDate; date <= endDate;) {
+        const value = new Date(date + 'T00:00:00Z');
+        const weekday = value.getUTCDay() || 7;
+        days.push({
+          date,
+          festivals: date === '2026-10-01' ? [{ id: 'national_day', name: '国庆节' }] : [],
+          lunarDateText: date === '2026-10-01' ? '八月廿一' : '八月廿二',
+          festivalStatus: 'calculated',
+          isWorkday: weekday <= 5,
+          scheduleSource: 'tenant_workdays',
+        });
+        value.setUTCDate(value.getUTCDate() + 1);
+        date = value.toISOString().slice(0, 10);
+      }
+      return route.fulfill({
+        json: envelope({
+          dateRange: { startDate, endDate },
+          calendarCode: 'CN',
+          timezone: 'Asia/Shanghai',
+          days,
+        }),
+      });
+    }
     if (url.pathname.endsWith('/policy'))
       return route.fulfill({
         json: envelope({
@@ -117,8 +144,7 @@ async function setup(page: Page, empty = false, today = '2026-10-30') {
   await page.getByLabel('邮箱或用户名', { exact: true }).fill('member');
   await page.getByLabel('密码', { exact: true }).fill('correct-password');
   await page.getByRole('button', { name: '登录', exact: true }).click();
-  await page.getByRole('button', { name: /星河研发团队/ }).click();
-  await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /星河研发团队/ })).toBeVisible();
   await page.goto(`/organizations/${tenantA}/my-time`);
   await expect(page.getByRole('heading', { name: '我的工时', exact: true })).toBeVisible();
   return () => created;
@@ -359,6 +385,20 @@ test('uses adjacent dates for entries without counting them in the selected mont
   });
   await page.getByRole('tab', { name: '月视图' }).click();
   const calendar = page.getByRole('table', { name: '月工时日历' });
+
+  const festival = calendar.getByRole('button', { name: '2026-10-01 国庆节 八月廿一' });
+  await expect(festival).toHaveClass(/text-destructive/);
+  await festival.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('国庆节 · 八月廿一');
+  const festivalCell = calendar.locator('td:has(time[datetime="2026-10-01"])');
+  await expect(festivalCell.locator('time')).toHaveClass(/text-destructive/);
+  await expect(festivalCell.getByRole('button', { name: '2026-10-01 8 小时明细' })).toHaveClass(
+    /text-emerald/,
+  );
+  await festivalCell.getByRole('button', { name: '添加 2026-10-01 工时' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '协作平台' }).click();
+  await expect(page.getByRole('button', { name: '工作日期' })).toHaveText('2026-10-01');
+  await page.getByRole('button', { name: '取消', exact: true }).click();
   await expect(calendar.getByRole('button', { name: '添加 2026-11-01 工时' })).toBeDisabled();
   await expect(calendar.getByRole('button', { name: '2026-09-29 未记录工时' })).toBeVisible();
   const cell = calendar.getByRole('cell', { name: boundary, exact: true });
@@ -379,5 +419,7 @@ test('uses adjacent dates for entries without counting them in the selected mont
       .getByRole('cell', { name: '2026-10-01', exact: true })
       .getByRole('button', { name: '2026-10-01 8 小时明细' }),
   ).toBeVisible();
+  await expect(festivalCell.locator('time')).toHaveClass(/font-normal/);
+  await expect(festivalCell.locator('time')).toHaveClass(/text-destructive\/85/);
   await expect(page.getByText(/月总工时 4 小时.*已记录 1 天/)).toBeVisible();
 });

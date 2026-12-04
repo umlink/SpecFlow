@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "calendarCode": "CN",
+  "calendarTimeZone": "Asia/Shanghai",
+  "rules": [
+    {
+      "id": "new_year",
+      "name": "元旦",
+      "type": "gregorian",
+      "month": 1,
+      "day": 1
+    },
+    {
+      "id": "lunar_new_year_eve",
+      "name": "除夕",
+      "type": "lunar",
+      "month": 1,
+      "day": 1,
+      "leapMonth": false,
+      "offsetDays": -1
+    },
+    {
+      "id": "spring_festival",
+      "name": "春节",
+      "type": "lunar",
+      "month": 1,
+      "day": 1,
+      "leapMonth": false
+    },
+    {
+      "id": "qingming",
+      "name": "清明节",
+      "type": "solar_term",
+      "term": "qingming"
+    },
+    {
+      "id": "labour_day",
+      "name": "劳动节",
+      "type": "gregorian",
+      "month": 5,
+      "day": 1
+    },
+    {
+      "id": "dragon_boat",
+      "name": "端午节",
+      "type": "lunar",
+      "month": 5,
+      "day": 5,
+      "leapMonth": false
+    },
+    {
+      "id": "mid_autumn",
+      "name": "中秋节",
+      "type": "lunar",
+      "month": 8,
+      "day": 15,
+      "leapMonth": false
+    },
+    {
+      "id": "national_day",
+      "name": "国庆节",
+      "type": "gregorian",
+      "month": 10,
+      "day": 1
+    },
+    {
+      "id": "lantern",
+      "name": "元宵节",
+      "type": "lunar",
+      "month": 1,
+      "day": 15,
+      "leapMonth": false
+    },
+    {
+      "id": "dragon_head",
+      "name": "龙抬头",
+      "type": "lunar",
+      "month": 2,
+      "day": 2,
+      "leapMonth": false
+    },
+    {
+      "id": "qixi",
+      "name": "七夕节",
+      "type": "lunar",
+      "month": 7,
+      "day": 7,
+      "leapMonth": false
+    },
+    {
+      "id": "double_ninth",
+      "name": "重阳节",
+      "type": "lunar",
+      "month": 9,
+      "day": 9,
+      "leapMonth": false
+    },
+    {
+      "id": "cold_clothes",
+      "name": "寒衣节",
+      "type": "lunar",
+      "month": 10,
+      "day": 1,
+      "leapMonth": false
+    },
+    {
+      "id": "laba",
+      "name": "腊八节",
+      "type": "lunar",
+      "month": 12,
+      "day": 8,
+      "leapMonth": false
+    }
+  ]
+}

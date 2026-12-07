@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 7c22112ee09989b0bf9c636d3995212112445b14aba56e7873cb6d8a6d8fc72f
+// Generated from web/openapi.json; SHA-256: e94021aa15566ca3ae2488f9f61e26d21cb11ff7274347955d30540135eb9d45
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -13128,6 +13128,11 @@ export interface operations {
                                 createdBy: string;
                                 /** Format: uuid */
                                 uploaderId: string | null;
+                                updatedBy: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    displayName: string;
+                                } | null;
                                 /** Format: date-time */
                                 updatedAt: string;
                                 mimeType: string | null;
@@ -29237,6 +29242,11 @@ export interface operations {
                                     createdBy: string;
                                     /** Format: uuid */
                                     uploaderId: string | null;
+                                    updatedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
                                     /** Format: date-time */
                                     updatedAt: string;
                                     mimeType: string | null;
@@ -29326,6 +29336,11 @@ export interface operations {
                                     createdBy: string;
                                     /** Format: uuid */
                                     uploaderId: string | null;
+                                    updatedBy: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        displayName: string;
+                                    } | null;
                                     /** Format: date-time */
                                     updatedAt: string;
                                     mimeType: string | null;
@@ -30855,6 +30870,11 @@ export interface operations {
                                         createdBy: string;
                                         /** Format: uuid */
                                         uploaderId: string | null;
+                                        updatedBy: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            displayName: string;
+                                        } | null;
                                         /** Format: date-time */
                                         updatedAt: string;
                                         mimeType: string | null;
@@ -30944,6 +30964,11 @@ export interface operations {
                                         createdBy: string;
                                         /** Format: uuid */
                                         uploaderId: string | null;
+                                        updatedBy: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            displayName: string;
+                                        } | null;
                                         /** Format: date-time */
                                         updatedAt: string;
                                         mimeType: string | null;

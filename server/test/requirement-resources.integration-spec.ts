@@ -262,6 +262,10 @@ describe('requirement resources, real HTTP/MySQL; storage boundary replaced', ()
     expect(folder.statusCode, folder.body).toBe(200);
     const folderId = resourceMutation.parse(folder.json<unknown>()).node.id;
     const before = await tree(rid);
+    expect(before.items.find((node) => node.id === created.node.id)?.updatedBy).toEqual({
+      id: owner,
+      displayName: 'Resource fixture',
+    });
     const auditBefore = await db.auditLogs.count({ where: { tenantId, objectId: rid } });
     for (const change of [{ name: 'Not allowed' }, { sortOrder: 1 }, { parentId: folderId }]) {
       const response = await app.inject({

@@ -84,6 +84,19 @@ export class RequirementResourcesService {
         },
       });
       const byId = new Map(files.map((f) => [f.id, f]));
+      const editors = await tx.users.findMany({
+        where: {
+          id: {
+            in: [
+              ...new Set(
+                nodes.filter((node) => node.category === category).map((node) => node.updatedBy),
+              ),
+            ],
+          },
+        },
+        select: { id: true, displayName: true },
+      });
+      const editorsById = new Map(editors.map((user) => [user.id, user]));
       return dto.resourceTree.parse({
         canManage: isProjectManager(actor, context) || context.project.leaderId === actor.userId,
         treeVersion: parent.resourceVersion,
@@ -95,6 +108,7 @@ export class RequirementResourcesService {
             const file = n.attachmentId ? byId.get(n.attachmentId) : undefined;
             return {
               ...n,
+              updatedBy: editorsById.get(n.updatedBy) ?? null,
               updatedAt: n.updatedAt.toISOString(),
               uploaderId: file?.uploaderId ?? null,
               prototypeBundle: bundleInfo(file?.prototypeBundle),

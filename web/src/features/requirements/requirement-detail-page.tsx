@@ -945,23 +945,6 @@ function RequirementDetailPageBody() {
               <TestTube2 data-icon="inline-start" />
               测试用例
             </Button>
-            {(!editing || editing === 'title') && (
-              <CopyForAiButton
-                reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
-                successFeedback="button"
-                showInstructionTooltip
-                intent="plan_tasks"
-                label="复制任务拆解指令"
-              />
-            )}
-            {!editing && (
-              <CopyForAiButton
-                reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
-                intent="review_delivery"
-                label="复制交付审查指令"
-                successFeedback="button"
-              />
-            )}
           </>
         }
         timeline={
@@ -1176,12 +1159,14 @@ function RequirementDetailPageBody() {
           <section aria-label="待明确清单" className="space-y-2">
             <div className="flex items-center gap-2">
               <RequirementSectionTitle>待明确清单</RequirementSectionTitle>
-              <CopyForAiButton
-                intent="clarify"
-                reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
-                label="复制给 AI"
-                successFeedback="button"
-              />
+              {Boolean(requirement.clarifications?.length) && (
+                <CopyForAiButton
+                  intent="clarify"
+                  reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
+                  label="AI分析"
+                  successFeedback="button"
+                />
+              )}
             </div>
             {requirement.clarifications?.length ? (
               <ul className="space-y-2 text-sm">

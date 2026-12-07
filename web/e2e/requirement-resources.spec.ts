@@ -13,6 +13,23 @@ function envelope(data: unknown) {
 }
 async function setup(page: Page) {
   await mockApi(page);
+  await page.route('**/projects/*/iterations/names', (route) =>
+    route.fulfill({
+      json: envelope({
+        items: [
+          { id: '00000000-0000-4000-8000-000000000014', name: '迭代一', status: 'in_development' },
+        ],
+      }),
+    }),
+  );
+  await page.route('**/requirements/*/task-summary', (route) =>
+    route.fulfill({
+      json: envelope({
+        counts: { todo: 0, in_progress: 0, blocked: 0, done: 0, cancelled: 0 },
+        dataAsOf: now,
+      }),
+    }),
+  );
   await page.route('**/api/tenants/*/projects/*/requirements/*/resources**', async (route) => {
     const url = new URL(route.request().url());
     const category = url.searchParams.get('category') ?? 'prd';
@@ -82,12 +99,11 @@ async function setup(page: Page) {
   await page.getByLabel('邮箱或用户名', { exact: true }).fill('member');
   await page.getByLabel('密码', { exact: true }).fill('correct-password');
   await page.getByRole('button', { name: '登录', exact: true }).click();
-  await page.getByRole('button', { name: /星河研发团队/ }).click();
-  await expect(page.getByRole('heading', { name: '你好，林沐' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /星河研发团队/ })).toBeVisible();
   await page.goto(`/organizations/${tenantA}/projects/${projectId}/requirements/${requirementId}`);
   await expect(page.getByRole('heading', { name: '统一登录体验' })).toBeVisible();
 }
-test('PRD tree, reading and theme stay usable at three desktop widths', async ({
+test('PRD selector and collapsible outline stay usable at desktop widths', async ({
   page,
 }, testInfo) => {
   await setup(page);
@@ -100,8 +116,24 @@ test('PRD tree, reading and theme stay usable at three desktop widths', async ({
     ).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`prd-${width}.png`), fullPage: true });
   }
-  await page.getByRole('button', { name: '边界说明.md', exact: true }).click();
+  await expect(page.getByRole('complementary', { name: '资料列表' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '上移', exact: true })).toHaveCount(0);
+  const body = page.getByRole('region', { name: 'PRD 文档', exact: true }).locator('.tiptap');
+  const expanded = await body.boundingBox();
+  await page.getByRole('button', { name: '收起大纲' }).click();
+  await expect(page.getByRole('navigation', { name: '文档大纲' })).toBeHidden();
+  const collapsed = await body.boundingBox();
+  if (!expanded || !collapsed) throw new Error('Missing PRD layout bounds');
+  expect(collapsed.width).toBeGreaterThan(expanded.width);
+  await page.getByRole('combobox', { name: '选择 PRD', exact: true }).click();
+  await page.getByRole('combobox', { name: '选择 PRD搜索', exact: true }).fill('边界');
+  await page.getByRole('option', { name: '边界说明.md', exact: true }).click();
   await expect(page).toHaveURL(new RegExp('resourceId=' + otherId));
+  await expect(page.getByRole('button', { name: '展开大纲' })).toBeVisible();
+  await page.getByRole('button', { name: '展开大纲' }).click();
+  await page.getByRole('link', { name: '验收标准', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '验收标准', exact: true })).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('prd-selector-outline.png'), fullPage: true });
 });
 test('HTML preview executes interaction while the parent stays inaccessible', async ({ page }) => {
   await setup(page);

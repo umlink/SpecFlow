@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { RequirementResourcesPanel } from './requirement-resources-panel';
 import * as api from './resource-api';
 import { ApiError } from '@/lib/api/client';
@@ -44,6 +45,7 @@ function node(id = fileA, name = '业务规则.md'): ResourceNode {
     version: 1,
     createdBy: user,
     uploaderId: user,
+    updatedBy: { id: user, displayName: '更新成员' },
     updatedAt: '2026-10-30T00:00:00.000Z',
     mimeType: 'text/markdown',
     sizeBytes: 20,
@@ -64,6 +66,11 @@ function harness(ui: React.ReactNode) {
       </QueryClientProvider>,
     ),
   };
+}
+async function selectPrd(name: string) {
+  const control = userEvent.setup();
+  await control.click(screen.getByLabelText('选择 PRD', { exact: true }));
+  await control.click(await screen.findByRole('option', { name }));
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -325,7 +332,7 @@ describe('requirement document workspace', () => {
     expect(screen.getByRole('button', { name: '上传 PRD' })).toBeDisabled();
   });
   it.each(['other', null])(
-    'disables rename and reorder with uploader %s just like replace and delete',
+    'disables maintenance with uploader %s without restricting document selection',
     async (uploaderId) => {
       vi.mocked(api.getResourceTree).mockResolvedValue({
         treeVersion: 2,
@@ -336,7 +343,7 @@ describe('requirement document workspace', () => {
       });
       harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
       await screen.findByRole('heading', { name: '规则' });
-      for (const name of ['重命名文件', '下移', '替换当前文件', '删除当前文件'])
+      for (const name of ['重命名文件', '替换当前文件', '删除当前文件'])
         expect(screen.getByRole('button', { name })).toBeDisabled();
     },
   );
@@ -349,20 +356,152 @@ describe('requirement document workspace', () => {
       `${fileA}-line-1`,
     );
     expect(container.querySelector('script')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '边界说明.md' }));
+    expect(screen.getByText(/更新成员 ·/)).toBeVisible();
+    expect(container.querySelector('time')).toHaveAttribute('dateTime', '2026-10-30T00:00:00.000Z');
+    await selectPrd('边界说明.md');
     expect(await screen.findByRole('heading', { name: '边界' })).toHaveAttribute(
       'id',
       `${fileB}-line-1`,
     );
     expect(screen.getByText('第二份内容')).toBeInTheDocument();
   });
-  it('renders a flat file list without folder management entries', async () => {
+  it('selects legacy files without exposing a file sidebar or folder management', async () => {
     harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
     await screen.findByRole('heading', { name: '规则' });
     expect(screen.queryByRole('button', { name: '新建目录' })).toBeNull();
     expect(screen.queryByText('归档目录')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '目录内文件.md' }));
+    await selectPrd('目录内文件.md');
     expect(await screen.findByText('第二份内容')).toBeInTheDocument();
+  });
+  it('searches existing files locally and replaces both the outline and the body', async () => {
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    await screen.findByRole('heading', { name: '规则' });
+    const control = userEvent.setup();
+    await control.click(screen.getByLabelText('选择 PRD', { exact: true }));
+    await control.type(screen.getByLabelText('选择 PRD搜索', { exact: true }), '边界');
+    await control.click(await screen.findByRole('option', { name: '边界说明.md' }));
+    expect(await screen.findByRole('heading', { name: '边界' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '边界' })).toHaveAttribute('href', `#${fileB}-line-1`);
+    expect(screen.queryByRole('link', { name: '规则' })).not.toBeInTheDocument();
+    expect(api.getResourceTree).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('complementary', { name: '资料列表' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/完整需求文档/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '上移' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '下移' })).not.toBeInTheDocument();
+  });
+  it('collapses the outline without remounting or refetching the document and preserves the choice on file changes', async () => {
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    const heading = await screen.findByRole('heading', { name: '规则' });
+    const scroll = vi.fn();
+    Object.defineProperty(heading, 'scrollIntoView', { configurable: true, value: scroll });
+    fireEvent.click(screen.getByRole('link', { name: '规则' }));
+    expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    fireEvent.click(screen.getByRole('button', { name: '收起大纲' }));
+    expect(screen.queryByRole('navigation', { name: '文档大纲' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '规则' })).toBe(heading);
+    expect(api.getResourceMarkdown).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '展开大纲' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await selectPrd('边界说明.md');
+    await screen.findByRole('heading', { name: '边界' });
+    expect(screen.getByRole('button', { name: '展开大纲' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '展开大纲' }));
+    expect(screen.getByRole('link', { name: '边界' })).toBeVisible();
+    expect(api.getResourceMarkdown).toHaveBeenCalledTimes(2);
+  });
+  it('opens fullscreen reading and exits with Escape without refetching or duplicating document anchors', async () => {
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    await screen.findByRole('heading', { name: '规则' });
+    fireEvent.click(screen.getByRole('button', { name: '收起大纲' }));
+    fireEvent.click(screen.getByRole('button', { name: '全屏查看 PRD' }));
+    expect(await screen.findByRole('dialog', { name: '业务规则.md' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '展开大纲' })).toBeVisible();
+    expect(document.querySelectorAll(`[id="${fileA}-line-1"]`)).toHaveLength(1);
+    expect(api.getResourceMarkdown).toHaveBeenCalledTimes(1);
+    await userEvent.setup().keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: '规则' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '展开大纲' })).toBeVisible();
+    expect(api.getResourceMarkdown).toHaveBeenCalledTimes(1);
+  });
+  it('scrolls only the active reading viewport back to top', async () => {
+    harness(
+      <ScrollArea viewportProps={{ 'aria-label': '阅读测试视口' }}>
+        <RequirementResourcesPanel scope={scope} category="prd" archived={false} />
+      </ScrollArea>,
+    );
+    await screen.findByRole('heading', { name: '规则' });
+    const viewport = screen.getByLabelText('阅读测试视口');
+    const scrollTo = vi.fn();
+    Object.defineProperties(viewport, {
+      scrollTop: { configurable: true, writable: true, value: 200 },
+      scrollTo: { configurable: true, value: scrollTo },
+    });
+    fireEvent.scroll(viewport);
+    fireEvent.click(await screen.findByRole('button', { name: '回到顶部' }));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    fireEvent.click(screen.getByRole('button', { name: '全屏查看 PRD' }));
+    const dialog = await screen.findByRole('dialog');
+    const fullViewport = dialog.querySelector('[data-slot="scroll-area-viewport"]');
+    if (!(fullViewport instanceof HTMLElement)) throw new Error('Missing fullscreen viewport');
+    const fullScrollTo = vi.fn();
+    Object.defineProperties(fullViewport, {
+      scrollTop: { configurable: true, writable: true, value: 200 },
+      scrollTo: { configurable: true, value: fullScrollTo },
+    });
+    fireEvent.scroll(fullViewport);
+    fireEvent.click(await screen.findByRole('button', { name: '回到顶部' }));
+    expect(fullScrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+  it('shows an explanatory tooltip for the file rename action', async () => {
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    await screen.findByRole('heading', { name: '规则' });
+    await userEvent.setup().hover(screen.getByRole('button', { name: '重命名文件' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('重命名文件，不修改正文');
+  });
+  it('falls back after deleting the selected file and refreshes selector labels with the resource tree', async () => {
+    const { client } = harness(
+      <RequirementResourcesPanel scope={scope} category="prd" archived={false} />,
+    );
+    await screen.findByRole('heading', { name: '规则' });
+    vi.mocked(api.deleteResource).mockResolvedValue(undefined);
+    const next = {
+      treeVersion: 3,
+      prdVersion: 3,
+      canManage: false,
+      previewAvailable: false,
+      items: [node(fileB, '更新名称.md')],
+    };
+    vi.mocked(api.getResourceTree).mockResolvedValue(next);
+    fireEvent.click(screen.getByRole('button', { name: '删除当前文件' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await screen.findByRole('heading', { name: '边界' });
+    expect(screen.getByLabelText('选择 PRD', { exact: true })).toHaveTextContent('更新名称.md');
+    act(() => {
+      client.setQueryData([...resourceKeys(scope), 'tree', 'prd'], {
+        ...next,
+        treeVersion: 4,
+        items: [],
+      });
+    });
+    await waitFor(() => expect(screen.getByLabelText('选择 PRD', { exact: true })).toBeDisabled());
+    expect(screen.getByText('上传 MD 文档后，在此阅读完整 PRD。')).toBeVisible();
+    expect(screen.queryByRole('complementary', { name: 'PRD 章节目录' })).not.toBeInTheDocument();
+  });
+  it('uses the full reading area when Markdown contains no headings', async () => {
+    vi.mocked(api.getResourceMarkdown).mockResolvedValue({
+      resourceId: fileA,
+      contentRevision: 1,
+      sha256: 'hash',
+      markdown: '只有正文',
+      headings: [],
+    });
+    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
+    expect(await screen.findByText('只有正文')).toBeVisible();
+    expect(screen.queryByRole('complementary', { name: 'PRD 章节目录' })).not.toBeInTheDocument();
   });
   it('keeps reading available in archived projects while disabling upload and write actions', async () => {
     harness(<RequirementResourcesPanel scope={scope} category="prd" archived />);
@@ -371,46 +510,63 @@ describe('requirement document workspace', () => {
     expect(screen.getByRole('button', { name: '替换当前文件' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '下载当前文件' })).toBeEnabled();
   });
-  it('keeps legacy files flat but prevents moves across their original directory boundary', async () => {
+  it('switches prototypes from the top selector without a file sidebar or reorder controls', async () => {
     vi.mocked(api.getResourceTree).mockResolvedValue({
       treeVersion: 2,
-      prdVersion: 2,
-      items: [
-        node(),
-        { ...node(fileC, '目录内文件.md'), parentId: legacyFolder, sortOrder: 1 },
-        { ...node(fileB, '边界说明.md'), sortOrder: 2 },
-      ],
+      prdVersion: 0,
       previewAvailable: false,
       canManage: false,
+      items: [
+        { ...node(), category: 'prototype', name: '流程.html' },
+        { ...node(fileB), category: 'prototype', name: '边界.html' },
+      ],
     });
-    harness(<RequirementResourcesPanel scope={scope} category="prd" archived={false} />);
-    await screen.findByRole('heading', { name: '规则' });
-    const fileNames = screen.getByRole('complementary', { name: '资料列表' });
-    expect([...fileNames.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
-      '业务规则.md',
-      '边界说明.md',
-      '目录内文件.md',
-    ]);
-    fireEvent.click(screen.getByRole('button', { name: '边界说明.md' }));
-    expect(screen.getByRole('button', { name: '下移' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: '目录内文件.md' }));
-    expect(screen.getByRole('button', { name: '上移' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '下移' })).toBeDisabled();
-    expect(api.patchResource).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: '业务规则.md' }));
-    vi.mocked(api.patchResource).mockResolvedValue({
-      node: { id: fileA, contentRevision: 1, version: 2 },
-      treeVersion: 3,
-      prdVersion: 2,
-    });
-    fireEvent.click(screen.getByRole('button', { name: '下移' }));
+    vi.mocked(api.downloadResource).mockResolvedValue(undefined);
+    harness(<RequirementResourcesPanel scope={scope} category="prototype" archived={false} />);
+    await screen.findByText('尚未配置独立预览来源，可下载文件查看。');
+    expect(screen.getByText(/更新成员 ·/)).toBeVisible();
+    const control = userEvent.setup();
+    await control.click(screen.getByLabelText('选择交互稿', { exact: true }));
+    await control.click(await screen.findByRole('option', { name: '边界.html' }));
+    expect(screen.getByLabelText('选择交互稿', { exact: true })).toHaveTextContent('边界.html');
+    expect(screen.queryByRole('complementary', { name: '资料列表' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '上移' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '下移' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '下载当前文件' }));
     await waitFor(() =>
-      expect(api.patchResource).toHaveBeenCalledWith(scope, fileA, {
-        version: 1,
-        treeVersion: 2,
-        sortOrder: 2,
-      }),
+      expect(api.downloadResource).toHaveBeenCalledWith(
+        scope,
+        expect.objectContaining({ id: fileB }),
+      ),
     );
+    expect(api.createPreviewTicket).not.toHaveBeenCalled();
+  });
+  it('updates the prototype fullscreen button when entering and leaving native fullscreen', async () => {
+    vi.mocked(api.getResourceTree).mockResolvedValue({
+      treeVersion: 1,
+      prdVersion: 0,
+      canManage: false,
+      previewAvailable: false,
+      items: [{ ...node(), category: 'prototype', name: '交互.html' }],
+    });
+    const { container } = harness(
+      <RequirementResourcesPanel scope={scope} category="prototype" archived={false} />,
+    );
+    await screen.findByRole('button', { name: '全屏查看交互稿' });
+    const reader = container.querySelector('[data-slot="prototype-reader"]');
+    if (!reader) throw new Error('Missing prototype reader');
+    const original = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+    try {
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: reader });
+      fireEvent(document, new Event('fullscreenchange'));
+      expect(screen.getByRole('button', { name: '退出全屏' })).toBeVisible();
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
+      fireEvent(document, new Event('fullscreenchange'));
+      expect(screen.getByRole('button', { name: '全屏查看交互稿' })).toBeVisible();
+    } finally {
+      if (original) Object.defineProperty(document, 'fullscreenElement', original);
+      else Reflect.deleteProperty(document, 'fullscreenElement');
+    }
   });
   it('shows preview configuration limits without embedding uploaded HTML on the app origin', async () => {
     vi.mocked(api.getResourceTree).mockResolvedValue({

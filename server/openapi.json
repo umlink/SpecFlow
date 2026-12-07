@@ -19183,6 +19183,27 @@
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
                               },
+                              "updatedBy": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "displayName": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "displayName"
+                                ],
+                                "additionalProperties": false
+                              },
                               "updatedAt": {
                                 "type": "string",
                                 "format": "date-time",
@@ -19215,6 +19236,7 @@
                               "version",
                               "createdBy",
                               "uploaderId",
+                              "updatedBy",
                               "updatedAt",
                               "mimeType",
                               "sizeBytes"
@@ -52319,6 +52341,27 @@
                                     "format": "uuid",
                                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
                                   },
+                                  "updatedBy": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "displayName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "displayName"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "updatedAt": {
                                     "type": "string",
                                     "format": "date-time",
@@ -52354,6 +52397,7 @@
                                   "version",
                                   "createdBy",
                                   "uploaderId",
+                                  "updatedBy",
                                   "updatedAt",
                                   "mimeType",
                                   "sizeBytes",
@@ -52748,6 +52792,27 @@
                                     "format": "uuid",
                                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
                                   },
+                                  "updatedBy": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                      },
+                                      "displayName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "displayName"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "updatedAt": {
                                     "type": "string",
                                     "format": "date-time",
@@ -52783,6 +52848,7 @@
                                   "version",
                                   "createdBy",
                                   "uploaderId",
+                                  "updatedBy",
                                   "updatedAt",
                                   "mimeType",
                                   "sizeBytes",
@@ -56056,6 +56122,27 @@
                                         "format": "uuid",
                                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
                                       },
+                                      "updatedBy": {
+                                        "type": [
+                                          "object",
+                                          "null"
+                                        ],
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                          },
+                                          "displayName": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "displayName"
+                                        ],
+                                        "additionalProperties": false
+                                      },
                                       "updatedAt": {
                                         "type": "string",
                                         "format": "date-time",
@@ -56091,6 +56178,7 @@
                                       "version",
                                       "createdBy",
                                       "uploaderId",
+                                      "updatedBy",
                                       "updatedAt",
                                       "mimeType",
                                       "sizeBytes",
@@ -56485,6 +56573,27 @@
                                         "format": "uuid",
                                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
                                       },
+                                      "updatedBy": {
+                                        "type": [
+                                          "object",
+                                          "null"
+                                        ],
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$"
+                                          },
+                                          "displayName": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "displayName"
+                                        ],
+                                        "additionalProperties": false
+                                      },
                                       "updatedAt": {
                                         "type": "string",
                                         "format": "date-time",
@@ -56520,6 +56629,7 @@
                                       "version",
                                       "createdBy",
                                       "uploaderId",
+                                      "updatedBy",
                                       "updatedAt",
                                       "mimeType",
                                       "sizeBytes",

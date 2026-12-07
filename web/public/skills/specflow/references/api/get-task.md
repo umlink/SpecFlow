@@ -64,4 +64,4 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 
 任务负责人的 `assignee` 摘要包含成员 ID、显示名和头像地址。关联需求中的资料目录和任务摘要见[需求上下文](get-requirement.md)。
 
-<!-- contract-operation: developerTaskContext; sha256: 16e973de7a1c4c972705b44b8589c9223d61f070d752282a4d7c8356c2c91ca3; source: server/openapi.json; checked: 2026-11-24 -->
+<!-- contract-operation: developerTaskContext; sha256: 45c31323b4599d6ad3a95f9374b8614c383d5ad0b05a9d9c16bc20d303029569; source: server/openapi.json; checked: 2026-12-07 -->

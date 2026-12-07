@@ -58,6 +58,7 @@ export const resourceNode = z.object({
   version,
   createdBy: z.uuidv7(),
   uploaderId: z.uuidv7().nullable(),
+  updatedBy: z.object({ id: z.uuidv7(), displayName: z.string() }).nullable(),
   updatedAt: z.iso.datetime(),
   mimeType: z.string().nullable(),
   sizeBytes: z.number().int().nonnegative().nullable(),

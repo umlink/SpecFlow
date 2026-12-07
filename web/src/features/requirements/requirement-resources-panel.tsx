@@ -10,21 +10,24 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { invalidateTaskPlans } from '@/features/tasks';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import {
   Upload,
   RefreshCw,
   Maximize2,
+  Minimize2,
   Download,
   Trash2,
   Replace,
-  ArrowUp,
-  ArrowDown,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ArrowUpToLine,
 } from 'lucide-react';
 import { EditIcon } from '@/components/common/edit-icon';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Input } from '@/components/ui/input';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import {
@@ -36,7 +39,9 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { MarkdownPreview } from '@/components/business/markdown-preview';
-import { FileIcon } from '@/components/business/file-icon';
+import { RemoteSearchSelect } from '@/components/common/remote-search-select';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { cn } from '@/lib/utils';
 import { useSession } from '@/lib/auth/session';
 import { ApiError, isAbortError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import {
@@ -51,22 +56,146 @@ import {
 import { resourceKeys, resourceTreeQuery, resourceMarkdownQuery } from './resource-queries';
 import type { ResourceScope, ResourceCategory, ResourceNode } from './resource-schemas';
 
-function PrdReader({ scope, node }: { scope: ResourceScope; node: ResourceNode }) {
+const resourceUpdatedAtFormatter = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+function ResourceIconButton({
+  label,
+  hint,
+  children,
+  ...props
+}: ComponentProps<typeof Button> & { label: string; hint?: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        delay={350}
+        render={
+          <Button type="button" variant="ghost" size="icon-sm" {...props} aria-label={label} />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent role="tooltip">{hint ?? label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ResourceSelector({
+  scope,
+  category,
+  files,
+  selected,
+  treeVersion,
+  disabled,
+  onSelect,
+}: {
+  scope: ResourceScope;
+  category: ResourceCategory;
+  files: ResourceNode[];
+  selected?: ResourceNode;
+  treeVersion: number;
+  disabled: boolean;
+  onSelect: (node: Pick<ResourceNode, 'id'>) => void;
+}) {
+  const label = category === 'prd' ? 'PRD' : '交互稿';
+  return (
+    <RemoteSearchSelect
+      label={category === 'prd' ? '选择 PRD' : '选择交互稿'}
+      placeholder={`暂无${label}`}
+      searchPlaceholder={`搜索${label}名称`}
+      queryKey={[...resourceKeys(scope), 'resource-selector', category, treeVersion]}
+      value={selected ? { value: selected.id, label: selected.name } : null}
+      clearable={false}
+      disabled={disabled || files.length === 0}
+      loadOptions={({ search, offset, limit }) => {
+        const filtered = files.filter((file) =>
+          file.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+        );
+        return Promise.resolve({
+          items: filtered
+            .slice(offset, offset + limit)
+            .map((file) => ({ value: file.id, label: file.name })),
+          total: filtered.length,
+        });
+      }}
+      onChange={(option) => {
+        if (option && option.value !== selected?.id) onSelect({ id: option.value });
+      }}
+    />
+  );
+}
+
+function PrdReader({
+  scope,
+  node,
+  outlineOpen,
+  onOutlineChange,
+  fullScreen,
+  onFullScreenChange,
+}: {
+  scope: ResourceScope;
+  node: ResourceNode;
+  outlineOpen: boolean;
+  onOutlineChange: (open: boolean) => void;
+  fullScreen: boolean;
+  onFullScreenChange: (open: boolean) => void;
+}) {
   const query = useQuery(resourceMarkdownQuery(scope, node.id, node.contentRevision));
+  const [readerRoot, setReaderRoot] = useState<HTMLDivElement | null>(null);
+  const outline = useRef<HTMLElement>(null);
+  const fullscreenPopup = useRef<HTMLDivElement>(null);
+  const scrollViewport = useRef<HTMLElement | null>(null);
+  const [outlineHeight, setOutlineHeight] = useState<number | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  useEffect(() => {
+    const root = readerRoot;
+    const viewport = root?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
+    if (!root || !viewport) return;
+    const directory = outline.current;
+    scrollViewport.current = viewport;
+    const update = () => {
+      setShowScrollTop(viewport.scrollTop > 160);
+      if (viewport.clientHeight <= 0) return;
+      const top = Math.max(
+        16,
+        (directory ?? root).getBoundingClientRect().top - viewport.getBoundingClientRect().top,
+      );
+      setOutlineHeight(Math.max(0, viewport.clientHeight - top - 16));
+    };
+    update();
+    viewport.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    observer?.observe(viewport);
+    return () => {
+      viewport.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+      scrollViewport.current = null;
+    };
+  }, [readerRoot, fullScreen]);
+
   const [params] = useSearchParams();
   const anchor = params.get('heading');
   useEffect(() => {
     if (query.data && anchor)
       document.getElementById(`${node.id}-${anchor}`)?.scrollIntoView({ block: 'start' });
   }, [query.data, node.id, anchor]);
+  let content: ReactNode;
   if (query.isPending)
-    return (
+    content = (
       <p role="status" className="p-6 text-sm text-muted-foreground">
         正在读取 PRD…
       </p>
     );
-  if (query.isError)
-    return (
+  else if (query.isError)
+    content = (
       <>
         <FeedbackDialog title="读取 PRD 失败" message="读取失败，请重试。" eventKey={query.error} />
         <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
@@ -74,51 +203,155 @@ function PrdReader({ scope, node }: { scope: ResourceScope; node: ResourceNode }
         </Button>
       </>
     );
-  return (
-    <div className="flex flex-col gap-5 py-5">
-      {query.data.headings.length > 0 && (
-        <details className="border-b pb-3">
-          <summary className="cursor-pointer text-xs text-muted-foreground">
-            文档大纲 · {query.data.headings.length} 个章节
-          </summary>
-          <nav aria-label="文档大纲" className="mt-2 flex flex-col gap-1">
-            {query.data.headings.map((h) => (
-              <a
-                key={h.id}
-                className="py-1 text-sm text-muted-foreground hover:text-foreground"
-                style={{ paddingLeft: (h.level - 1) * 12 }}
-                href={`#${node.id}-${h.id}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  document.getElementById(`${node.id}-${h.id}`)?.scrollIntoView({ block: 'start' });
-                }}
+  else {
+    const hasOutline = query.data.headings.length > 0;
+    content = (
+      <div
+        ref={setReaderRoot}
+        className={cn(
+          'grid min-w-0 items-start gap-5 py-5',
+          fullScreen && 'mx-auto w-full max-w-[1240px] px-4 py-4 sm:px-6',
+          hasOutline && outlineOpen && 'lg:grid-cols-[220px_minmax(0,1fr)]',
+          hasOutline && !outlineOpen && 'lg:grid-cols-[2rem_minmax(0,1fr)]',
+        )}
+      >
+        {hasOutline && (
+          <aside
+            ref={outline}
+            aria-label="PRD 章节目录"
+            style={outlineOpen && outlineHeight !== null ? { height: outlineHeight } : undefined}
+            className="sticky top-4 flex min-h-0 min-w-0 self-start flex-col border-b pb-3 lg:border-r lg:border-b-0"
+          >
+            <div
+              className={cn('mb-2 flex items-center justify-between gap-2', outlineOpen && 'pr-3')}
+            >
+              {outlineOpen && (
+                <span className="text-xs font-medium text-muted-foreground">文档大纲</span>
+              )}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={outlineOpen ? '收起大纲' : '展开大纲'}
+                aria-expanded={outlineOpen}
+                aria-controls={`${node.id}-outline`}
+                onClick={() => onOutlineChange(!outlineOpen)}
               >
-                {h.title}
-              </a>
-            ))}
-          </nav>
-        </details>
-      )}
-      <MarkdownPreview source={query.data.markdown} headingPrefix={node.id} />
-      <p className="text-xs text-muted-foreground">
-        相对路径图片不会随 MD 自动上传；系统内图片按原权限读取，外链图片不自动加载。
-      </p>
-    </div>
+                {outlineOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+              </Button>
+            </div>
+            <ScrollArea
+              hidden={!outlineOpen}
+              className={cn('min-h-0 w-full flex-1', !outlineOpen && 'hidden')}
+              contentClassName="p-1 pr-3"
+            >
+              <nav id={`${node.id}-outline`} aria-label="文档大纲" className="flex flex-col gap-1">
+                {query.data.headings.map((h) => (
+                  <a
+                    key={h.id}
+                    className="py-1 text-sm text-muted-foreground break-words hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                    style={{ paddingLeft: (h.level - 1) * 12 }}
+                    href={`#${node.id}-${h.id}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      document
+                        .getElementById(`${node.id}-${h.id}`)
+                        ?.scrollIntoView({ block: 'start' });
+                    }}
+                  >
+                    {h.title}
+                  </a>
+                ))}
+              </nav>
+            </ScrollArea>
+          </aside>
+        )}
+        <div className={cn('min-w-0', fullScreen && 'mx-auto w-full max-w-[960px]')}>
+          <MarkdownPreview source={query.data.markdown} headingPrefix={node.id} />
+          <p className="mt-5 text-xs text-muted-foreground">
+            相对路径图片不会随 MD 自动上传；系统内图片按原权限读取，外链图片不自动加载。
+          </p>
+        </div>
+        {showScrollTop && (
+          <ResourceIconButton
+            label="回到顶部"
+            hint="一键回到顶部"
+            className={cn(
+              'fixed right-6 bottom-6 z-40 size-9 border bg-background shadow-sm',
+              fullScreen && 'right-8 bottom-8 z-50',
+            )}
+            onClick={() => scrollViewport.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+          >
+            <ArrowUpToLine />
+          </ResourceIconButton>
+        )}
+      </div>
+    );
+  }
+  if (!fullScreen) return content;
+  return (
+    <Dialog open onOpenChange={onFullScreenChange}>
+      <DialogContent
+        ref={fullscreenPopup}
+        initialFocus={fullscreenPopup}
+        scrollable={false}
+        showCloseButton={false}
+        className="top-4 left-4 flex h-[calc(100dvh-2rem)] max-h-none w-[calc(100vw-2rem)] max-w-none translate-x-0 translate-y-0 flex-col gap-0 p-0 sm:max-w-none"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b p-4">
+          <DialogHeader className="min-w-0 pr-0">
+            <DialogTitle className="truncate text-sm">{node.name}</DialogTitle>
+          </DialogHeader>
+          <ResourceIconButton
+            label="退出全屏"
+            className="size-8 [&_svg]:size-5"
+            hint="退出全屏阅读（Esc）"
+            onClick={() => onFullScreenChange(false)}
+          >
+            <Minimize2 />
+          </ResourceIconButton>
+        </div>
+        <ScrollArea className="min-h-0 flex-1" scrollbarVisibility="scroll">
+          {content}
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
   );
 }
+
 function PrototypeReader({
   scope,
   node,
   available,
+  renderToolbar,
 }: {
   scope: ResourceScope;
   node: ResourceNode;
   available: boolean;
+  renderToolbar: (actions?: ReactNode) => ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null),
     form = useRef<HTMLFormElement>(null),
     frame = useRef<HTMLIFrameElement>(null);
   const session = useSession();
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState('');
+  useEffect(() => {
+    const element = container.current;
+    const updateFullscreen = () =>
+      setFullscreen(element !== null && document.fullscreenElement === element);
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, [session.status]);
+  async function toggleFullscreen() {
+    setFullscreenError('');
+    try {
+      if (document.fullscreenElement === container.current) await document.exitFullscreen();
+      else await container.current?.requestFullscreen();
+    } catch {
+      setFullscreenError('无法切换全屏，请重试。');
+    }
+  }
+
   const submitted = useRef<string | null>(null);
   const bundle = node.prototypeBundle;
   const [entryChoice, setEntryChoice] = useState<{
@@ -150,7 +383,8 @@ function PrototypeReader({
   });
   const ticket = previewQuery.data,
     busy = previewQuery.isFetching;
-  const error = previewQuery.isError ? '预览加载失败，请刷新重试。' : '';
+  const previewError = previewQuery.isError ? '预览加载失败，请刷新重试。' : '';
+  const error = fullscreenError || previewError;
   useEffect(() => {
     if (ticket && submitted.current !== ticket.ticket) {
       submitted.current = ticket.ticket;
@@ -167,12 +401,16 @@ function PrototypeReader({
   if (session.status !== 'authenticated')
     return <p className="p-6 text-sm text-muted-foreground">登录后可预览交互稿。</p>;
   return (
-    <div ref={container} className="flex min-h-[560px] flex-col bg-background">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b py-3">
-        <span className="text-xs text-muted-foreground">
-          {bundle ? '静态包隔离预览' : 'HTML 隔离预览'}
-        </span>
-        <div className="flex flex-wrap gap-2">
+    <div
+      ref={container}
+      data-slot="prototype-reader"
+      className={cn(
+        'flex min-h-[560px] flex-col bg-background',
+        fullscreen && 'h-dvh min-h-0 overflow-hidden p-4',
+      )}
+    >
+      {renderToolbar(
+        <>
           {bundle && (
             <Select
               value={entryPath ?? null}
@@ -204,20 +442,24 @@ function PrototypeReader({
             <RefreshCw data-icon="inline-start" />
             {ticket ? '刷新预览' : '打开预览'}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="全屏查看交互稿"
-            onClick={() => void container.current?.requestFullscreen()}
+          <ResourceIconButton
+            label={fullscreen ? '退出全屏' : '全屏查看交互稿'}
+            hint={fullscreen ? '退出全屏（Esc）' : '全屏查看交互稿'}
+            className={fullscreen ? 'size-8 [&_svg]:size-5' : undefined}
+            onClick={() => void toggleFullscreen()}
           >
-            <Maximize2 />
-          </Button>
-        </div>
-      </div>
+            {fullscreen ? <Minimize2 /> : <Maximize2 />}
+          </ResourceIconButton>
+        </>,
+      )}
       {!available && (
         <p className="p-6 text-sm text-muted-foreground">尚未配置独立预览来源，可下载文件查看。</p>
       )}
-      <FeedbackDialog message={error} eventKey={previewQuery.error} />
+      <FeedbackDialog
+        message={error}
+        eventKey={fullscreenError || previewQuery.error}
+        onClose={() => setFullscreenError('')}
+      />
       {ticket && (
         <>
           <form
@@ -236,7 +478,10 @@ function PrototypeReader({
             title={`交互稿：${node.name}`}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
-            className="min-h-[560px] w-full flex-1 border-0 bg-white"
+            className={cn(
+              'w-full flex-1 border-0 bg-white',
+              fullscreen ? 'min-h-0' : 'min-h-[560px]',
+            )}
           />
         </>
       )}
@@ -276,6 +521,8 @@ export function RequirementResourcesPanel({
     [replace, setReplace] = useState<ResourceNode | null>(null);
   const [dialogError, setDialogError] = useState('');
   const [unknownResult, setUnknownResult] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [readerFullScreen, setReaderFullScreen] = useState(false);
 
   const [conflict, setConflict] = useState(false);
   const [missingTarget, setUnavailable] = useState(false);
@@ -349,8 +596,7 @@ export function RequirementResourcesPanel({
     setDialogError('');
     candidate.current = null;
   }
-  // Keep a flat list, but keep legacy siblings adjacent: the server only reorders
-  // within the original parent. Stable sorting preserves server order per parent.
+  // Preserve the existing order, including files from legacy folders.
   const files = (query.data?.items ?? [])
       .filter((n) => n.nodeType === 'file')
       .sort((a, b) => (a.parentId ?? '').localeCompare(b.parentId ?? '')),
@@ -562,6 +808,119 @@ export function RequirementResourcesPanel({
     const author = current.nodeType === 'file' ? current.uploaderId : current.createdBy;
     return query.data.canManage || author === session.user.id;
   };
+  const fileActions = selected ? (
+    <div className="flex gap-1">
+      <ResourceIconButton
+        label="下载当前文件"
+        hint="下载当前文件"
+        onClick={() => {
+          void downloadResource(scope, selected).catch((cause: unknown) => {
+            if (isAbortError(cause)) return;
+            terminal(cause);
+            setError(cause instanceof Error ? cause.message : '下载失败，请重试。');
+          });
+        }}
+      >
+        <Download />
+      </ResourceIconButton>
+      <ResourceIconButton
+        label="重命名文件"
+        hint="重命名文件，不修改正文"
+        disabled={!canManage(selected) || mutation.isPending}
+        onClick={() => {
+          if (!canManage(selected)) return;
+          resetRecovery();
+          setEdit({ node: selected, treeVersion: query.data.treeVersion });
+          setName(selected.name);
+        }}
+      >
+        <EditIcon />
+      </ResourceIconButton>
+      <ResourceIconButton
+        label="替换当前文件"
+        hint="上传新文件替换当前内容"
+        disabled={!canManage(selected) || mutation.isPending}
+        onClick={() => {
+          setReplace(selected);
+          setTimeout(() => input.current?.click(), 0);
+        }}
+      >
+        <Replace />
+      </ResourceIconButton>
+      <ResourceIconButton
+        label="删除当前文件"
+        hint="删除当前文件，不可恢复"
+        disabled={!canManage(selected) || mutation.isPending}
+        onClick={() => {
+          if (!canManage(selected)) return;
+          resetRecovery();
+          setConfirmDelete({ node: selected, treeVersion: query.data.treeVersion });
+        }}
+      >
+        <Trash2 />
+      </ResourceIconButton>
+      {category === 'prd' && (
+        <ResourceIconButton
+          label="全屏查看 PRD"
+          hint="全屏阅读 PRD，按 Esc 返回"
+          onClick={() => setReaderFullScreen(true)}
+        >
+          <Maximize2 />
+        </ResourceIconButton>
+      )}
+    </div>
+  ) : null;
+  const currentTreeVersion = query.data.treeVersion;
+  function renderToolbar(previewActions?: ReactNode) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+          <ResourceSelector
+            scope={scope}
+            category={category}
+            files={files}
+            selected={selected}
+            treeVersion={currentTreeVersion}
+            disabled={query.isError || queryUnavailable || treePending || mutation.isPending}
+            onSelect={choose}
+          />
+          {selected && (
+            <span className="min-w-0 text-xs text-muted-foreground break-words">
+              {selected.updatedBy?.displayName ?? '未知用户'} ·{' '}
+              <time dateTime={selected.updatedAt}>
+                {resourceUpdatedAtFormatter.format(new Date(selected.updatedAt))}
+              </time>{' '}
+              · 修订 {selected.contentRevision} · {Math.ceil((selected.sizeBytes ?? 0) / 1024)} KB
+            </span>
+          )}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={
+              archived ||
+              readOnly ||
+              queryUnavailable ||
+              query.isError ||
+              treePending ||
+              mountBlocked ||
+              mutation.isPending
+            }
+            onClick={() => {
+              setReplace(null);
+              input.current?.click();
+            }}
+          >
+            <Upload data-icon="inline-start" />
+            上传{category === 'prd' ? ' PRD' : '交互稿'}
+          </Button>
+          {fileActions}
+          {previewActions}
+        </div>
+      </div>
+    );
+  }
   return (
     <section
       aria-label={category === 'prd' ? 'PRD 文档' : '需求交互稿'}
@@ -623,175 +982,32 @@ export function RequirementResourcesPanel({
           重新加载资料
         </Button>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {category === 'prd'
-            ? '完整需求文档，选择文件阅读与定位章节'
-            : 'HTML 或 ZIP 静态包；ZIP 保留相对路径依赖'}{' '}
-          · {files.length} 份
-        </p>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={
-              archived ||
-              readOnly ||
-              queryUnavailable ||
-              query.isError ||
-              treePending ||
-              mountBlocked ||
-              mutation.isPending
-            }
-            onClick={() => {
-              setReplace(null);
-              input.current?.click();
-            }}
-          >
-            <Upload data-icon="inline-start" />
-            上传{category === 'prd' ? ' PRD' : '交互稿'}
-          </Button>
-          <input
-            ref={input}
-            type="file"
-            accept={category === 'prd' ? '.md' : '.html,.zip'}
-            multiple={!replace}
-            hidden
-            onChange={(event) => {
-              const files = Array.from(event.target.files ?? []);
-              event.target.value = '';
-              if (files.length) run(() => uploaded(files));
-            }}
-          />
-        </div>
-      </div>
-      <div className="grid min-h-[600px] min-w-0 gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside
-          aria-label="资料列表"
-          className="min-w-0 border-b pb-4 lg:border-r lg:border-b-0 lg:pr-5"
-        >
-          <ul className="space-y-1">
-            {files.map((node) => (
-              <li key={node.id}>
-                <button
-                  type="button"
-                  aria-current={selected?.id === node.id ? 'page' : undefined}
-                  className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted ${selected?.id === node.id ? 'bg-muted font-medium' : ''}`}
-                  onClick={() => choose(node)}
-                >
-                  <FileIcon name={node.name} />
-                  <span className="truncate">{node.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {files.length === 0 && (
-            <p className="px-2 py-5 text-xs text-muted-foreground">暂无资料，上传文件开始整理。</p>
-          )}
-        </aside>
+      {(category === 'prd' || !selected) && renderToolbar()}
+      <input
+        ref={input}
+        type="file"
+        accept={category === 'prd' ? '.md' : '.html,.zip'}
+        multiple={!replace}
+        hidden
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = '';
+          if (files.length) run(() => uploaded(files));
+        }}
+      />
+      <div className="min-h-[600px] min-w-0">
         <div className="min-w-0">
           {selected ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-medium">{selected.name}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    修订 {selected.contentRevision} · {Math.ceil((selected.sizeBytes ?? 0) / 1024)}{' '}
-                    KB
-                  </p>
-                </div>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="下载当前文件"
-                    onClick={() => {
-                      void downloadResource(scope, selected).catch((cause: unknown) => {
-                        if (isAbortError(cause)) return;
-                        terminal(cause);
-                        setError(cause instanceof Error ? cause.message : '下载失败，请重试。');
-                      });
-                    }}
-                  >
-                    <Download />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="重命名文件"
-                    disabled={!canManage(selected) || mutation.isPending}
-                    onClick={() => {
-                      if (!canManage(selected)) return;
-                      resetRecovery();
-                      setEdit({ node: selected, treeVersion: query.data.treeVersion });
-                      setName(selected.name);
-                    }}
-                  >
-                    <EditIcon />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="替换当前文件"
-                    disabled={!canManage(selected) || mutation.isPending}
-                    onClick={() => {
-                      setReplace(selected);
-                      setTimeout(() => input.current?.click(), 0);
-                    }}
-                  >
-                    <Replace />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="删除当前文件"
-                    disabled={!canManage(selected) || mutation.isPending}
-                    onClick={() => {
-                      if (!canManage(selected)) return;
-                      resetRecovery();
-                      setConfirmDelete({ node: selected, treeVersion: query.data.treeVersion });
-                    }}
-                  >
-                    <Trash2 />
-                  </Button>
-                  {[
-                    { direction: -1, Icon: ArrowUp, label: '上移' },
-                    { direction: 1, Icon: ArrowDown, label: '下移' },
-                  ].map(({ direction, Icon, label }) => {
-                    const siblings = files;
-                    const index = siblings.findIndex((n) => n.id === selected.id);
-                    const target = siblings[index + direction];
-                    const sibling = target?.parentId === selected.parentId ? target : undefined;
-                    return (
-                      <Button
-                        key={label}
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={label}
-                        title={target && !sibling ? '仅支持在原目录内调整顺序' : label}
-                        disabled={!canManage(selected) || mutation.isPending || !sibling}
-                        onClick={() => {
-                          if (sibling && canManage(selected))
-                            run(() =>
-                              patchResource(scope, selected.id, {
-                                version: selected.version,
-                                treeVersion: query.data.treeVersion,
-                                sortOrder: sibling.sortOrder,
-                              }),
-                            );
-                        }}
-                      >
-                        <Icon />
-                      </Button>
-                    );
-                  })}
-                </div>
-              </div>
               {category === 'prd' ? (
                 <PrdReader
                   key={`${selected.id}-${selected.contentRevision}`}
                   scope={scope}
                   node={selected}
+                  outlineOpen={outlineOpen}
+                  onOutlineChange={setOutlineOpen}
+                  fullScreen={readerFullScreen}
+                  onFullScreenChange={setReaderFullScreen}
                 />
               ) : (
                 <PrototypeReader
@@ -799,6 +1015,7 @@ export function RequirementResourcesPanel({
                   scope={scope}
                   node={selected}
                   available={query.data.previewAvailable}
+                  renderToolbar={renderToolbar}
                 />
               )}
             </>

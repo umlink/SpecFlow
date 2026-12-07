@@ -171,7 +171,7 @@ export function DocumentCommentsCard({
             {comments.map((comment) => (
               <li key={comment.id} className="group/comment flex flex-col gap-2 py-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-medium">{comment.author.displayName}</span>
+                  <span className="font-bold">{comment.author.displayName}</span>
                   <time dateTime={comment.createdAt} className="text-xs text-muted-foreground">
                     {new Intl.DateTimeFormat('zh-CN', {
                       month: 'short',
@@ -199,11 +199,13 @@ export function DocumentCommentsCard({
                     </span>
                   )}
                 </div>
-                {comment.bodyMd.trim() ? (
-                  <MarkdownPreview source={comment.bodyMd} />
-                ) : (
-                  <Badge variant="secondary">仅附件</Badge>
-                )}
+                <div className="min-w-0 rounded-lg bg-muted/30 px-3 py-2.5">
+                  {comment.bodyMd.trim() ? (
+                    <MarkdownPreview source={comment.bodyMd} />
+                  ) : (
+                    <Badge variant="secondary">仅附件</Badge>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

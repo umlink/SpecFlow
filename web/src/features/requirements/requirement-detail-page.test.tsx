@@ -298,7 +298,7 @@ it('blocks abandoning a pending comment, retains a failed draft, and unlocks aft
 });
 
 describe('requirement detail page', () => {
-  it('groups the test cases and task copy beside the tabs and moves history into the final tab', async () => {
+  it('keeps only test cases beside the tabs and moves history into the final tab', async () => {
     const { router } = harness();
     await screen.findByText('统一登录体验');
     const nav = screen.getByRole('navigation', { name: '需求内容' });
@@ -312,14 +312,15 @@ describe('requirement detail page', () => {
     expect(screen.queryByText('暂无状态变化记录。')).not.toBeVisible();
     const row = nav.parentElement;
     expect(row).toContainElement(screen.getByRole('button', { name: '测试用例' }));
-    expect(row).toContainElement(screen.getByRole('button', { name: '复制任务拆解指令' }));
+    expect(screen.queryByRole('button', { name: '复制任务拆解指令' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '复制交付审查指令' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '当前需求测试用例' })).not.toBeInTheDocument();
     fireEvent.click(within(nav).getByRole('button', { name: '状态时间线' }));
     await screen.findByText('暂无状态变化记录。');
     expect(router.state.location.search).toBe('?tab=timeline');
     expect(screen.getByText('暂无状态变化记录。')).toBeVisible();
     expect(screen.getByText('需求概述')).not.toBeVisible();
-    expect(screen.getByRole('button', { name: '复制任务拆解指令' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '复制任务拆解指令' })).not.toBeInTheDocument();
     fireEvent.click(within(nav).getByRole('button', { name: '概览' }));
     expect(screen.getByText('需求概述')).toBeVisible();
     expect(screen.getByText('暂无状态变化记录。')).not.toBeVisible();

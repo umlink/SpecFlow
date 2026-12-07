@@ -28,6 +28,7 @@ export const resourceNodeSchema = z.object({
   version,
   createdBy: z.uuid(),
   uploaderId: z.uuid().nullable(),
+  updatedBy: z.object({ id: z.uuid(), displayName: z.string() }).nullable(),
   updatedAt: z.string(),
   mimeType: z.string().nullable(),
   sizeBytes: z.number().nullable(),

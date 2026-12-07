@@ -209,7 +209,7 @@ function PrdReader({
       <div
         ref={setReaderRoot}
         className={cn(
-          'grid min-w-0 items-start gap-5 py-5',
+          'grid min-w-0 items-start gap-5 pb-4',
           fullScreen && 'mx-auto w-full max-w-[1240px] px-4 py-4 sm:px-6',
           hasOutline && outlineOpen && 'lg:grid-cols-[220px_minmax(0,1fr)]',
           hasOutline && !outlineOpen && 'lg:grid-cols-[2rem_minmax(0,1fr)]',
@@ -405,7 +405,7 @@ function PrototypeReader({
       ref={container}
       data-slot="prototype-reader"
       className={cn(
-        'flex min-h-[560px] flex-col bg-background',
+        'flex min-h-[560px] flex-col gap-4 bg-background',
         fullscreen && 'h-dvh min-h-0 overflow-hidden p-4',
       )}
     >
@@ -924,7 +924,7 @@ export function RequirementResourcesPanel({
   return (
     <section
       aria-label={category === 'prd' ? 'PRD 文档' : '需求交互稿'}
-      className="min-w-0 space-y-3"
+      className="min-w-0 space-y-4"
     >
       <FeedbackDialog
         type={unknownResult ? 'warning' : 'error'}

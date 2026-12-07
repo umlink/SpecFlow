@@ -949,7 +949,7 @@ function RequirementDetailPageBody() {
         }
         timeline={
           <div className="flex min-w-0 flex-col gap-6">
-            <Card variant="section">
+            <Card variant="section" className="pt-0">
               <CardHeader>
                 <CardTitle>状态时间线</CardTitle>
                 <CardDescription>最近 20 条状态变化。</CardDescription>
@@ -1044,7 +1044,7 @@ function RequirementDetailPageBody() {
         }
       >
         <div className="flex min-w-0 flex-col gap-6">
-          <Card variant="section">
+          <Card variant="section" className="pt-0">
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1">

@@ -524,19 +524,12 @@ function ScopedDetail({
                 新建缺陷
               </Button>
               {!readonly && query.data.state === 'active' && (
-                <>
-                  <CopyForAiButton
-                    reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
-                    label="复制正式测试"
-                    successFeedback="button"
-                  />
-                  <CopyForAiButton
-                    reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
-                    intent="smoke_test"
-                    label="复制冒烟自测"
-                    successFeedback="button"
-                  />
-                </>
+                <CopyForAiButton
+                  reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
+                  intent="smoke_test"
+                  label="AI自测"
+                  successFeedback="button"
+                />
               )}
             </>
           )}

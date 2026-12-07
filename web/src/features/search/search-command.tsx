@@ -72,7 +72,7 @@ export function SearchCommand({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent
         scrollable={false}
-        className="top-[33dvh] flex h-[min(28rem,calc(67dvh-1rem))] w-[calc(100%-2rem)] max-w-3xl translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+        className="top-[12dvh] flex h-[min(28rem,calc(88dvh-1rem))] w-[calc(100%-2rem)] max-w-3xl translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">全局搜索</DialogTitle>

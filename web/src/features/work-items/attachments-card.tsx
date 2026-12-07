@@ -260,6 +260,12 @@ export function DocumentAttachmentsCard({
     (item) => item.referenceType === 'mount' && !mountChanges.removed.includes(item.id),
   );
   const tableLayout = documentType === 'task';
+  const compactRequirement = documentType === 'requirement' && variant === 'section';
+  const actionIcons = iconActions || compactRequirement;
+  const defaultRemoveLabel = iconActions ? '移除' : '移除挂载';
+  const sectionClassName = compactRequirement
+    ? 'gap-3 rounded-none border-b bg-transparent py-0 ring-0'
+    : 'gap-3 rounded-none border-b bg-transparent py-0 pb-4 ring-0';
   function fileCell(item: DocumentAttachment) {
     return (
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -281,7 +287,7 @@ export function DocumentAttachmentsCard({
   function actionsCell(item: DocumentAttachment) {
     return (
       <span className="flex shrink-0 gap-1">
-        {!iconActions && item.mimeType.startsWith('image/') && (
+        {!actionIcons && item.mimeType.startsWith('image/') && (
           <Button
             type="button"
             variant="ghost"
@@ -293,20 +299,21 @@ export function DocumentAttachmentsCard({
             {copiedId === item.id ? '已复制' : '复制引用'}
           </Button>
         )}
-        {(item.mimeType.startsWith('image/') || item.mimeType === 'application/pdf') && (
-          <AttachmentAction
-            label="预览"
-            iconOnly={iconActions}
-            aria-label={`预览 ${item.originalName}`}
-            disabled={previewBusy}
-            onClick={() => void onPreview(item)}
-          >
-            <Eye />
-          </AttachmentAction>
-        )}
+        {!compactRequirement &&
+          (item.mimeType.startsWith('image/') || item.mimeType === 'application/pdf') && (
+            <AttachmentAction
+              label="预览"
+              iconOnly={actionIcons}
+              aria-label={`预览 ${item.originalName}`}
+              disabled={previewBusy}
+              onClick={() => void onPreview(item)}
+            >
+              <Eye />
+            </AttachmentAction>
+          )}
         <AttachmentAction
           label="下载"
-          iconOnly={iconActions}
+          iconOnly={actionIcons}
           aria-label={`下载 ${item.originalName}`}
           disabled={download.isPending}
           onClick={() => void onDownload({ id: item.id, name: item.originalName })}
@@ -314,10 +321,12 @@ export function DocumentAttachmentsCard({
           <Download />
         </AttachmentAction>
         <AttachmentAction
-          label={iconActions ? '移除' : '移除挂载'}
-          iconOnly={iconActions}
+          label={compactRequirement ? '删除' : defaultRemoveLabel}
+          iconOnly={actionIcons}
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          aria-label={`移除 ${item.originalName} 的挂载`}
+          aria-label={
+            compactRequirement ? `删除 ${item.originalName}` : `移除 ${item.originalName} 的挂载`
+          }
           disabled={disabled || busy}
           onClick={() => {
             setError(null);
@@ -350,26 +359,34 @@ export function DocumentAttachmentsCard({
       cell: DataTableValue,
     },
   ];
+  let removeMessage: string | null = null;
+  if (removeTarget) {
+    removeMessage = compactRequirement
+      ? `从本${entityLabel}删除附件 ${removeTarget.originalName}？其他位置对该文件的引用不受影响。`
+      : `从本${entityLabel}移除 ${removeTarget.originalName}？其他正文引用仍会保留；没有引用的文件将自动清理。`;
+  }
   return (
-    <Card
-      className={
-        variant === 'section'
-          ? 'gap-3 rounded-none border-b bg-transparent py-0 pb-4 ring-0'
-          : undefined
-      }
-    >
+    <Card className={variant === 'section' ? sectionClassName : undefined}>
       <CardHeader className={variant === 'section' ? 'px-0' : undefined}>
         <div
-          className={`flex flex-wrap justify-between gap-3 ${tableLayout ? 'items-center' : 'items-start'}`}
+          className={`flex flex-wrap justify-between gap-3 ${tableLayout || compactRequirement ? 'items-center' : 'items-start'}`}
         >
           <div className="min-w-0">
-            <CardTitle className={variant === 'section' ? 'text-sm font-bold' : undefined}>
-              附件
-            </CardTitle>
+            {!compactRequirement && (
+              <CardTitle className={variant === 'section' ? 'text-sm font-bold' : undefined}>
+                附件
+              </CardTitle>
+            )}
             {!hideHints && (
               <CardDescription>
-                单个文件不超过 20MB；上传后立即挂载到本{entityLabel}
-                。图片可「复制引用」后粘贴到描述中，保存即内嵌显示。
+                {compactRequirement ? (
+                  '单个文件不超过 20MB。'
+                ) : (
+                  <>
+                    单个文件不超过 20MB；上传后立即挂载到本{entityLabel}
+                    。图片可「复制引用」后粘贴到描述中，保存即内嵌显示。
+                  </>
+                )}
               </CardDescription>
             )}
           </div>
@@ -471,7 +488,7 @@ export function DocumentAttachmentsCard({
                     className="flex flex-wrap items-center gap-3 py-2.5 text-sm"
                   >
                     {fileCell(item)}
-                    <Badge variant="outline">普通附件</Badge>
+                    {!compactRequirement && <Badge variant="outline">普通附件</Badge>}
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                       {formatSize(item.sizeBytes)}
                     </span>
@@ -486,12 +503,9 @@ export function DocumentAttachmentsCard({
       </CardContent>
       <FeedbackDialog
         type="confirm"
-        title="移除附件挂载"
-        message={
-          removeTarget
-            ? `从本${entityLabel}移除 ${removeTarget.originalName}？其他正文引用仍会保留；没有引用的文件将自动清理。`
-            : null
-        }
+        title={compactRequirement ? '删除附件' : '移除附件挂载'}
+        confirmLabel={compactRequirement ? '删除' : undefined}
+        message={removeMessage}
         destructive
         pending={remove.isPending}
         confirmLabel="确认移除"

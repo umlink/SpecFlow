@@ -28,7 +28,7 @@
 | [读取缺陷上下文](get-defect.md)                     | `/api/developer/defects/context`                      | 只读           |
 | [更新本人缺陷处理状态](update-defect-state.md)      | `/api/developer/defects/state`                        | 幂等业务写入   |
 | [报告缺陷修复与检查证据](report-defect-fix.md)      | `/api/developer/defects/fix`                          | 幂等业务写入   |
-| [确认后批量导入增量任务](import-tasks.md)           | `/api/developer/requirements/tasks`                   | 幂等业务写入   |
+| [批量导入增量任务](import-tasks.md)           | `/api/developer/requirements/tasks`                   | 幂等业务写入   |
 | [更新选定本人任务状态](update-task-state.md)        | `/api/developer/tasks/state`                          | 幂等业务写入   |
 | [读取任务独立技术方案](get-technical-plan.md)       | `/api/developer/tasks/technical-plan/query`           | 只读           |
 | [保存本人任务技术方案](save-technical-plan.md)      | `/api/developer/tasks/technical-plan`                 | 幂等业务写入   |

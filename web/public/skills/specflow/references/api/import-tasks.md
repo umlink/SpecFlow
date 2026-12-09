@@ -1,4 +1,4 @@
-# 确认后批量导入增量任务
+# 批量导入增量任务
 
 - 方法与路径：`POST /api/developer/requirements/tasks`
 - operationId：`developerCreateRequirementTasks`
@@ -36,12 +36,12 @@
 | sourceVersion               | 同一次完整 get-requirement 读取的 data.requirement.version；跨页保持一致。                  |
 | sources                     | 已实际读取采用的 PRD 修订数组 [{resourceId,contentRevision}]，去重；明确未采用文件才为 []。 |
 | expectedTasks               | 完整关联任务（含取消）的实际 [{id,version}] 数组，只有全量结果确实为空才为 []。             |
-| tasks                       | 当前批次已确认的 1～8 项任务原生数组，嵌套字段用下方字段表；不能使用其他批次内容。          |
+| tasks                       | 当前批次获授权的 1～8 项任务原生数组，嵌套字段用下方字段表；不能使用其他批次内容。          |
 | confirmCompletedRequirement | 普通需求为 false；已完成需求仅在说明影响且用户明确同意后为 true。                           |
 
 ## 调用前
 
-先 get-requirement 完整读取需求、采用 PRD 及所有关联任务（含取消），expectedTasks 精确包含各 id/version；只有真实空集合才传 []。sources 只记录已读 PRD 修订且不得重复。确认具体增量清单；取消需求拒绝，已完成需求需说明影响后明确同意才设 confirmCompletedRequirement=true。
+先 get-requirement 完整读取需求、采用 PRD 及所有关联任务（含取消），expectedTasks 精确包含各 id/version；只有真实空集合才传 []。sources 只记录已读 PRD 修订且不得重复。按[自动开发授权](../execution.md#自动开发授权)或用户确认的具体增量清单提交；取消需求拒绝，已完成需求需说明影响后明确同意才设 confirmCompletedRequirement=true。
 
 ## 请求字段
 

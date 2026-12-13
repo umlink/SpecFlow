@@ -525,7 +525,8 @@ export class DeveloperContextService {
     const availableActions: string[] = [];
     if (writable) {
       availableActions.push('update_my_task_state');
-      if (task.status === 'in_progress') availableActions.push('complete_my_task');
+      if (task.status === 'in_progress' && requirement?.requirement.status !== 'cancelled')
+        availableActions.push('complete_my_task');
     }
     return {
       task,

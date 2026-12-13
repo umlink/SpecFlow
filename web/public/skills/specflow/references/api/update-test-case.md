@@ -35,7 +35,7 @@
 
 ## 来源、约束与结果
 
-data.version 取最新详情非负整数；其余字段只发用户确认的实际变化，允许 businessModuleId、assigneeId、title、priority、method、preconditionMd、basisText、steps，字段约束见创建接口。省略依据表示保留，明确清空传原生 `null`。单改依据只传 `version` 和 `basisText`，保留原始来源快照、正式测试结果及冒烟状态和说明。修改步骤、方法或前置条件会影响测试结果；保留未改步骤的 stepId。项目可写、需求未取消，同项目成员和模块关联实时验证。active/retired 均沿原规则可更新。409 保留草稿并重新比较，成功 data 为完整详情。删除后的旧更新重放返回 404。
+data.version 取最新详情非负整数；其余字段只发用户确认的实际变化，允许 businessModuleId、assigneeId、title、priority、method、preconditionMd、basisText、steps，字段约束见创建接口。省略依据表示保留，明确清空传原生 `null`。单改依据只传 `version` 和 `basisText`，保留原始来源快照、正式测试结果及冒烟状态和说明。步骤内容或顺序、方法或前置条件实际变化时正式与冒烟结果重置为 pending，清空冒烟说明。重复提交相同内容时保留原结果；保留未改步骤的 stepId。项目可写、需求未取消，同项目成员和模块关联实时验证。active/retired 均沿原规则可更新。409 保留草稿并重新比较，成功 data 为完整详情。删除后的旧更新重放返回 404。
 
 ## 恢复
 

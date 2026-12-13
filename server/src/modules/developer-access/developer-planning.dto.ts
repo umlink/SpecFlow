@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { taskCreate, taskResponse } from '../tasks/dto/tasks.dto.js';
 
 const uuid = z.uuid().transform((value) => value.toLowerCase());
+export const maxRelatedTasks = 1000;
 export const planningTask = taskCreate
   .pick({ title: true, descriptionMd: true, priority: true, estimateHours: true })
   .extend({
@@ -20,6 +21,7 @@ export const createRequirementTasksInput = z
     projectId: uuid,
     requirementId: uuid,
     sourceVersion: z.number().int().nonnegative(),
+    treeVersion: z.number().int().nonnegative().optional(),
     sources: z
       .array(z.strictObject({ resourceId: uuid, contentRevision: z.number().int().positive() }))
       .max(50)
@@ -28,7 +30,7 @@ export const createRequirementTasksInput = z
       .default([]),
     expectedTasks: z
       .array(z.strictObject({ id: uuid, version: z.number().int().nonnegative() }))
-      .max(1000)
+      .max(maxRelatedTasks)
       .refine((items) => new Set(items.map((item) => item.id)).size === items.length)
       .transform((items) => [...items].sort((a, b) => a.id.localeCompare(b.id))),
     tasks: z.array(planningTask).min(1).max(8),

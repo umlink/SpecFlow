@@ -103,7 +103,7 @@ it('same-identity initializing during 401 refresh preserves the successful creat
   window.dispatchEvent(duringRefresh);
   expect(duringRefresh.defaultPrevented).toBe(true);
   expect(screen.getByLabelText('标题')).toBeDisabled();
-  expect(screen.getByRole('button', { name: /重试原请求\/找回结果$/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '提交中…' })).toBeDisabled();
   await act(async () => {
     release();
     await refreshGate;
@@ -314,3 +314,15 @@ async function acknowledgeResult() {
   fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 }
+
+it('keeps a dirty draft until the user explicitly discards it', async () => {
+  installServer({ mode: 'network' });
+  await openCreate();
+  fireEvent.click(screen.getByRole('button', { name: '取消' }));
+  fireEvent.click(await screen.findByRole('button', { name: '继续编辑' }));
+  expect(screen.getByLabelText('标题')).toHaveValue('原始创建');
+  fireEvent.click(screen.getByRole('button', { name: '关闭' }));
+  fireEvent.click(await screen.findByRole('button', { name: '放弃并关闭' }));
+  fireEvent.click(await screen.findByRole('button', { name: '新建需求' }));
+  expect(screen.getByLabelText('标题')).toHaveValue('');
+});

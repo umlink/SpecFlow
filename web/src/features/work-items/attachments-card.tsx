@@ -504,11 +504,10 @@ export function DocumentAttachmentsCard({
       <FeedbackDialog
         type="confirm"
         title={compactRequirement ? '删除附件' : '移除附件挂载'}
-        confirmLabel={compactRequirement ? '删除' : undefined}
+        confirmLabel={compactRequirement ? '删除' : '确认移除'}
         message={removeMessage}
         destructive
         pending={remove.isPending}
-        confirmLabel="确认移除"
         cancelLabel="返回"
         onClose={() => setRemoveTarget(null)}
         onConfirm={disabled ? undefined : () => void onRemove()}

@@ -364,3 +364,35 @@ it('reviews a timed-out ordinary advance without resubmitting it', async () => {
   expect(api.listIterationHistory).toHaveBeenCalledTimes(2);
   expect(api.transitionIteration).toHaveBeenCalledTimes(1);
 });
+
+it('drops a hidden note when the refreshed release preview has no risks', async () => {
+  vi.mocked(api.getIteration).mockResolvedValue(
+    iterationDetailFixture({ status: 'pending_release' }),
+  );
+  vi.mocked(api.previewIterationRelease)
+    .mockReset()
+    .mockResolvedValueOnce(releasePreviewFixture())
+    .mockResolvedValue({
+      version: 1,
+      riskHash: 'b'.repeat(64),
+      risks: { tasks: [], testCases: [], defects: [] },
+    });
+  vi.mocked(api.transitionIteration)
+    .mockRejectedValueOnce(new ApiError(409, 1011, 'Context changed'))
+    .mockResolvedValueOnce(iterationDetailFixture({ status: 'published', version: 2 }));
+  harness();
+  fireEvent.click(await screen.findByRole('button', { name: '标记已发布' }));
+  fireEvent.change(await screen.findByLabelText('风险说明（必填）'), {
+    target: { value: '旧说明' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '确认已发布' }));
+  fireEvent.click(await screen.findByRole('button', { name: '知道了' }));
+  await waitFor(() => expect(screen.queryByLabelText('风险说明（必填）')).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: '确认已发布' }));
+  await waitFor(() => expect(api.transitionIteration).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(api.transitionIteration).mock.calls[1]?.[3]).toEqual({
+    version: 1,
+    to: 'published',
+    riskHash: 'b'.repeat(64),
+  });
+});

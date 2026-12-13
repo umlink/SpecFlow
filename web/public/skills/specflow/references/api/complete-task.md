@@ -78,7 +78,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `appliedVersion` | integer                                                                                                                                                                                                                                             |
 | `replayed`       | boolean                                                                                                                                                                                                                                             |
 
-原子提交 done 和“编码助手完成记录”评论；summary/检查/未验证项按字面文本转义，不承载 Mermaid。首次完成时，服务端在事务内复核方案仍为 ready。检查来自客户端，宿主须核对所有必要验收项，禁止遗漏失败项或将其移到 unverified。返回 task/commentId/appliedVersion/replayed；task 仅含 id/version/updatedAt/status/iterationId/blockedReason；记录后回读 get-task，原操作成功与当前状态分别报告。不完成需求或迭代，不隐含提交代码/部署/工时。
+原子提交 done 和“编码助手完成记录”评论；summary/检查/未验证项按字面文本转义，不承载 Mermaid。首次完成时，服务端在事务内复核关联需求未取消且方案仍为 ready。检查来自客户端，宿主须核对所有必要验收项，禁止遗漏失败项或将其移到 unverified。返回 task/commentId/appliedVersion/replayed；task 仅含 id/version/updatedAt/status/iterationId/blockedReason；记录后回读 get-task，原操作成功与当前状态分别报告。不完成需求或迭代，不隐含提交代码/部署/工时。
 
 ## 失败与恢复
 

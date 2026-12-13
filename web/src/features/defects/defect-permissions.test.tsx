@@ -22,11 +22,12 @@ vi.mock('@/features/work-items/attachment-media', () => ({
 vi.mock('@/components/business/markdown-preview', () => ({ MarkdownPreview: () => null }));
 vi.mock('@/components/business/markdown-editor', () => ({ MarkdownEditor: () => null }));
 
-const person = (id: string) => ({ id, displayName: id });
+const reporter = { id: crypto.randomUUID(), displayName: 'reporter' };
+const assignee = { id: crypto.randomUUID(), displayName: 'assignee' };
 const defect: DefectDetail = {
-  id: 'defect',
+  id: crypto.randomUUID(),
   code: 'DEMO-D-1',
-  projectId: 'project',
+  projectId: crypto.randomUUID(),
   title: '权限核对缺陷',
   status: 'reported',
   resolution: null,
@@ -34,9 +35,9 @@ const defect: DefectDetail = {
   scene: 'offline',
   category: null,
   priority: 'P2',
-  reporter: person('reporter'),
-  assignee: person('assignee'),
-  createdBy: person('reporter'),
+  reporter,
+  assignee,
+  createdBy: reporter,
   requirement: null,
 
   requirementSnapshot: null,
@@ -70,11 +71,11 @@ beforeEach(() => {
 
 it.each([
   ['unrelated member', 'viewer', false, true, false],
-  ['reporter', 'reporter', false, true, true],
-  ['assignee', 'assignee', false, true, true],
+  ['reporter', reporter.id, false, true, true],
+  ['assignee', assignee.id, false, true, true],
   ['organization manager', 'viewer', true, true, true],
   ['leaderId match under the existing defect rule', 'leader', false, true, true],
-  ['archived project reporter', 'reporter', false, false, false],
+  ['archived project reporter', reporter.id, false, false, false],
   ['archived project manager', 'viewer', true, false, false],
 ] as const)(
   '%s: row editing and status submission agree',
@@ -87,8 +88,8 @@ it.each([
       <QueryClientProvider client={client}>
         <DefectDetailContent
           tenantId="tenant"
-          projectId="project"
-          defectId="defect"
+          projectId={defect.projectId}
+          defectId={defect.id}
           onDirtyChange={() => {}}
           onMetaChange={() => {}}
         />
@@ -96,8 +97,8 @@ it.each([
     );
     await screen.findByRole('combobox', { name: '负责人' });
     // 头部负责人与状态控件的可编辑性与 canEditDefect 一致。
-    const assignee = screen.getByRole('combobox', { name: '负责人' });
-    expect(assignee).toHaveProperty('disabled', !allowed);
+    const assigneeInput = screen.getByRole('combobox', { name: '负责人' });
+    expect(assigneeInput).toHaveProperty('disabled', !allowed);
     const statusTrigger = screen.getByRole('button', { name: '缺陷状态' });
     expect(statusTrigger).toHaveProperty('disabled', !allowed);
     expect(screen.getByRole('button', { name: '缺陷类型' })).toHaveProperty('disabled', !allowed);
@@ -123,8 +124,8 @@ it('sets the category with the current version and refreshes the displayed label
     <QueryClientProvider client={client}>
       <DefectDetailContent
         tenantId="tenant"
-        projectId="project"
-        defectId="defect"
+        projectId={defect.projectId}
+        defectId={defect.id}
         onDirtyChange={() => {}}
         onMetaChange={() => {}}
       />
@@ -134,7 +135,7 @@ it('sets the category with the current version and refreshes the displayed label
   expect(trigger).toHaveTextContent('未分类');
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole('menuitemradio', { name: '性能不足' }));
-  expect(api.updateDefect).toHaveBeenCalledWith('tenant', 'project', 'defect', {
+  expect(api.updateDefect).toHaveBeenCalledWith('tenant', defect.projectId, defect.id, {
     version: defect.version,
     category: 'PERFORMANCE',
   });
@@ -155,8 +156,8 @@ it('focuses the defect title editor and saves changes on blur', async () => {
     <QueryClientProvider client={client}>
       <DefectDetailContent
         tenantId="tenant"
-        projectId="project"
-        defectId="defect"
+        projectId={defect.projectId}
+        defectId={defect.id}
         onDirtyChange={() => {}}
         onMetaChange={() => {}}
       />
@@ -172,7 +173,7 @@ it('focuses the defect title editor and saves changes on blur', async () => {
   fireEvent.blur(input);
 
   await screen.findByRole('button', { name: updated.title });
-  expect(api.updateDefect).toHaveBeenCalledExactlyOnceWith('tenant', 'project', 'defect', {
+  expect(api.updateDefect).toHaveBeenCalledExactlyOnceWith('tenant', defect.projectId, defect.id, {
     version: defect.version,
     title: updated.title,
   });

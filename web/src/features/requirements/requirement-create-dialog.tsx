@@ -1,3 +1,4 @@
+import { DiscardDraftDialog } from '@/components/common/discard-draft-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { WorkItemAttachmentMedia } from '@/features/work-items/attachment-media';
 import { useProjectAccess } from '@/features/projects';
@@ -98,6 +99,7 @@ function ScopedCreateRequirementDialog({
 }) {
   const { tenantId, projectId } = scope;
   const { canWrite } = useProjectAccess(tenantId, projectId);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [open, setOpen] = useState(false);
   const [dismissedResult, setDismissedResult] = useState<unknown>(null);
   const [now, setNow] = useState(Date.now);
@@ -117,7 +119,7 @@ function ScopedCreateRequirementDialog({
     resolver: zodResolver(requirementFormSchema),
     defaultValues: pending?.values ?? emptyRequirementValues,
   });
-  const { errors, isSubmitting } = form.formState;
+  const { errors, isSubmitting, isDirty } = form.formState;
   const priority = useWatch({ control: form.control, name: 'priority' });
   const assigneeId = useWatch({ control: form.control, name: 'assigneeId' });
   const iterationId = useWatch({ control: form.control, name: 'iterationId' });
@@ -143,8 +145,10 @@ function ScopedCreateRequirementDialog({
     recoveryDescription = '原请求已超过7天，已停止回放，请人工核验；按标题搜不到不代表未创建。';
   else if (pending?.blocked)
     recoveryDescription = '原请求无法安全回放，请人工核验，不会自动更换幂等标识。';
-  function changeOpen(next: boolean): void {
+  function changeOpen(next: boolean, discard = false): void {
     if (!next && actionLock.current) return;
+    if (!next && isDirty && !pending && !discard) return setConfirmDiscard(true);
+    setConfirmDiscard(false);
     setOpen(next);
     setNow(Date.now());
     if (next && pending) form.reset(structuredClone(pending.values));
@@ -236,9 +240,9 @@ function ScopedCreateRequirementDialog({
         />
         <DialogContent
           scrollable={false}
-          className="flex h-[85dvh] max-h-[calc(100dvh-2rem)] w-[90vw] max-w-[960px] flex-col gap-0 p-0 sm:max-w-[960px]"
+          className="flex h-[85dvh] max-w-[min(960px,90vw)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,90vw)]"
         >
-          <DialogHeader className="px-4 pt-4 pr-14 pb-3">
+          <DialogHeader className="shrink-0 border-b p-4 pr-14">
             <DialogTitle>新建需求</DialogTitle>
             <DialogDescription>
               需求初始为草案，可先留在未规划；进入实现中前需排入迭代。
@@ -254,70 +258,74 @@ function ScopedCreateRequirementDialog({
               } else void form.handleSubmit(submit)(event);
             }}
           >
-            <FieldGroup className="shrink-0 gap-4 px-4 pb-4">
-              <Field data-invalid={Boolean(errors.title)}>
-                <FieldLabel htmlFor="requirement-title">标题</FieldLabel>
-                <TitleInput
-                  className="w-full"
-                  id="requirement-title"
-                  disabled={frozen}
-                  placeholder="一句话描述要交付什么"
-                  aria-invalid={Boolean(errors.title)}
-                  {...form.register('title')}
-                />
-                <FieldError errors={[errors.title]} />
-              </Field>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field>
-                  <FieldLabel htmlFor="requirement-priority">优先级</FieldLabel>
-                  <Select
-                    value={priority}
-                    disabled={frozen}
-                    onValueChange={(value) => {
-                      if (value) form.setValue('priority', value);
-                    }}
-                  >
-                    <SelectTrigger id="requirement-priority" className="w-full">
-                      <SelectValue>
-                        <PriorityBadge priority={priority} />
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.keys(priorityLabels).map((value) => (
-                        <SelectItem key={value} value={value}>
-                          <PriorityBadge priority={value} />
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel>负责人</FieldLabel>
-                  <ProjectMemberSearchSelect
-                    className="w-full max-w-none"
-                    tenantId={tenantId}
-                    projectId={projectId}
-                    mode="assign"
-                    value={assigneeId ?? ''}
-                    disabled={frozen}
-                    onChange={(value) => form.setValue('assigneeId', value ?? '')}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel>所属迭代</FieldLabel>
-                  <IterationSearchSelect
-                    className="w-full max-w-none"
-                    tenantId={tenantId}
-                    projectId={projectId}
-                    mode="assign"
-                    value={iterationId ?? ''}
-                    disabled={frozen}
-                    onChange={(value) => form.setValue('iterationId', value ?? '')}
-                  />
-                </Field>
-              </div>
-            </FieldGroup>
             <ScrollArea className="min-h-0 flex-1" contentClassName="px-4 pb-4">
+              <FieldGroup className="gap-3 bg-popover py-4 sm:sticky sm:top-0 sm:z-10">
+                <Field data-invalid={Boolean(errors.title)}>
+                  <FieldLabel htmlFor="requirement-title">标题</FieldLabel>
+                  <TitleInput
+                    className="w-full"
+                    id="requirement-title"
+                    disabled={frozen}
+                    placeholder="一句话描述要交付什么"
+                    aria-invalid={Boolean(errors.title)}
+                    {...form.register('title')}
+                  />
+                  <FieldError errors={[errors.title]} />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field>
+                    <FieldLabel htmlFor="requirement-priority">优先级</FieldLabel>
+                    <Select
+                      value={priority}
+                      disabled={frozen}
+                      onValueChange={(value) => {
+                        if (value) form.setValue('priority', value, { shouldDirty: true });
+                      }}
+                    >
+                      <SelectTrigger id="requirement-priority" className="w-full">
+                        <SelectValue>
+                          <PriorityBadge priority={priority} />
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.keys(priorityLabels).map((value) => (
+                          <SelectItem key={value} value={value}>
+                            <PriorityBadge priority={value} />
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field>
+                    <FieldLabel>负责人</FieldLabel>
+                    <ProjectMemberSearchSelect
+                      className="w-full max-w-none"
+                      tenantId={tenantId}
+                      projectId={projectId}
+                      mode="assign"
+                      value={assigneeId ?? ''}
+                      disabled={frozen}
+                      onChange={(value) =>
+                        form.setValue('assigneeId', value ?? '', { shouldDirty: true })
+                      }
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel>所属迭代</FieldLabel>
+                    <IterationSearchSelect
+                      className="w-full max-w-none"
+                      tenantId={tenantId}
+                      projectId={projectId}
+                      mode="assign"
+                      value={iterationId ?? ''}
+                      disabled={frozen}
+                      onChange={(value) =>
+                        form.setValue('iterationId', value ?? '', { shouldDirty: true })
+                      }
+                    />
+                  </Field>
+                </div>
+              </FieldGroup>
               <FieldGroup className="gap-4">
                 <Field data-invalid={Boolean(errors.descriptionMd)}>
                   <FieldLabel>需求描述</FieldLabel>
@@ -369,7 +377,7 @@ function ScopedCreateRequirementDialog({
                 </Field>
               </FieldGroup>
             </ScrollArea>
-            <DialogFooter className="m-0 shrink-0 rounded-none">
+            <DialogFooter className="m-0 shrink-0 flex-row flex-wrap justify-end rounded-none">
               <Button
                 type="button"
                 variant="secondary"
@@ -390,6 +398,12 @@ function ScopedCreateRequirementDialog({
               </Button>
             </DialogFooter>
           </form>
+          {confirmDiscard && (
+            <DiscardDraftDialog
+              onCancel={() => setConfirmDiscard(false)}
+              onDiscard={() => changeOpen(false, true)}
+            />
+          )}
           <FeedbackDialog
             title={pending ? '结果尚未确定，可能已创建' : '创建需求未完成'}
             type={pending ? 'warning' : 'error'}

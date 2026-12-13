@@ -285,7 +285,7 @@ export function RequirementListPage() {
             isLoading={loading}
             isRefreshing={query.isRefetching}
             getRowId={(requirement) => requirement.id}
-            resetKey={sourcePath}
+            resetKey={JSON.stringify(filters)}
             storageKey="aiflow.table.requirements.v1"
             growColumnId="title"
             totalCount={query.data?.pages[0]?.total}
@@ -298,10 +298,10 @@ export function RequirementListPage() {
           />
         ) : (
           <ProjectEmpty
-            title="还没有需求"
+            title={Object.keys(filters).length ? '当前筛选下没有需求' : '还没有需求'}
             description={
               Object.keys(filters).length
-                ? '没有匹配当前筛选的需求，可重置筛选后查看全部。'
+                ? '可调整或重置筛选条件后重试。'
                 : '创建第一个需求，描述目标与验收标准。'
             }
           />

@@ -1,9 +1,10 @@
+import { DiscardDraftDialog } from '@/components/common/discard-draft-dialog';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { DatePicker } from '@/components/common/date-picker';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
 import { useProjectAccess } from '@/features/projects';
-import { useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus } from 'lucide-react';
@@ -20,8 +21,7 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { TitleInput } from '@/components/common/title-input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ApiError } from '@/lib/api/client';
-import { clientErrorCodes } from '@/lib/api/error-codes';
+import { usePendingCreate } from '@/hooks/use-pending-create';
 import { createIteration } from './api';
 import { invalidateIterationScope } from './queries';
 import { iterationFormSchema } from './schemas';
@@ -36,46 +36,66 @@ export function CreateIterationDialog({
   projectId: string;
   onCreated: (iteration: IterationDetail) => void;
 }) {
-  const { canWrite, canManage } = useProjectAccess(tenantId, projectId);
+  const { canWrite, canManage, userId } = useProjectAccess(tenantId, projectId);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [open, setOpen] = useState(false);
   const [dateRangeError, setDateRangeError] = useState<string | null>(null);
   const queryClient = useQueryClient();
-  const idempotency = useRef<string | null>(null);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const creation = usePendingCreate(
+    JSON.stringify([userId, tenantId, projectId, 'create-iteration']),
+    iterationFormSchema,
+    (values, key) => createIteration(tenantId, projectId, values, key),
+  );
+  const emptyValues: IterationFormValues = {
+    name: '',
+    goalMd: '',
+    plannedStartDate: '',
+    plannedEndDate: '',
+  };
   const form = useForm<IterationFormValues>({
     resolver: zodResolver(iterationFormSchema),
-    defaultValues: { name: '', goalMd: '', plannedStartDate: '', plannedEndDate: '' },
+    defaultValues: creation.pending ?? emptyValues,
   });
-  const { errors, isSubmitting } = form.formState;
-  const mutation = useMutation({
-    mutationFn: (values: IterationFormValues) => {
-      const key = (idempotency.current ??= crypto.randomUUID());
-      return createIteration(tenantId, projectId, values, key);
-    },
-  });
-  function changeOpen(next: boolean): void {
-    if (!next && mutation.isPending) return;
-    setOpen(next);
-    if (!next) {
-      form.reset();
-      idempotency.current = null;
-    }
+  const { errors, isSubmitting, isDirty } = form.formState;
+  const frozen = !canWrite || !canManage || Boolean(creation.pending) || creation.saving;
+  function close() {
+    setOpen(false);
+    setConfirmDiscard(false);
+    creation.dismiss();
+    setDateRangeError(null);
+    form.reset(emptyValues);
   }
-  async function submit(values: IterationFormValues): Promise<void> {
-    if (mutation.isPending || !canWrite || !canManage) return;
-    form.clearErrors('root');
-    try {
-      const iteration = await mutation.mutateAsync(values);
-      idempotency.current = null;
+  function changeOpen(next: boolean) {
+    if (creation.saving || isSubmitting) return;
+    if (next) {
+      if (creation.pending) {
+        form.reset(creation.pending);
+      }
+      setOpen(true);
+    } else if (creation.pending) {
+      creation.dismiss();
       setOpen(false);
-      await invalidateIterationScope(queryClient, tenantId, projectId, iteration.id);
+    } else if (isDirty) setConfirmDiscard(true);
+    else close();
+  }
+  async function submit(values: IterationFormValues) {
+    if (!canWrite || !canManage) return;
+    const iteration = await creation.submit(values);
+    if (!iteration) return;
+    if (mounted.current) {
+      close();
       onCreated(iteration);
-    } catch (error) {
-      if (error instanceof ApiError && error.code !== clientErrorCodes.NETWORK_ERROR)
-        idempotency.current = null;
-      form.setError('root', {
-        message: error instanceof ApiError ? error.message : '创建迭代未完成，请检查网络后重试。',
-      });
     }
+    void invalidateIterationScope(queryClient, tenantId, projectId, iteration.id).catch(
+      () => undefined,
+    );
   }
   return (
     <Dialog
@@ -97,7 +117,7 @@ export function CreateIterationDialog({
       />
       <DialogContent
         scrollable={false}
-        className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-[612px]"
+        className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-[612px]"
       >
         <DialogHeader>
           <DialogTitle className="text-lg">新建迭代</DialogTitle>
@@ -109,6 +129,11 @@ export function CreateIterationDialog({
           className="flex min-h-0 flex-col gap-4"
           noValidate
           onSubmit={(event) => {
+            if (creation.pending) {
+              event.preventDefault();
+              void submit(creation.pending);
+              return;
+            }
             void form.handleSubmit(submit, ({ plannedEndDate }) => {
               if (plannedEndDate?.type === 'custom')
                 setDateRangeError(plannedEndDate.message ?? null);
@@ -120,6 +145,7 @@ export function CreateIterationDialog({
               <Field data-invalid={Boolean(errors.name)}>
                 <FieldLabel htmlFor="iteration-name">名称</FieldLabel>
                 <TitleInput
+                  disabled={frozen}
                   id="iteration-name"
                   placeholder="如 Sprint 12"
                   aria-invalid={Boolean(errors.name)}
@@ -131,11 +157,15 @@ export function CreateIterationDialog({
                 <Field data-invalid={Boolean(errors.plannedStartDate)}>
                   <FieldLabel htmlFor="iteration-start">计划开始</FieldLabel>
                   <DatePicker
+                    disabled={frozen}
                     id="iteration-start"
                     ariaLabel="计划开始"
                     value={useWatch({ control: form.control, name: 'plannedStartDate' }) || null}
                     onChange={(value) =>
-                      form.setValue('plannedStartDate', value ?? '', { shouldValidate: true })
+                      form.setValue('plannedStartDate', value ?? '', {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
                     }
                   />
                   <FieldError errors={[errors.plannedStartDate]} />
@@ -143,11 +173,15 @@ export function CreateIterationDialog({
                 <Field data-invalid={Boolean(errors.plannedEndDate)}>
                   <FieldLabel htmlFor="iteration-end">计划结束</FieldLabel>
                   <DatePicker
+                    disabled={frozen}
                     id="iteration-end"
                     ariaLabel="计划结束"
                     value={useWatch({ control: form.control, name: 'plannedEndDate' }) || null}
                     onChange={(value) =>
-                      form.setValue('plannedEndDate', value ?? '', { shouldValidate: true })
+                      form.setValue('plannedEndDate', value ?? '', {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
                     }
                   />
                   <FieldError
@@ -168,7 +202,7 @@ export function CreateIterationDialog({
                       onChange={field.onChange}
                       ariaLabel="迭代目标"
                       height={160}
-                      disabled={mutation.isPending || !canWrite}
+                      disabled={frozen}
                       placeholder="本迭代要达成的目标；支持 Markdown"
                     />
                   )}
@@ -181,29 +215,42 @@ export function CreateIterationDialog({
               message={dateRangeError}
               onClose={() => setDateRangeError(null)}
             />
-            {errors.root?.message && (
-              <FeedbackDialog title="创建迭代未完成" message={errors.root.message} />
-            )}
           </ScrollArea>
-          <DialogFooter className="shrink-0 border-t pt-4">
+          <DialogFooter className="shrink-0 flex-row flex-wrap justify-end">
             <Button
               type="button"
               variant="secondary"
-              disabled={mutation.isPending}
+              disabled={creation.saving}
               onClick={() => changeOpen(false)}
             >
-              取消
+              {creation.pending ? '收起' : '取消'}
             </Button>
             <Button
               type="submit"
-              busy={mutation.isPending || isSubmitting}
+              busy={creation.saving || isSubmitting}
               busyLabel="提交中…"
-              disabled={mutation.isPending || isSubmitting || !canWrite || !canManage}
+              disabled={creation.saving || isSubmitting || !canWrite || !canManage}
             >
-              创建迭代
+              {creation.expired ? '核对过期记录' : creation.pending ? '重试原提交' : '创建迭代'}
             </Button>
           </DialogFooter>
         </form>
+        {confirmDiscard && (
+          <DiscardDraftDialog onCancel={() => setConfirmDiscard(false)} onDiscard={close} />
+        )}
+        <FeedbackDialog
+          message={creation.error}
+          type={creation.expired ? 'confirm' : creation.pending ? 'warning' : 'error'}
+          title={creation.pending ? '创建结果待确认' : '创建迭代未完成'}
+          onClose={creation.dismiss}
+          cancelLabel="返回"
+          confirmLabel="已核对，清除本地记录"
+          destructive
+          onConfirm={() => {
+            creation.clearExpired();
+            close();
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

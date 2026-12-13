@@ -1,3 +1,4 @@
+import { DiscardDraftDialog } from '@/components/common/discard-draft-dialog';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { priorityValues } from '@/lib/work-item-definitions';
 import { documentsSchema } from '@/lib/rich-text';
@@ -33,9 +34,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/common/option-dropdown';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, isWriteOutcomeUnknown } from '@/lib/api/client';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
-import { ProjectMemberSearchSelect } from '@/features/projects';
+import { ProjectMemberSearchSelect, useProjectAccess } from '@/features/projects';
 import { uploadAttachment } from '@/features/work-items/api';
 import { listRequirements } from '@/features/requirements/api';
 import { requirementDetailQuery } from '@/features/requirements';
@@ -136,6 +137,7 @@ function DefectForm({
   request?: DefectCreateRequest;
   saveRequest: (request: DefectCreateRequest | undefined) => void;
 }) {
+  const { canWrite } = useProjectAccess(tenantId, projectId);
   const [localOpen, setLocalOpen] = useState(false);
   const [full, setFull] = useState(false);
   const [selectedRequirement, setSelectedRequirement] = useState<SearchSelectOption | null>(null);
@@ -160,7 +162,7 @@ function DefectForm({
   const submitted = request?.body;
   const defaultDescriptionMd = [
     '### 1. 复现步骤',
-    '> 通过什么步骤触的问题',
+    '> 通过哪些步骤触发问题',
     initialReproStepsMd,
     '### 2. 实际结果',
     '> 缺陷的具体现象',
@@ -248,7 +250,7 @@ function DefectForm({
     [tenantId, projectId],
   );
   async function submit(values: FormValues): Promise<void> {
-    if (submitting.current || isPending) return;
+    if (!canWrite || submitting.current || isPending) return;
     if (!request && !values.category) {
       form.setError('category', { message: '请选择缺陷类型。' });
       return;
@@ -267,12 +269,7 @@ function DefectForm({
     try {
       defect = await mutation.mutateAsync(currentRequest);
     } catch (cause) {
-      const rejected =
-        cause instanceof ApiError &&
-        typeof cause.code === 'number' &&
-        cause.status !== null &&
-        cause.status >= 400 &&
-        cause.status < 500;
+      const rejected = !request && !isWriteOutcomeUnknown(cause);
       saveRequest(rejected ? undefined : { ...currentRequest, pending: false });
       const message = cause instanceof ApiError ? cause.message : '创建缺陷未完成。';
       if (mounted.current)
@@ -288,7 +285,21 @@ function DefectForm({
     }
     void invalidateDefectScope(queryClient, tenantId, projectId, defect.id);
   }
-  const disabled = isPending || resultUnknown;
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const { isDirty } = form.formState;
+  function closeDraft(discard = false) {
+    if (isPending) return;
+    if (isDirty && !resultUnknown && !discard) return setConfirmDiscard(true);
+    if (!resultUnknown) {
+      form.reset();
+      setSelectedRequirement(null);
+      setLocalError(null);
+      setError(null);
+    }
+    setConfirmDiscard(false);
+    setOpen(false);
+  }
+  const disabled = !canWrite || isPending || resultUnknown;
   // 受控模式下弹窗由调用方打开，未指定触发器时不再渲染多余的默认入口。
   const dialogTrigger =
     trigger ??
@@ -309,16 +320,17 @@ function DefectForm({
             return;
           }
           if (!next && details.reason === 'escape-key') return;
-          setOpen(next);
+          if (next) setOpen(true);
+          else closeDraft();
         }}
       >
-        {dialogTrigger && <DialogTrigger render={dialogTrigger} />}
+        {dialogTrigger && <DialogTrigger disabled={!canWrite} render={dialogTrigger} />}
         <DialogContent
           scrollable={false}
           showCloseButton={false}
           className={cn(
             'flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(960px,90vw)]',
-            full ? 'h-[calc(100dvh-2rem)] sm:max-w-[calc(100vw-2rem)]' : 'h-[85vh]',
+            full ? 'h-[calc(100dvh-2rem)] sm:max-w-[calc(100vw-2rem)]' : 'h-[85dvh]',
           )}
         >
           <form
@@ -383,7 +395,7 @@ function DefectForm({
                           className="size-8"
                           aria-label="关闭"
                           disabled={isPending}
-                          onClick={() => setOpen(false)}
+                          onClick={() => closeDraft()}
                         />
                       }
                     >
@@ -547,11 +559,7 @@ function DefectForm({
                   disabled={disabled}
                   onChange={(next, document) => {
                     form.setValue('descriptionMd', next, { shouldValidate: true });
-                    form.setValue(
-                      'documents',
-                      { descriptionMd: document },
-                      { shouldDirty: true },
-                    );
+                    form.setValue('documents', { descriptionMd: document }, { shouldDirty: true });
                   }}
                   ariaLabel="缺陷问题描述"
                   placeholder="支持 Markdown，可粘贴或上传图片、表格和代码"
@@ -583,16 +591,27 @@ function DefectForm({
                   type="button"
                   variant="secondary"
                   disabled={isPending}
-                  onClick={() => setOpen(false)}
+                  onClick={() => closeDraft()}
                 >
                   取消
                 </Button>
-                <Button type="submit" busy={isPending} busyLabel="提交中…" disabled={isPending}>
+                <Button
+                  type="submit"
+                  busy={isPending}
+                  busyLabel="提交中…"
+                  disabled={!canWrite || isPending}
+                >
                   {resultUnknown ? '重试原提交' : '提交缺陷'}
                 </Button>
               </div>
             </footer>
           </form>
+          {confirmDiscard && (
+            <DiscardDraftDialog
+              onCancel={() => setConfirmDiscard(false)}
+              onDiscard={() => closeDraft(true)}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </>

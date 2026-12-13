@@ -1,14 +1,15 @@
+import { DiscardDraftDialog } from '@/components/common/discard-draft-dialog';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { detailSectionHeadingClassName } from '@/components/common/section-heading';
 import { prioritySchema, priorityValues } from '@/lib/work-item-definitions';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { MarkdownEditor } from '@/components/business/markdown-editor';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SearchSelectOption } from '@/components/common/remote-search-select';
 import { Textarea } from '@/components/ui/textarea';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Maximize, Minimize, Plus, Trash2, XIcon } from 'lucide-react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -40,11 +41,11 @@ import {
   SelectValue,
 } from '@/components/common/option-dropdown';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
-import { ApiError } from '@/lib/api/client';
+import { useProjectAccess } from '@/features/projects';
+import { usePendingCreate } from '@/hooks/use-pending-create';
 import { useSession } from '@/lib/auth/session';
 import { TestCaseAssigneeSelect } from './test-case-assignee-select';
 import { TestCaseModuleSelect } from './test-case-module-select';
-import { clientErrorCodes } from '@/lib/api/error-codes';
 import { RequirementSearchSelect } from '@/features/requirements';
 import { cn } from '@/lib/utils';
 import {
@@ -73,6 +74,9 @@ const formSchema = z.object({
   preconditionMd: z.string().max(10000).optional(),
   basisText: testCaseBasisInputSchema,
   steps: z.array(testCaseStepInputSchema).min(1).max(maxSteps),
+});
+const submittedCaseSchema = formSchema.extend({
+  version: z.number().int().nonnegative().nullable(),
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -115,10 +119,24 @@ export function TestCaseEditorDialog({
   const [moduleOption, setModuleOption] = useState<SearchSelectOption | null>(null);
   const [assigneeOption, setAssigneeOption] = useState<SearchSelectOption | null>(null);
   const queryClient = useQueryClient();
-  const keyRef = useRef<string | null>(null);
+  const { canWrite } = useProjectAccess(tenantId, projectId);
+  const submission = usePendingCreate(
+    JSON.stringify([session.user?.id, tenantId, projectId, 'save-test-case', testCase?.id]),
+    submittedCaseSchema,
+    ({ requirementId, version, basisText, ...values }, key) => {
+      const fields = { ...values, preconditionMd: values.preconditionMd || null };
+      if (testCase && version !== null) {
+        const body: TestCasePatchBody = { ...fields, version };
+        return updateTestCase(tenantId, projectId, testCase.id, body, key);
+      }
+      const body: TestCaseCreateBody = { ...fields, ...(basisText ? { basisText } : {}) };
+      return createTestCase(tenantId, projectId, requirementId, body, key);
+    },
+  );
+  const frozen = !canWrite || submission.saving || Boolean(submission.pending);
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
+    defaultValues: submission.pending ?? {
       ...defaultValues(testCase),
       assigneeId: testCase?.assignee?.id ?? session.user?.id ?? '',
       requirementId: testCase?.requirementId ?? initialRequirementId ?? '',
@@ -132,74 +150,33 @@ export function TestCaseEditorDialog({
   const method = useWatch({ control: form.control, name: 'method' });
   useEffect(() => {
     if (open && !form.formState.isDirty)
-      form.reset({
-        ...defaultValues(testCase),
-        assigneeId: testCase?.assignee?.id ?? session.user?.id ?? '',
-        requirementId: testCase?.requirementId ?? initialRequirementId ?? '',
-      });
-  }, [form, open, testCase, initialRequirementId, session.user?.id]);
-  const mutation = useMutation({
-    mutationFn: (values: FormValues) => {
-      if (testCase) {
-        const body: TestCasePatchBody = {
-          businessModuleId: values.businessModuleId,
-          assigneeId: values.assigneeId,
-          version: testCase.version,
-          title: values.title,
-          priority: values.priority,
-          method: values.method,
-          preconditionMd: values.preconditionMd || null,
-          steps: values.steps,
-        };
-        return updateTestCase(
-          tenantId,
-          projectId,
-          testCase.id,
-          body,
-          keyRef.current ?? (keyRef.current = crypto.randomUUID()),
-        );
-      }
-      const body: TestCaseCreateBody = {
-        businessModuleId: values.businessModuleId,
-        assigneeId: values.assigneeId,
-        title: values.title,
-        priority: values.priority,
-        method: values.method,
-        preconditionMd: values.preconditionMd || null,
-        ...(values.basisText ? { basisText: values.basisText } : {}),
-        steps: values.steps,
-      };
-      return createTestCase(
-        tenantId,
-        projectId,
-        values.requirementId,
-        body,
-        keyRef.current ?? (keyRef.current = crypto.randomUUID()),
+      form.reset(
+        submission.pending ?? {
+          ...defaultValues(testCase),
+          assigneeId: testCase?.assignee?.id ?? session.user?.id ?? '',
+          requirementId: testCase?.requirementId ?? initialRequirementId ?? '',
+        },
       );
-    },
-    onSuccess: async (saved) => {
-      await syncTestCaseWrite(queryClient, tenantId, projectId, saved);
-      keyRef.current = null;
-      setFull(false);
-      form.reset(defaultValues(testCase));
-      setModuleOption(null);
-      setAssigneeOption(null);
-      onOpenChange(false);
-    },
-  });
+  }, [form, open, testCase, initialRequirementId, session.user?.id, submission.pending]);
   function closeEditor() {
     setConfirmDiscard(false);
     form.reset(defaultValues(testCase));
-    keyRef.current = null;
+    submission.dismiss();
     setFull(false);
     setModuleOption(null);
     setAssigneeOption(null);
     onOpenChange(false);
   }
   function changeOpen(next: boolean) {
-    if (mutation.isPending) return;
+    if (submission.saving || form.formState.isSubmitting) return;
     if (next) {
       onOpenChange(true);
+      return;
+    }
+    if (submission.pending) {
+      submission.dismiss();
+      setFull(false);
+      onOpenChange(false);
       return;
     }
     if (form.formState.isDirty) {
@@ -209,29 +186,17 @@ export function TestCaseEditorDialog({
     closeEditor();
   }
   async function submit(values: FormValues): Promise<void> {
-    form.clearErrors('root');
-    try {
-      await mutation.mutateAsync(values);
-    } catch (error) {
-      const resultUnknown =
-        error instanceof ApiError && error.code === clientErrorCodes.NETWORK_ERROR;
-      if (error instanceof ApiError && error.code !== clientErrorCodes.NETWORK_ERROR)
-        keyRef.current = null;
-      form.setError('root', {
-        type: resultUnknown ? 'warning' : 'error',
-        message:
-          error instanceof ApiError
-            ? error.message
-            : error instanceof Error
-              ? error.message
-              : '保存未完成，请重试。',
-      });
-    }
+    if (!canWrite) return;
+    const saved = await submission.submit({ ...values, version: testCase?.version ?? null });
+    if (!saved) return;
+    closeEditor();
+    await syncTestCaseWrite(queryClient, tenantId, projectId, saved);
   }
   return (
     <>
       <UnsavedNavigation
-        dirty={(open && form.formState.isDirty) || additionalDirty}
+        dirty={(open && form.formState.isDirty && !submission.pending) || additionalDirty}
+        saving={submission.saving}
         description="测试用例还有未保存内容，离开会丢失本次编辑。"
       />
       <Dialog
@@ -255,7 +220,14 @@ export function TestCaseEditorDialog({
         >
           <form
             className="flex min-h-0 flex-1 flex-col"
-            onSubmit={(event) => void form.handleSubmit(submit)(event)}
+            onSubmit={(event) => {
+              if (submission.pending) {
+                event.preventDefault();
+                void submit(submission.pending);
+                return;
+              }
+              void form.handleSubmit(submit)(event);
+            }}
             noValidate
           >
             <DialogHeader className="gap-3 border-b p-4">
@@ -274,7 +246,7 @@ export function TestCaseEditorDialog({
                     placeholder="例如 无权成员无法编辑任务"
                     maxLength={200}
                     autoComplete="off"
-                    disabled={mutation.isPending}
+                    disabled={frozen}
                     {...form.register('title')}
                   />
                   <FieldError errors={[form.formState.errors.title]} />
@@ -306,7 +278,7 @@ export function TestCaseEditorDialog({
                           size="icon"
                           className="size-8"
                           aria-label="关闭"
-                          disabled={mutation.isPending}
+                          disabled={submission.saving}
                           onClick={() => changeOpen(false)}
                         />
                       }
@@ -324,11 +296,15 @@ export function TestCaseEditorDialog({
                       tenantId={tenantId}
                       projectId={projectId}
                       value={selectedRequirementId}
-                      selectedLabel={requirementLabel}
+                      selectedLabel={
+                        selectedRequirementId === initialRequirementId
+                          ? requirementLabel
+                          : undefined
+                      }
                       selectedLabelPrefix="需求："
                       required
                       showOptionDetails
-                      disabled={mutation.isPending}
+                      disabled={frozen}
                       onChange={(value) => {
                         const next = value ?? '';
                         if (next === selectedRequirementId) return;
@@ -348,7 +324,7 @@ export function TestCaseEditorDialog({
                     tenantId={tenantId}
                     projectId={projectId}
                     requirementId={selectedRequirementId}
-                    disabled={mutation.isPending}
+                    disabled={frozen}
                     className="max-w-48"
                     value={
                       businessModuleId
@@ -372,7 +348,7 @@ export function TestCaseEditorDialog({
                   <TestCaseAssigneeSelect
                     tenantId={tenantId}
                     projectId={projectId}
-                    disabled={mutation.isPending}
+                    disabled={frozen}
                     className="max-w-48"
                     value={
                       assigneeId
@@ -380,7 +356,9 @@ export function TestCaseEditorDialog({
                             value: assigneeId,
                             label:
                               testCase?.assignee?.displayName ??
-                              session.user?.displayName ??
+                              (assigneeId === session.user?.id
+                                ? session.user.displayName
+                                : undefined) ??
                               '所选责任人',
                           })
                         : null
@@ -397,7 +375,7 @@ export function TestCaseEditorDialog({
                 </Field>
                 <Select
                   value={priority}
-                  disabled={mutation.isPending}
+                  disabled={frozen}
                   onValueChange={(value) =>
                     value && form.setValue('priority', value, { shouldDirty: true })
                   }
@@ -415,7 +393,7 @@ export function TestCaseEditorDialog({
                 </Select>
                 <Select
                   value={method}
-                  disabled={mutation.isPending}
+                  disabled={frozen}
                   onValueChange={(value) =>
                     value && form.setValue('method', value, { shouldDirty: true })
                   }
@@ -445,7 +423,7 @@ export function TestCaseEditorDialog({
                     placeholder="填写资料位置和本用例采用的规则"
                     rows={1}
                     className={compactTextarea}
-                    disabled={mutation.isPending}
+                    disabled={frozen}
                     aria-invalid={Boolean(form.formState.errors.basisText)}
                   />
                   <FieldError errors={[form.formState.errors.basisText]} />
@@ -464,7 +442,7 @@ export function TestCaseEditorDialog({
                   placeholder="填写执行所需的账号、设备或环境"
                   rows={1}
                   className={compactTextarea}
-                  disabled={mutation.isPending}
+                  disabled={frozen}
                   aria-invalid={Boolean(form.formState.errors.preconditionMd)}
                 />
                 <FieldError errors={[form.formState.errors.preconditionMd]} />
@@ -534,7 +512,7 @@ export function TestCaseEditorDialog({
                                             : '说明应观察到的结果'
                                         }
                                         height={160}
-                                        disabled={mutation.isPending}
+                                        disabled={frozen}
                                       />
                                     )}
                                   />
@@ -552,7 +530,7 @@ export function TestCaseEditorDialog({
                                     aria-describedby={error ? `${inputId}-error` : undefined}
                                     className={compactTextarea}
                                     rows={1}
-                                    disabled={mutation.isPending}
+                                    disabled={frozen}
                                   />
                                 )}
                                 <FieldError
@@ -576,7 +554,7 @@ export function TestCaseEditorDialog({
                                     variant="ghost"
                                     className="text-destructive hover:text-destructive"
                                     aria-label={`删除步骤 ${index + 1}`}
-                                    disabled={mutation.isPending || steps.fields.length <= 1}
+                                    disabled={frozen || steps.fields.length <= 1}
                                     onClick={() => steps.remove(index)}
                                   />
                                 }
@@ -596,7 +574,7 @@ export function TestCaseEditorDialog({
                   variant="outline"
                   size="sm"
                   className="mt-3"
-                  disabled={mutation.isPending || steps.fields.length >= maxSteps}
+                  disabled={frozen || steps.fields.length >= maxSteps}
                   onClick={() => steps.append({ action: '', expected: '' })}
                 >
                   <Plus data-icon="inline-start" className="text-theme-emphasis" />
@@ -609,34 +587,41 @@ export function TestCaseEditorDialog({
               <Button
                 type="button"
                 variant="secondary"
-                disabled={mutation.isPending}
+                disabled={submission.saving}
                 onClick={() => changeOpen(false)}
               >
-                取消
+                {submission.pending ? '收起' : '取消'}
               </Button>
               <Button
                 type="submit"
-                busy={mutation.isPending}
+                busy={submission.saving}
                 busyLabel="保存中…"
-                disabled={mutation.isPending}
+                disabled={!canWrite || submission.saving || form.formState.isSubmitting}
               >
-                保存用例
+                {submission.expired
+                  ? '核对过期记录'
+                  : submission.pending
+                    ? '重试原提交'
+                    : '保存用例'}
               </Button>
             </DialogFooter>
             <FeedbackDialog
-              type={form.formState.errors.root?.type === 'warning' ? 'warning' : 'error'}
-              message={form.formState.errors.root?.message}
+              type={submission.expired ? 'confirm' : submission.pending ? 'warning' : 'error'}
+              title={submission.pending ? '保存结果待确认' : '保存用例未完成'}
+              message={submission.error}
+              onClose={submission.dismiss}
+              destructive
+              cancelLabel="返回"
+              confirmLabel="已核对，清除本地记录"
+              onConfirm={() => {
+                submission.clearExpired();
+                closeEditor();
+              }}
             />
             {confirmDiscard && (
-              <FeedbackDialog
-                type="confirm"
-                title="放弃未保存的修改？"
-                message="关闭后，本次填写的测试用例内容将丢失。"
-                cancelLabel="继续编辑"
-                confirmLabel="放弃并关闭"
-                destructive
-                onClose={() => setConfirmDiscard(false)}
-                onConfirm={closeEditor}
+              <DiscardDraftDialog
+                onCancel={() => setConfirmDiscard(false)}
+                onDiscard={closeEditor}
               />
             )}
           </form>

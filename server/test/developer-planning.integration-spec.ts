@@ -235,6 +235,48 @@ describe('REST reviewed requirement task planning', () => {
     );
     expect(await f.db.tasks.count({ where: { requirementId: source.id } })).toBe(1);
   });
+  it('does not let the final batch exceed the readable task limit', async () => {
+    const source = await requirement();
+    const rows = Array.from({ length: 999 }, () => ({
+      id: newId(),
+      code: fixtureCode('T'),
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      requirementId: source.id,
+      title: 'Prior work',
+      priority: 'P2',
+      createdBy: f.leader.userId,
+    }));
+    await f.db.tasks.createMany({ data: rows });
+    const args = input(source.id, { expectedTasks: rows.map(({ id }) => ({ id, version: 0 })) });
+    const overflow = await call({
+      ...args,
+      tasks: [...args.tasks, { title: 'Extra', estimateHours: '1' }],
+    });
+    fail(overflow, 'TOO_LARGE');
+    expect(ok(await call(args)).createdTasks).toHaveLength(1);
+    expect(await f.db.tasks.count({ where: { requirementId: source.id } })).toBe(1000);
+  });
+  it('checks the resource tree even without selected documents and replays an earlier success', async () => {
+    const source = await requirement();
+    const args = input(source.id, { treeVersion: source.resourceVersion });
+    await f.db.requirements.update({
+      where: { id: source.id },
+      data: { resourceVersion: { increment: 1 } },
+    });
+    fail(await call(args), 'SOURCE_CHANGED');
+    const current = { ...args, treeVersion: source.resourceVersion + 1 };
+    const receipt = ok(await call(current));
+    await f.db.requirements.update({
+      where: { id: source.id },
+      data: { resourceVersion: { increment: 1 } },
+    });
+    expect(ok(await call(current))).toMatchObject({
+      replayed: true,
+      createdTasks: receipt.createdTasks,
+    });
+  });
+
   it('revalidates selected PRD revisions and object ownership before creating tasks', async () => {
     const source = await requirement(),
       otherSource = await requirement();

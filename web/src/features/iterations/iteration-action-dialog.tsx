@@ -58,7 +58,12 @@ export function ReleaseRisks({
     testCases: (id: string) =>
       paths.testCases(tenantId, projectId) + '?caseId=' + encodeURIComponent(id),
   };
-  if (!hasRisk(risks)) return <p className="text-sm text-muted-foreground">未发现发布风险。</p>;
+  if (!hasRisk(risks))
+    return (
+      <p className="text-sm text-muted-foreground">
+        未发现未完成任务、未通过的启用用例或未关闭缺陷。请另行确认用例覆盖范围及结果是否适用于当前版本。
+      </p>
+    );
   return (
     <div className="flex flex-col gap-3">
       {groups.map(([field, label, statuses]) => (
@@ -139,7 +144,7 @@ export function IterationActionDialog({
     const body: IterationTransition = {
       to: target,
       version: publishing && preview.data ? preview.data.version : version,
-      ...(reason.trim() ? { reasonMd: reason.trim() } : {}),
+      ...(requiresReason && reason.trim() ? { reasonMd: reason.trim() } : {}),
       ...(publishing && preview.data ? { riskHash: preview.data.riskHash } : {}),
       ...(publishing && risky ? { confirmRisk: true } : {}),
     };
@@ -189,7 +194,9 @@ export function IterationActionDialog({
   return (
     <Dialog
       open
-      onOpenChange={(open) => {
+      disablePointerDismissal={requiresReason && !unknown}
+      onOpenChange={(open, details) => {
+        if (!open && requiresReason && !unknown && details.reason === 'escape-key') return;
         if (!saving) onOpenChange(open);
       }}
     >
@@ -236,7 +243,7 @@ export function IterationActionDialog({
             </FieldLabel>
             <Textarea
               id="iteration-action-reason"
-              placeholder="简要说明调整原因"
+              placeholder={publishing ? '说明已知风险及处理安排' : '简要说明回退原因'}
               maxLength={10000}
               value={reason}
               disabled={saving || unknown}

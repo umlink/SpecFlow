@@ -11,12 +11,13 @@ import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { TasksService } from '../tasks/tasks.service.js';
 import { openIteration } from '../work-items/work-item-policy.js';
-import { planningCommit } from './developer-planning.dto.js';
+import { maxRelatedTasks, planningCommit } from './developer-planning.dto.js';
 import type { CreateRequirementTasksInput } from './developer-planning.dto.js';
 
 const requirementRow = z.array(
   z.object({
     version: z.union([z.number(), z.bigint()]).transform(Number),
+    treeVersion: z.union([z.number(), z.bigint()]).transform(Number),
     status: z.string(),
     iterationId: z.string().nullable(),
   }),
@@ -97,15 +98,19 @@ export class DeveloperPlanningService {
           await openIteration(tx, tenantId, input.projectId, hint.iterationId);
           const [source] = requirementRow.parse(
             await tx.$queryRaw`
-          SELECT version,status,iteration_id AS iterationId FROM requirements
+          SELECT version,resource_version AS treeVersion,status,iteration_id AS iterationId FROM requirements
           WHERE tenant_id=${tenantId} AND project_id=${input.projectId} AND id=${input.requirementId} FOR SHARE`,
           );
           if (!source) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-          if (source.version !== input.sourceVersion || source.iterationId !== hint.iterationId)
+          if (
+            source.version !== input.sourceVersion ||
+            source.iterationId !== hint.iterationId ||
+            (input.treeVersion !== undefined && input.treeVersion !== source.treeVersion)
+          )
             throw new BusinessError(
               409,
               'SOURCE_CHANGED',
-              'Requirement changed. Read and confirm again.',
+              'Requirement or resource tree changed. Read and confirm again.',
             );
           if (source.status === 'cancelled')
             throw new BusinessError(409, commonErrorCodes.STATE_CONFLICT);
@@ -117,13 +122,13 @@ export class DeveloperPlanningService {
             await tx.$queryRaw`
             SELECT id,version,title,status FROM tasks WHERE tenant_id=${tenantId}
             AND project_id=${input.projectId} AND requirement_id=${input.requirementId}
-            ORDER BY id LIMIT 1001 FOR SHARE`,
+            ORDER BY id LIMIT ${maxRelatedTasks + 1} FOR SHARE`,
           );
-          if (existing.length > 1000)
+          if (existing.length + input.tasks.length > maxRelatedTasks)
             throw new BusinessError(
               413,
               'TOO_LARGE',
-              'More than 1000 related tasks; use the web workflow.',
+              `Import would exceed ${maxRelatedTasks} related tasks. Use the web workflow.`,
             );
           const expected = new Map(input.expectedTasks.map((task) => [task.id, task.version]));
           if (

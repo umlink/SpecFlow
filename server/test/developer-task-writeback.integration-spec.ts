@@ -240,6 +240,29 @@ describe('REST own-task writes in real MySQL transactions', () => {
     );
     await assertUntouched(linked.id);
   });
+  it('blocks start and completion after parent cancellation but preserves committed receipts', async () => {
+    const parent = await requirement();
+    const active = await task({ requirementId: parent.id });
+    const pending = await task({ requirementId: parent.id, status: 'todo' });
+    const delivered = await task({ requirementId: parent.id });
+    const original = complete(delivered.id, 0, { requirementVersion: parent.version });
+    const receipt = ok(await write('complete', original));
+    const cancelled = await f.db.requirements.update({
+      where: { id: parent.id },
+      data: { status: 'cancelled', version: { increment: 1 } },
+    });
+    const latest = { requirementVersion: cancelled.version };
+    fail(await write('state', update(pending.id, 0, latest)), 'STATE_CONFLICT');
+    fail(await write('complete', complete(active.id, 0, latest)), 'STATE_CONFLICT');
+    expect(ok(await write('complete', original))).toMatchObject({
+      replayed: true,
+      commentId: receipt.commentId,
+    });
+    expect((await f.db.tasks.findUniqueOrThrow({ where: { id: active.id } })).status).toBe(
+      'in_progress',
+    );
+  });
+
   it('rejects absent, empty and mixed unsuccessful checks without consuming a key', async () => {
     const row = await task();
     const args = complete(row.id);

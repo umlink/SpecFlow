@@ -12,7 +12,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
-import { Columns3, List, ListTodo, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Columns3, List, ListTodo, RotateCcw } from 'lucide-react';
 import { StatusBadge } from '@/components/business/status-badge';
 import { PriorityBadge } from '@/components/business/priority-badge';
 import { Button } from '@/components/ui/button';
@@ -106,6 +106,7 @@ function TaskListPageBody() {
     () => new Map((iterations.data?.items ?? []).map((item) => [item.id, item.name])),
     [iterations.data],
   );
+  const filtered = Object.keys(filters).length > 0;
   const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
   const searchSubmit = useQuerySubmit();
   const hasMore = query.hasNextPage;
@@ -432,19 +433,20 @@ function TaskListPageBody() {
             />
           ) : (
             <ProjectEmpty
-              title="还没有任务"
+              title={filtered ? '当前筛选下没有任务' : '还没有任务'}
               description={
-                code
-                  ? '没有匹配该编码的任务；请确认编码输入是否完整。'
+                filtered
+                  ? '可调整或重置筛选条件后重试。'
                   : '创建第一条任务；可关联需求，由需求拆解交付。'
               }
             />
           )}
           {query.isSuccess && rows.length === 0 && (query.data.pages[0]?.total ?? 0) > 0 && (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <TriangleAlert className="size-3.5" aria-hidden="true" />
-              列表数据与统计不一致，请刷新重试。
-            </p>
+            <FeedbackDialog
+              type="warning"
+              message="列表数据与统计不一致，请刷新重试。"
+              eventKey={query.data}
+            />
           )}
         </TabsContent>
       </div>

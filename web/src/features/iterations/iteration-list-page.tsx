@@ -230,6 +230,7 @@ export function IterationListPage() {
             迭代列表
           </h2>
           <CreateIterationDialog
+            key={JSON.stringify([tenantId, projectId])}
             tenantId={tenantId}
             projectId={projectId}
             onCreated={(iteration) =>
@@ -273,10 +274,10 @@ export function IterationListPage() {
           />
         ) : (
           <ProjectEmpty
-            title="还没有迭代"
+            title={code || status ? '当前筛选下没有迭代' : '还没有迭代'}
             description={
               code || status
-                ? '没有匹配当前筛选的迭代，可重置筛选后查看全部。'
+                ? '可调整或重置筛选条件后重试。'
                 : '创建第一个迭代，把需求排入后按节奏交付。'
             }
           />

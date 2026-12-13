@@ -272,7 +272,7 @@ for (const field of ['status', 'priority'] as const) {
           exact: field === 'status',
         })
         .click();
-      await expect(page.getByText('还没有任务', { exact: true })).toBeVisible();
+      await expect(page.getByText('当前筛选下没有任务', { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: '打开任务 实现登录表单校验' })).toHaveCount(0);
       expect(f.writes).toHaveLength(1);
       await expect(page).toHaveURL(/status=todo&priority=P1/);

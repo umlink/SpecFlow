@@ -43,12 +43,14 @@ export function TestCaseImportDialog({
   tenantId,
   projectId,
   requirementId,
+  canImport,
   open,
   onOpenChange,
 }: {
   tenantId: string;
   projectId: string;
   requirementId: string | undefined;
+  canImport: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -93,7 +95,7 @@ export function TestCaseImportDialog({
   }
   const mutation = useMutation({
     mutationFn: () => {
-      if (!requirementId || !file) throw new Error('请先选择导入文件。');
+      if (!canImport || !requirementId || !file) throw new Error('请先选择导入文件。');
       const current = idempotency.current;
       const intent =
         current && current.scope === scope && current.file === file && current.format === format
@@ -110,7 +112,7 @@ export function TestCaseImportDialog({
       void client.invalidateQueries({ queryKey: testingScope(tenantId, projectId) });
     },
     onError: (cause) => {
-      const unknown = isWriteOutcomeUnknown(cause);
+      const unknown = uncertain || isWriteOutcomeUnknown(cause);
       setUncertain(unknown);
       if (!unknown) idempotency.current = null;
       setError(
@@ -120,7 +122,7 @@ export function TestCaseImportDialog({
       );
     },
   });
-  const inputLocked = mutation.isPending || uncertain;
+  const inputLocked = !canImport || mutation.isPending || uncertain;
   function close() {
     if (mutation.isPending) return;
     onOpenChange(false);
@@ -297,11 +299,18 @@ export function TestCaseImportDialog({
         )}
         <DialogFooter>
           <Button type="button" variant="secondary" disabled={mutation.isPending} onClick={close}>
-            取消
+            {result ? '完成' : uncertain ? '收起' : '取消'}
           </Button>
           <Button
             type="button"
-            disabled={!requirementId || !file || templatePending !== null}
+            disabled={
+              !canImport ||
+              !requirementId ||
+              !file ||
+              mutation.isPending ||
+              result !== null ||
+              templatePending !== null
+            }
             busy={mutation.isPending}
             busyLabel={uncertain ? '核对中…' : '导入中…'}
             onClick={() => {
@@ -312,7 +321,7 @@ export function TestCaseImportDialog({
             }}
           >
             <Upload data-icon="inline-start" />
-            {uncertain ? '核对原导入结果' : '开始导入'}
+            {result ? '已导入' : uncertain ? '核对原导入结果' : '开始导入'}
           </Button>
         </DialogFooter>
       </DialogContent>

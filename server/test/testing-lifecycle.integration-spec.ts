@@ -106,7 +106,7 @@ describe('case smoke results', () => {
     ]);
   });
 
-  it('keeps smoke results on unchanged input, resets changed steps, and upgrades old receipts', async () => {
+  it('keeps formal and smoke results on unchanged input, resets changed steps, and upgrades old receipts', async () => {
     const row = await createCase();
     const base = `/test-cases/${row.id}`;
     const body = { version: row.version, status: 'passed' };
@@ -145,14 +145,22 @@ describe('case smoke results', () => {
     });
     expect(unchanged.statusCode, unchanged.body).toBe(200);
     const edited = dto.testCaseResponse.parse(unchanged.json<unknown>());
-    expect(edited).toMatchObject({ smokeStatus: 'blocked', smokeNote: current.smokeNote });
+    expect(edited).toMatchObject({
+      executionStatus: 'passed',
+      smokeStatus: 'blocked',
+      smokeNote: current.smokeNote,
+    });
     const changed = await f.request(f.member, 'PATCH', base, {
       version: edited.version,
       steps: [{ ...edited.steps[0], action: '使用支付账号打开页面' }],
     });
     expect(changed.statusCode, changed.body).toBe(200);
     const reset = dto.testCaseResponse.parse(changed.json<unknown>());
-    expect(reset).toMatchObject({ smokeStatus: 'pending', smokeNote: null });
+    expect(reset).toMatchObject({
+      executionStatus: 'pending',
+      smokeStatus: 'pending',
+      smokeNote: null,
+    });
     const retired = await f.request(f.member, 'POST', `${base}/retire`, { version: reset.version });
     expect(retired.statusCode, retired.body).toBe(200);
     expect(

@@ -2,10 +2,10 @@
 name: specflow-task
 description: 新建或更新本人 SpecFlow 任务，或在目标仓库执行任务、保存方案、开发验证并复核后回写完成。支持独立查询、仅验证或已有交付的完成回写，不强制重走执行流程。
 metadata:
-  version: 1.4.1
+  version: 1.5.0
 ---
 
-版本：`1.4.1`。
+版本：`1.5.0`。
 
 # SpecFlow 本人任务
 
@@ -29,7 +29,7 @@ metadata:
 - 明确执行（含未被用户缩小范围的网页执行指令）：按下方步骤连续完成；上述局部分支不落入这个流程。
 
 1. 明确任务时直接读取；未选任务时才按需 [查询项目](../specflow/references/api/list-projects.md) 与 [本人任务](../specflow/references/api/list-my-tasks.md)。仅查询不授权执行，现成授权不覆盖全部候选，不自动轮询新任务。
-2. 先[查方案](../specflow/references/api/get-technical-plan.md)记录 `contextHash`，再[读任务](../specflow/references/api/get-task.md)，设 `includeRelatedTasks=false`。核对本人负责人、可用动作、目标仓库及 AGENTS.md。复用关联需求和澄清，只补采用的 PRD 正文。编码开始或恢复时[同步项目规则](../specflow/references/api/get-project-coding-rules.md)，用于方案、实现和复核。仅按需读取评论和历史。
+2. 先[查方案](../specflow/references/api/get-technical-plan.md)记录 `contextHash`，再[读任务](../specflow/references/api/get-task.md)，设 `includeRelatedTasks=false`。核对本人负责人、可用动作、目标仓库及 AGENTS.md。关联需求取消时停止开发。已进行中的任务先与当前会话、已有执行记录和工作区改动核对，确认同一身份、任务、方案修订与代码基线。其他会话正在处理或归属不清时先保留现场，暂停该任务并确认接续范围。复用关联需求和澄清，只补采用的 PRD 正文。编码开始或恢复时[同步项目规则](../specflow/references/api/get-project-coding-rules.md)，用于方案、实现和复核。仅按需读取评论和历史。
 3. **复用方案**：核对 ready 正文、任务范围和当前代码。读完来源再查方案，确认指纹一致且仍 ready；修订或正文改变时重新审阅。taskVersion 改变则补读任务及变化关联，复核负责人、状态和可用动作。仍适用即跳过保存；代码变化导致方案不适用时修订。
 4. **新建或修订方案**：missing、stale 或方案不适用时，从项目地图定位本任务入口，按[设计要求](../specflow/references/execution.md#业务分析与技术设计)写 bodyMd：现有实现与复用点、受影响的新增/编辑/历史数据、正反例、边界与验收方法。未决规则先澄清。写完再查指纹，与读来源前一致才[保存](../specflow/references/api/save-technical-plan.md)并回读 ready 及正文；变化则重新核对来源和设计。任务执行授权涵盖必要的方案保存。
 5. 保存方案后读最新任务，复用方案则沿用已核实版本。todo 或原阻塞已解除的 blocked 按[状态接口](../specflow/references/api/update-task-state.md)进入 in_progress，已进行中跳过。写入用已核实或本次成功返回的版本。冲突、改派或来源变化时停止提交，重读比较；服务端重验权限、来源、版本与方案状态。
@@ -42,7 +42,7 @@ metadata:
 - 在新建或修订方案中，把受影响的验收场景对应到实现入口和可执行检查。复用仍适用的既有方案时，只在本次验证中补齐对应关系，不为补格式重保存方案。
 - **平台用例未生成、未查或没有匹配项，都不构成任务开始或开发阻塞。** 以已确认的任务验收条件和采用的需求/PRD 为依据，执行目标仓库可用的最小充分检查。业务预期本身尚不明确时，仍按共享规则先澄清。
 - 完整开发执行涵盖相关用例的只读冒烟自测：优先用明确提供的用例；否则按关联需求[分页查询启用用例](../specflow/references/api/query-test-cases.md)（`requirementId`、`state=active`），按本任务场景筛选。同轮同需求复用有效清单，只取匹配项的当前步骤。无关联需求且未指定用例时跳过。按 [test 冒烟分支](../specflow-test/references/execute.md#冒烟自测) 的「仅验证」执行可自动运行的匹配项；步骤、版本、环境和预期一致可直接采用本轮实际证据。无匹配项继续仓库验证；人工或环境受限项注明缺口，只在必要验收缺证时阻塞交付。任务交付授权不自动包含创建用例、正式测试或回写用例状态。
-- 完成前回读任务，确认状态为 `in_progress` 且允许 `complete_my_task`。按必要验收提交至少一项实际检查，`checks` 全部为 `passed`。非必要缺口列入 `unverified`，不得借此绕过必要验收。
+- 完成前回读任务，确认状态为 `in_progress` 且允许 `complete_my_task`。按必要验收提交至少一项实际检查，`checks` 全部为 `passed`。用 `checks` 的名称和实际结果对应必要场景与可观察行为，摘要标明方案修订及代码基线。静态检查不能单独证明业务行为。方案或代码改变后重新判断受影响证据并补验，禁止只替换版本号。非必要缺口列入 `unverified`，不得借此绕过必要验收。
 - 交付摘要分别列出仓库检查及证据、实际执行的平台用例编号及结果、已知覆盖缺口和未验证场景。缺少平台用例不等同于仓库检查未运行，也不等同于正式测试通过。必要验收尚无充分证据时，不报告通过。后续用例就绪，用同一验收场景核对其步骤和预期，只补未覆盖部分或本次明确要求的验证。
 
 本入口承接原任务 `apply → verify → finish` 连续流程；不要求用户逐个输入旧意图。未经授权不提交/推送代码、部署或补记工时；完成任务不完成需求或迭代。

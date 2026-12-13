@@ -1163,7 +1163,7 @@ function RequirementDetailPageBody() {
                 <CopyForAiButton
                   intent="clarify"
                   reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
-                  label="AI分析"
+                  label="复制分析指令"
                   successFeedback="button"
                 />
               )}

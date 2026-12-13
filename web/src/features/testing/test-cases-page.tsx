@@ -25,7 +25,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { RequirementSearchSelect, requirementDetailQuery } from '@/features/requirements';
 import { useQuerySubmit, useUrlDraft } from '@/hooks/use-url-draft';
 import { QuerySubmitButton } from '@/components/common/query-submit-button';
-import { withoutDefectDialog } from '@/lib/defect-navigation';
 import { testCaseListInfiniteQuery, testCaseQuery } from './queries';
 import {
   testCaseExecutionStatusSchema,
@@ -141,6 +140,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
     ...requirementDetailQuery(tenantId, projectId, requirementId ?? ''),
     enabled: Boolean(requirementId),
   });
+  const canImport = canWrite && Boolean(requirementId) && requirement.isSuccess;
   const columns: ColumnDef<TestCaseSummary>[] = [
     {
       id: 'code',
@@ -449,7 +449,10 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
                 </SelectItem>
               </SelectContent>
             </Select>
-            <Select value={priority ?? 'all'} onValueChange={(value) => update('priority', value)}>
+            <Select
+              value={filters.priority ?? 'all'}
+              onValueChange={(value) => update('priority', value)}
+            >
               <SelectTrigger aria-label="优先级">
                 <SelectValue />
               </SelectTrigger>
@@ -464,7 +467,10 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
                 ))}
               </SelectContent>
             </Select>
-            <Select value={method ?? 'all'} onValueChange={(value) => update('method', value)}>
+            <Select
+              value={filters.method ?? 'all'}
+              onValueChange={(value) => update('method', value)}
+            >
               <SelectTrigger aria-label="测试方式">
                 <SelectValue />
               </SelectTrigger>
@@ -504,13 +510,10 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           </div>
         </CollapsibleContent>
       </Collapsible>
-      <header className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <TestTube2 className="size-4 text-muted-foreground" />
+      <header className="flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-4">
+        <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+          <TestTube2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           测试用例
-          <span className="font-normal tabular-nums text-muted-foreground">
-            {pageError ? '—' : (query.data?.pages[0]?.total ?? 0)}
-          </span>
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           <TestCaseExportMenu
@@ -526,7 +529,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={!requirementId || requirement.isError}
+                disabled={!canImport}
                 onClick={() => setImportOpen(true)}
               >
                 <Upload data-icon="inline-start" />
@@ -537,6 +540,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           </Tooltip>
           <Button
             size="sm"
+            disabled={!canWrite}
             onClick={() => {
               setEditingCase(undefined);
               setEditorOpen(true);
@@ -550,7 +554,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
               reference={{ tenantId, projectId, type: 'requirement', id: requirementId }}
               successFeedback="button"
               intent="generate_cases"
-              label="复制用例生成"
+              label="复制用例生成指令"
             />
           )}
         </div>
@@ -618,7 +622,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
           isLoading={query.isPending}
           isRefreshing={query.isRefetching && !query.isFetchingNextPage}
           getRowId={(row) => row.id}
-          resetKey={`${tenantId}:${projectId}:${withoutDefectDialog(`?${params}`)}`}
+          resetKey={`${tenantId}:${projectId}:${JSON.stringify(filters)}`}
           storageKey="aiflow:test-cases:v2"
           growColumnId="assignee"
           stickyLastColumn
@@ -632,7 +636,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
       ) : (
         <ProjectEmpty
           title="当前筛选下没有测试用例"
-          description="可调整筛选条件，或新建测试用例。"
+          description={canWrite ? '可调整筛选条件，或新建测试用例。' : '请尝试调整筛选条件。'}
         />
       )}
       <TestCaseDetailSheet
@@ -656,6 +660,7 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
         tenantId={tenantId}
         projectId={projectId}
         requirementId={requirementId}
+        canImport={canImport}
         open={importOpen && !accessLost}
         onOpenChange={setImportOpen}
       />

@@ -2,10 +2,10 @@
 name: specflow-dailyrpt
 description: 根据当前仓库当天开发内容自动填报本人日报工时，或将用户提供的工作内容与工时直接上报到当前项目及指定任务。核查当天记录并排除已填任务、缺陷和事项。
 metadata:
-  version: 1.4.1
+  version: 1.5.0
 ---
 
-版本：`1.4.1`。
+版本：`1.5.0`。
 
 # SpecFlow 工时填报
 

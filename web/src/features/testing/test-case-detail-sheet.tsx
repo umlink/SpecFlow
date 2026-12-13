@@ -527,7 +527,7 @@ function ScopedDetail({
                 <CopyForAiButton
                   reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
                   intent="smoke_test"
-                  label="AI自测"
+                  label="复制自测指令"
                   successFeedback="button"
                 />
               )}

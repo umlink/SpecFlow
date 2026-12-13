@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: e94021aa15566ca3ae2488f9f61e26d21cb11ff7274347955d30540135eb9d45
+// Generated from web/openapi.json; SHA-256: 4afa54c40206ff41f2423c9cc335b93b4ca6c8f1527b02cd91f1491332d75d00
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -32570,6 +32570,7 @@ export interface operations {
                     /** Format: uuid */
                     requirementId: string;
                     sourceVersion: number;
+                    treeVersion?: number;
                     sources?: {
                         /** Format: uuid */
                         resourceId: string;

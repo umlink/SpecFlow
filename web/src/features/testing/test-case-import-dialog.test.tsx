@@ -26,6 +26,7 @@ it('recovers an uncertain import with the original file, scope and key', async (
       <TestCaseImportDialog
         tenantId="t"
         projectId="p"
+        canImport
         requirementId="r"
         open
         onOpenChange={vi.fn()}
@@ -47,4 +48,32 @@ it('recovers an uncertain import with the original file, scope and key', async (
   expect(api.mock.calls[1]).toEqual(api.mock.calls[0]);
   expect(screen.getByLabelText('导入报告')).toHaveTextContent('新增 2 条，重复跳过 1 条');
   expect(picker).toHaveAttribute('aria-disabled', 'false');
+  expect(screen.getByRole('button', { name: '已导入' })).toBeDisabled();
+  fireEvent.drop(picker, { dataTransfer: { files: [new File(['new'], 'new.xlsx')] } });
+  expect(screen.getByRole('button', { name: '开始导入' })).toBeEnabled();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it('blocks importing if the project becomes read-only after file selection', () => {
+  const client = new QueryClient();
+  const view = (canImport: boolean) => (
+    <QueryClientProvider client={client}>
+      <TestCaseImportDialog
+        tenantId="t"
+        projectId="p"
+        requirementId="r"
+        canImport={canImport}
+        open
+        onOpenChange={vi.fn()}
+      />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(view(true));
+  fireEvent.drop(screen.getByRole('button', { name: '选择导入文件' }), {
+    dataTransfer: { files: [new File(['data'], 'file.xlsx')] },
+  });
+  const button = screen.getByRole('button', { name: '开始导入' });
+  expect(button).toBeEnabled();
+  rerender(view(false));
+  expect(button).toBeDisabled();
 });

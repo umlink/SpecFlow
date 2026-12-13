@@ -574,9 +574,6 @@ export class TestingCasesService {
             if (current.version !== body.version) {
               throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
             }
-            const stepsChanged =
-              body.steps !== undefined &&
-              JSON.stringify(body.steps) !== JSON.stringify(current.stepsJson);
             if (body.businessModuleId !== undefined)
               await validateCaseModule(
                 tx,
@@ -589,7 +586,7 @@ export class TestingCasesService {
               await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId);
             const steps =
               body.steps === undefined ? undefined : dto.normalizeTestCaseSteps(body.steps);
-            const smokeBasisChanged =
+            const executionBasisChanged =
               (steps !== undefined && stepContentChanged(steps, current.stepsJson)) ||
               (body.preconditionMd !== undefined &&
                 body.preconditionMd !== current.preconditionMd) ||
@@ -611,11 +608,7 @@ export class TestingCasesService {
                 ...(steps !== undefined ? { stepsJson: steps } : {}),
                 version: { increment: 1 },
                 updatedBy: actor.userId,
-                ...(stepsChanged ||
-                ['preconditionMd', 'method'].some((field) => Object.hasOwn(body, field))
-                  ? { executionStatus: 'pending' }
-                  : {}),
-                ...(smokeBasisChanged ? resetSmoke : {}),
+                ...(executionBasisChanged ? { executionStatus: 'pending', ...resetSmoke } : {}),
               },
             });
             if (changed.count !== 1)

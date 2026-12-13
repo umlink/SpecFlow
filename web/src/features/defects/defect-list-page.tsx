@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { listReadFeedback } from '@/lib/api/list-read-feedback';
 import { FeedbackDialog } from '@/components/common/error-dialog';
 import { TruncatedText } from '@/components/common/truncated-text';
@@ -13,6 +14,10 @@ import { useProjectAccess } from '@/features/projects';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   defectCategoryFilterSchema,
+  defectPrioritySchema,
+  defectResolutionSchema,
+  defectSeveritySchema,
+  defectStatusSchema,
   defectCategoryLabels,
   defectCategorySchema,
   defectSceneSchema,
@@ -52,20 +57,19 @@ import { defectFilterQuery } from './api';
 import { CreateDefectDialog } from './create-defect-dialog';
 import { defectListQuery, recheckDefectRecord, syncDefectRecord } from './queries';
 import type { DefectFilters } from './api';
-import type {
-  DefectDetail,
-  DefectResolution,
-  DefectSeverity,
-  DefectStatus,
-  DefectPriority,
-} from './schemas';
+import type { DefectDetail } from './schemas';
 
+const personScopeSchema = z.enum(['assigned_to_me', 'reported_by_me', 'all', 'selected']);
+const personFieldSchema = z.enum(['assignee', 'reporter']);
+const idSchema = z.uuid();
 function parseIds(value: string | null): string[] {
-  return (
-    value
-      ?.split(',')
-      .map((item) => item.trim())
-      .filter(Boolean) ?? []
+  return Array.from(
+    new Set(
+      value
+        ?.split(',')
+        .map((item) => item.trim())
+        .filter((item) => idSchema.safeParse(item).success),
+    ),
   );
 }
 
@@ -73,18 +77,18 @@ export function DefectListPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const personScope =
-    (params.get('personScope') as DefectFilters['personScope'] | null) ?? 'assigned_to_me';
-  const personField =
-    (params.get('personField') as DefectFilters['personField'] | null) ?? undefined;
-  const personIds = parseIds(params.get('personIds'));
-  const status = (params.get('status') as DefectStatus | null) ?? '';
-  const resolution = (params.get('resolution') as DefectResolution | null) ?? '';
-  const severity = (params.get('severity') as DefectSeverity | null) ?? '';
-  const sceneResult = defectSceneSchema.safeParse(params.get('scene'));
-  const scene = sceneResult.success ? sceneResult.data : '';
+    personScopeSchema.safeParse(params.get('personScope')).data ?? 'assigned_to_me';
+  const personField = personFieldSchema.safeParse(params.get('personField')).data;
+  const peopleParam = params.get('personIds');
+  const personIds = useMemo(() => parseIds(peopleParam), [peopleParam]);
+  const status = defectStatusSchema.safeParse(params.get('status')).data;
+  const resolution = defectResolutionSchema.safeParse(params.get('resolution')).data;
+  const severity = defectSeveritySchema.safeParse(params.get('severity')).data;
+  const scene = defectSceneSchema.safeParse(params.get('scene')).data;
   const category = defectCategoryFilterSchema.safeParse(params.get('category')).data;
-  const priority = (params.get('priority') as DefectPriority | null) ?? '';
-  const requirementIds = parseIds(params.get('requirementIds'));
+  const priority = defectPrioritySchema.safeParse(params.get('priority')).data;
+  const requirementsParam = params.get('requirementIds');
+  const requirementIds = useMemo(() => parseIds(requirementsParam), [requirementsParam]);
   const keyword = params.get('keyword') ?? '';
   const [keywordDraft, setKeywordDraft] = useUrlDraft(keyword);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);

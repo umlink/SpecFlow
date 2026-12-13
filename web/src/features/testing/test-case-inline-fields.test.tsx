@@ -221,7 +221,7 @@ it('keeps step edits when opening a defect overlay and still blocks leaving the 
   try {
     const router = renderTestCaseDetail(vi.fn(), source);
     expect(await screen.findByText('表单提交需求')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'AI自测' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '复制自测指令' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '复制正式测试' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '复制冒烟自测' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '编辑步骤与预期' }));

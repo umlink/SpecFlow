@@ -44,6 +44,7 @@ export function technicalPlanSourceHash(task: TaskSource): string {
     .digest('hex');
 }
 const requirementSourceSelect = {
+  status: true,
   id: true,
   title: true,
   descriptionMd: true,
@@ -180,7 +181,10 @@ export class TaskTechnicalPlansService {
           dto.technicalPlanResponse,
           async () => {
             if (task.version !== body.version) throw new BusinessError(409, 'VERSION_CONFLICT');
-            if (['done', 'cancelled'].includes(task.status))
+            if (
+              ['done', 'cancelled'].includes(task.status) ||
+              (ownOnly && task.requirementIdRelation?.status === 'cancelled')
+            )
               throw new BusinessError(409, 'STATE_CONFLICT');
             const hash = technicalPlanSourceHash(task);
             if (body.contextHash !== hash)

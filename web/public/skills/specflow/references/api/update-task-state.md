@@ -67,7 +67,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `appliedVersion` | integer                                                                                                                                                                                                                                             |
 | `replayed`       | boolean                                                                                                                                                                                                                                             |
 
-返回 task、commentId、appliedVersion、replayed；task 仅含 id/version/updatedAt/status/iterationId/blockedReason，完整详情按需读取 get-task；读取当前 task，不把原 appliedVersion 当最新状态。不能通过该接口任意取消/重开/完成；完成走 complete-task。资料 sources≤100，均为已读真实修订。
+返回 task、commentId、appliedVersion、replayed；task 仅含 id/version/updatedAt/status/iterationId/blockedReason，完整详情按需读取 get-task；读取当前 task，不把原 appliedVersion 当最新状态。关联需求已取消时禁止进入 in_progress，仍可记录阻塞或退回待办。不能通过该接口任意取消/重开/完成；完成走 complete-task。资料 sources≤100，均为已读真实修订。
 
 ## 失败与恢复
 

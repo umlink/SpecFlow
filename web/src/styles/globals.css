@@ -149,6 +149,20 @@
 }
 
 .dark {
+  --status-label: #e2e8f0;
+  --status-todo: #a3b3c8;
+  --status-todo-bg: #293342;
+  --status-confirmed: #67e8f9;
+  --status-confirmed-bg: #163640;
+  --status-progress: #a5b4fc;
+  --status-progress-bg: #292b50;
+  --status-blocked: #fbbf24;
+  --status-blocked-bg: #422f19;
+  --status-done: #6ee7b7;
+  --status-done-bg: #133a30;
+  --status-cancelled: var(--status-todo);
+  --status-danger: #fda4af;
+  --status-danger-bg: var(--destructive-surface);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

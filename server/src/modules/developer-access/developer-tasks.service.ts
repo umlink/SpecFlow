@@ -141,6 +141,15 @@ export class DeveloperTasksService {
             await this.versions(tx, tenantId, locked, input);
             // Only a fresh write must still meet the delivery conditions. A successful
             // retry can legitimately find the task done or subsequently reopened.
+            if (
+              locked.requirement?.status === 'cancelled' &&
+              (isCompletion || input.to === 'in_progress')
+            )
+              throw new BusinessError(
+                409,
+                commonErrorCodes.STATE_CONFLICT,
+                'Requirement cancelled.',
+              );
             if (isCompletion) {
               if (locked.row.status !== 'in_progress')
                 throw new BusinessError(

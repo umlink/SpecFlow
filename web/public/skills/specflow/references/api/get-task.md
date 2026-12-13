@@ -54,7 +54,7 @@ HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业�
 | `availableActions` | array<string>                                                                                                                                                                                                                                       |
 | `readOnly`         | boolean                                                                                                                                                                                                                                             |
 
-返回 task、关联 requirement/iteration、availableActions 和 readOnly。任务字段取 task.version；关联需求字段取 requirement.requirement.version。仅本人可写的进行中任务返回 `complete_my_task`。待办和阻塞任务可先按授权更新状态。可用动作不能代替完成时的方案和验收检查。读取全部关联任务不是执行单任务的默认要求。
+返回 task、关联 requirement/iteration、availableActions 和 readOnly。任务字段取 task.version；关联需求字段取 requirement.requirement.version。关联需求已取消时仅保留阻塞或退回待办，不保存新方案、不进入进行中、不完成。其余仅本人可写的进行中任务返回 `complete_my_task`。待办和阻塞任务可先按授权更新状态。可用动作不能代替完成时的方案和验收检查。读取全部关联任务不是执行单任务的默认要求。
 
 消费路径：用 `task.assignee?.id` 核对当前负责人，用 `task.id/version/requirementId` 固定目标；`requirement` 可为 null，有关联时从 `requirement.requirement` 读取该需求正文和版本。不能将 `readOnly=true` 或缺少允许动作的详情当作写入授权。
 

@@ -269,6 +269,67 @@ describe('SpecFlow dedicated developer REST', () => {
     await f.db.tenants.update({ where: { id: f.tenantId }, data: { status: 'disabled' } });
     expect((await post('context')).statusCode).toBe(403);
   });
+  it('keeps cancelled parent tasks readable and replays plans without accepting revisions', async () => {
+    const projectId = f.projectId;
+    const parent = await f.db.requirements.create({
+      data: {
+        id: newId(),
+        tenantId: f.tenantId,
+        projectId,
+        code: fixtureCode('R'),
+        title: 'Plan source',
+        status: 'confirmed',
+        priority: 'P2',
+        createdBy: f.leader.userId,
+      },
+    });
+    const task = await f.db.tasks.create({
+      data: {
+        id: newId(),
+        tenantId: f.tenantId,
+        projectId,
+        code: fixtureCode('T'),
+        title: 'Delivery',
+        status: 'in_progress',
+        priority: 'P2',
+        createdBy: f.leader.userId,
+        requirementId: parent.id,
+        assigneeId: f.member.userId,
+      },
+    });
+    const target = { projectId, taskId: task.id };
+    const query = await post('tasks/technical-plan/query', target);
+    const plan = z.object({ data: technicalPlanResponse }).parse(rawJson<unknown>(query)).data;
+    const input = {
+      ...target,
+      version: plan.taskVersion,
+      contextHash: plan.contextHash,
+      bodyMd: 'Verify the selected scope.',
+      idempotencyKey: newId(),
+    };
+    const saved = await post('tasks/technical-plan', input);
+    expect(saved.statusCode, saved.body).toBe(200);
+    await f.db.requirements.update({
+      where: { id: parent.id },
+      data: { status: 'cancelled', version: { increment: 1 } },
+    });
+    const context = await post('tasks/context', target);
+    expect(
+      z.object({ data: taskContextResponse }).parse(rawJson<unknown>(context)).data
+        .availableActions,
+    ).toEqual(['update_my_task_state']);
+    expect((await post('tasks/technical-plan', input)).statusCode).toBe(200);
+    const revised = await post('tasks/technical-plan', {
+      ...input,
+      version: plan.taskVersion + 1,
+      idempotencyKey: newId(),
+      bodyMd: 'Changed scope.',
+    });
+    expect(revised.statusCode, revised.body).toBe(409);
+    expect((await f.db.tasks.findUniqueOrThrow({ where: { id: task.id } })).version).toBe(
+      plan.taskVersion + 1,
+    );
+  });
   it('reads scoped contexts, atomically imports and completes own task; token re-exchange keeps idempotency identity', async () => {
     const requirement = await f.db.requirements.create({
       data: {
@@ -294,7 +355,8 @@ describe('SpecFlow dedicated developer REST', () => {
     const input = {
       projectId: f.projectId,
       requirementId: requirement.id,
-      sourceVersion: 0,
+      sourceVersion: read.requirement.version,
+      treeVersion: read.prds.treeVersion,
       expectedTasks: [],
       tasks: [
         { estimateHours: '8', title: 'SpecFlow delivery', assignment: 'me' },

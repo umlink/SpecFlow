@@ -10,7 +10,9 @@ import { CreateDefectDialog } from './create-defect-dialog';
 import { createDefect } from './api';
 
 vi.mock('./api', () => ({ createDefect: vi.fn() }));
+const access = vi.hoisted(() => ({ canWrite: true }));
 vi.mock('@/features/projects', () => ({
+  useProjectAccess: () => access,
   ProjectMemberSearchSelect: () => null,
 }));
 vi.mock('@/features/requirements', () => ({
@@ -108,6 +110,7 @@ async function submit() {
   fireEvent.click(screen.getByRole('button', { name: '提交缺陷' }));
 }
 beforeEach(() => {
+  access.canWrite = true;
   vi.mocked(createDefect).mockReset();
 });
 
@@ -146,6 +149,7 @@ it.each([
 
 it.each([
   new ApiError(null, clientErrorCodes.NETWORK_ERROR, '网络结果未知'),
+  new ApiError(408, 1016, '请求超时'),
   new ApiError(503, 1016, '服务暂时不可用'),
   new ApiError(200, clientErrorCodes.INVALID_RESPONSE, '响应格式无效'),
 ])('replays a committed create with the original body and key after $code', async (failure) => {
@@ -248,7 +252,7 @@ it('keeps a failed submission scoped to its original source and initializes a di
   expect(screen.queryByLabelText('缺陷期望结果')).not.toBeInTheDocument();
   const originalDescription = [
     '### 1. 复现步骤',
-    '> 通过什么步骤触的问题',
+    '> 通过哪些步骤触发问题',
     '1. 打开 A',
     '### 2. 实际结果',
     '> 缺陷的具体现象',
@@ -298,4 +302,21 @@ it('keeps a failed submission scoped to its original source and initializes a di
   for (const key of ['expectedMd', 'actualMd', 'reproStepsMd', 'environmentMd']) {
     expect(vi.mocked(createDefect).mock.calls[0]?.[2]).not.toHaveProperty(key);
   }
+});
+
+it('disables creation for read-only projects', () => {
+  access.canWrite = false;
+  harness();
+  expect(screen.getByRole('button', { name: '新建缺陷' })).toBeDisabled();
+});
+it('blocks a controlled read-only form even when submitted directly', async () => {
+  access.canWrite = false;
+  harness({ open: true, initialTitle: created.title, sourceTestCaseId: id });
+  const button = await screen.findByRole('button', { name: '提交缺陷' });
+  expect(button).toBeDisabled();
+  await act(async () => {
+    fireEvent.submit(button.closest('form')!);
+    await Promise.resolve();
+  });
+  expect(createDefect).not.toHaveBeenCalled();
 });

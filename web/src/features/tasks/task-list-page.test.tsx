@@ -290,7 +290,8 @@ describe('task list page', () => {
         }),
       );
       fireEvent.click(screen.getByRole('menuitem', { name: field === 'status' ? '进行中' : /P0/ }));
-      await screen.findByText('还没有任务');
+      await screen.findByText('当前筛选下没有任务');
+      expect(screen.queryByText(/创建第一条任务/)).not.toBeInTheDocument();
       expect(
         screen.queryByRole('button', { name: '打开任务 实现登录表单校验' }),
       ).not.toBeInTheDocument();
@@ -477,4 +478,29 @@ describe('task list page', () => {
       );
     },
   );
+});
+
+it('retains an uncertain create on remount and retries the original task exactly', async () => {
+  sessionStorage.clear();
+  vi.mocked(api.createTask)
+    .mockReset()
+    .mockRejectedValueOnce(new ApiError(408, 408, 'Timeout'))
+    .mockResolvedValueOnce(taskDetailFixture());
+  const url = `/organizations/${tenantA}/projects/${projectA}/tasks`;
+  const first = harness(url);
+  fireEvent.click(await screen.findByRole('button', { name: '新建任务' }));
+  fireEvent.change(await screen.findByLabelText('标题'), { target: { value: '待核对任务' } });
+  fireEvent.click(screen.getByRole('button', { name: '创建任务' }));
+  fireEvent.click(await screen.findByRole('button', { name: '知道了' }));
+  expect(screen.getByLabelText('标题')).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: '收起' }));
+  first.unmount();
+  harness(url);
+  fireEvent.click(await screen.findByRole('button', { name: '新建任务' }));
+  expect(await screen.findByLabelText('标题')).toHaveValue('待核对任务');
+  expect(api.createTask).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: '重试原提交' }));
+  await waitFor(() => expect(api.createTask).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(api.createTask).mock.calls[1]).toEqual(vi.mocked(api.createTask).mock.calls[0]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });

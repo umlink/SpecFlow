@@ -20,7 +20,7 @@
 | server/src/modules/workspace/dto/workspace.dto.ts                | workdays 使用周一1至周日7，允许空数组      | 组织工作周判定保留同一数字约定             |
 | web/src/features/timesheets/my-time-month-view.tsx               | 含跨月补齐日期，按服务端组织工作周判断警告 | 增加节日数据与图标，工作日规则仍有独立来源 |
 | server/src/modules/timesheets/timesheets.service.ts 的 reportDay | 返回组织当天、工时快照与规则               | 共用节日服务返回当天 calendarDay           |
-| web/public/skills/specflow-dailyrpt/SKILL.md                     | 根据代码证据或手动输入填报                 | 采用平台返回的节日名称，复用现有提交规则   |
+| web/public/skills/specflow/references/dailyrpt.md                     | 根据代码证据或手动输入填报                 | 采用平台返回的节日名称，复用现有提交规则   |
 
 ## 3. JSON 结构与规则解释
 

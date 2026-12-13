@@ -38,7 +38,7 @@
 
 ## 调用前
 
-查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md ≤1 MiB，prototype 使用自包含 .html 或静态 .zip ≤5 MiB；ZIP 最多 128 文件、展开合计 20 MiB、单文件 5 MiB，保留安全相对路径并至少含一个 HTML，默认入口为根目录 index.html；这是`specflow-prd` 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
+查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md ≤1 MiB，prototype 使用自包含 .html 或静态 .zip ≤5 MiB；ZIP 最多 128 文件、展开合计 20 MiB、单文件 5 MiB，保留安全相对路径并至少含一个 HTML，默认入口为根目录 index.html；这是`需求与资料` 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
 
 ## 请求字段
 

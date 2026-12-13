@@ -22,7 +22,7 @@ SpecFlow 是面向研发团队的私有化、多租户协作平台，以桌面 W
 - 执行与交付：迭代支持并行五态和发布风险确认，记录阶段操作；缺陷使用统一处理记录，修复后进入人工复测；分析、生成与代码执行由外部宿主通过 SpecFlow 完成，确认后经开发者 REST 写入正式成果；平台不提供模型调用。
 - 架构：React/TypeScript/Vite 前端 → NestJS/Fastify 模块化单体 → Prisma/MySQL；七牛私有文件存储由服务端管理，模型由外部 Skill 宿主提供，具体版本见各应用依赖与锁文件。
 - 项目 AI 编程规则：项目详情独立维护带版本的 Markdown。任务开发和缺陷修复开始或恢复时同步规则；使用范围与缓存位置见[规则同步约定](web/public/skills/specflow/references/api/get-project-coding-rules.md)。
-- 交付复核：`specflow-review` 可独立只读审查，`specflow-task` 在开发验证后复用同一规则，完成前核对方案修订与代码基线。
+- 交付复核：单一 [SpecFlow 入口](web/public/skills/specflow/SKILL.md) 按目标加载业务流程；任务和缺陷修复在验证后复用[只读审查](web/public/skills/specflow/references/review.md)，完成前核对方案修订与代码基线。
 - 接入：网页业务 API、SpecFlow 开发者 REST 共用业务服务和实时授权；历史 MCP 路由已移除。
 - 关键边界：全局账号、平台、组织与项目分别授权；写入重验权限与源状态，沿用版本、幂等和原子提交；前端展示与历史 JWT 角色不能代替实时授权。
 

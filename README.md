@@ -23,7 +23,7 @@ SpecFlow 是可自托管的研发协作平台。产品、开发和测试在同�
 
 ## SpecFlow Skill 工作流
 
-**从页面复制指令，在熟悉的编码助手里继续。** 例如打开一条开发任务，点击详情页的「复制」，把指令粘贴到目标仓库里的助手。助手用你的身份读取任务、关联需求、采用的 PRD 和已确认的澄清，在开始或恢复编码时同步项目 AI 编程规则。你无需手动搬运背景，团队也能在任务详情里查看技术方案和交付证据。
+**从页面复制指令，在熟悉的编码助手里继续。** 例如打开一条开发任务，在详情页选择「AI 助手 → 执行开发」或「继续开发」，把指令粘贴到目标仓库里的助手。助手用你的身份读取任务、关联需求、采用的 PRD 和已确认的澄清，在开始或恢复编码时同步项目 AI 编程规则。你无需手动搬运背景，团队也能在任务详情里查看技术方案和交付证据。
 
 ### 从需求到交付
 
@@ -43,23 +43,23 @@ flowchart TD
 
 | 团队分工 | 怎样用 Skill 协作                                                                                                                                                                                                                                                  |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 产品     | 用 [`specflow-prd`](web/public/skills/specflow-prd/SKILL.md) 起草或更新需求、PRD 和交互稿，补齐验收标准并确认待明确项。用 [`specflow-plan`](web/public/skills/specflow-plan/SKILL.md) 核对已有任务，拆出缺少的工作和预估工时，确认清单后导入。                     |
-| 开发     | 用 [`specflow-task`](web/public/skills/specflow-task/SKILL.md) 执行选中的本人任务，复用适用的技术方案，在目标仓库实现和验证，通过必要验收与复核后回写。也可用 [`specflow-review`](web/public/skills/specflow-review/SKILL.md) 独立只读复核改动、验收证据和阻断项。 |
-| 测试     | 用 [`specflow-test`](web/public/skills/specflow-test/SKILL.md) 按需求和采用的资料分析覆盖，确认业务模块与用例清单后保存。已有用例可从详情发起正式测试或冒烟自测，两类结果各自登记。                                                                                |
-| 缺陷处理 | 用 [`specflow-defect`](web/public/skills/specflow-defect/SKILL.md) 读取本人缺陷的复现步骤、实际结果、期望结果和环境，修复并验证，经确认回写证据，由测试人员回到网页复测。                                                                                          |
+| 产品     | 通过[需求与资料](web/public/skills/specflow/references/prd.md) 起草或更新需求、PRD 和交互稿，补齐验收标准并确认待明确项。通过[任务规划](web/public/skills/specflow/references/plan.md) 核对已有任务，拆出缺少的工作和预估工时，确认清单后导入。                     |
+| 开发     | 通过[任务开发](web/public/skills/specflow/references/task.md) 执行选中的本人任务，复用适用的技术方案，在目标仓库实现和验证，通过必要验收与复核后回写。也可通过[交付审查](web/public/skills/specflow/references/review.md) 独立只读复核改动、验收证据和阻断项。 |
+| 测试     | 通过[测试用例](web/public/skills/specflow/references/test.md) 按需求和采用的资料分析覆盖，确认业务模块与用例清单后保存。详情页可复制冒烟自测指令，正式测试需在助手中明确要求，两类结果各自登记。                                                                                |
+| 缺陷处理 | 通过[缺陷处理](web/public/skills/specflow/references/defect.md) 读取本人缺陷的复现步骤、实际结果、期望结果和环境，修复并验证，经确认回写证据，由测试人员回到网页复测。                                                                                          |
 
 ### 按当前工作进入
 
-每个入口都能独立使用。正在评审就查待明确项，接手已有任务就从任务详情进入，有用例就直接执行。助手也支持只分析、只验证、按授权补录已有结果，以及从上次的步骤继续。遇到未明确的业务规则，可以登记到需求下待产品确认，其他已有依据的工作继续推进。
+只安装一个 `$specflow`，直接说明目标。正在评审就查待明确项，接手已有任务就从任务详情进入，有用例就直接执行。助手也支持只分析、只验证、按授权补录已有结果，以及从上次的步骤继续。遇到未明确的业务规则，可以登记到需求下待产品确认，其他已有依据的工作继续推进。
 
 ### 调用示例
 
 将示例编号换成项目里的实际编号，或直接使用网页上复制的指令。
 
 ```text
-用 specflow-prd 查看 DEMO-R-12 的待明确项，只列清单。
-用 specflow-plan 拆解 DEMO-R-12，先核对已有任务，展示清单和预估工时。
-用 specflow-review 复核 DEMO-T-23 的验收证据，列出阻断和待核实项。
+$specflow 查看 DEMO-R-12 的待明确项，只列清单。
+$specflow 拆解 DEMO-R-12，先核对已有任务，展示清单和预估工时。
+$specflow 复核 DEMO-T-23 的验收证据，列出阻断和待核实项。
 ```
 
 编码助手在目标仓库负责分析、修改和验证，SpecFlow 提供项目上下文、权限校验和正式记录。任务和用例清单、缺陷修复回写等按各入口的规则确认。首次使用从[安装、初始化与登录](#安装初始化与登录)开始，完整入口及状态、更新、退出等操作见 [`specflow` 总入口](web/public/skills/specflow/SKILL.md)。
@@ -74,13 +74,13 @@ flowchart TD
 
 ### 在编码助手里填报当天工时
 
-[`specflow-dailyrpt`](web/public/skills/specflow-dailyrpt/SKILL.md) 可以根据当前仓库当天可核实的开发工作拆分本人日报工时，也可以按一句话记录单笔投入。助手先查当天已有工时，排除已填的任务、缺陷和事项，提交后回读实际新增和当天合计。
+[工时填报](web/public/skills/specflow/references/dailyrpt.md) 可以根据当前仓库当天可核实的开发工作拆分本人日报工时，也可以按一句话记录单笔投入。助手先查当天已有工时，排除已填的任务、缺陷和事项，提交后回读实际新增和当天合计。
 
 ```text
-specflow-dailyrpt
-specflow-dailyrpt 10h
-specflow-dailyrpt 修复筛选问题 2h
-specflow-dailyrpt DEMO-T-23 完成导入异常处理 1.5小时
+$specflow 填报工时
+$specflow 填报工时 10h
+$specflow 填报工时 修复筛选问题 2h
+$specflow 填报工时 DEMO-T-23 完成导入异常处理 1.5小时
 ```
 
 前两条按全天目标补记，默认目标为 8 小时。后两条按本笔时长记到当前项目，带完整任务编号时会核对并关联任务。已有当天记录时会先列出事项和用时，供填报人核对或调整。[工时填报说明](web/docs/developer-access.md#本人工时填报)
@@ -107,14 +107,14 @@ specflow-dailyrpt DEMO-T-23 完成导入异常处理 1.5小时
 1. **安装完整包。** 打开工作区内的「SpecFlow Skill 接入教程」，复制页面生成的安装命令，在目标代码仓库根目录执行。下例中的地址换成实际平台地址。按终端提示选择使用的助手，安装后重新加载 Skills。
 
    ```sh
-   npx skills@latest add "https://specflow.example.com/skills/specflow.zip" --skill "*" --copy
+   npx skills@latest add "https://specflow.example.com/skills/specflow.zip" --skill specflow --copy
    ```
 
-   一键安装使用 Node.js 22.20 或更高版本。也可以[下载完整 Skill 包](web/public/skills/specflow.zip)，将包内全部同级目录一起复制到宿主的 Skills 目录。[安装方式与宿主目录](web/docs/developer-access.md#安装全部独立入口)
+   一键安装使用 Node.js 22.20 或更高版本。也可以[下载完整 Skill 包](web/public/skills/specflow.zip)，将包内唯一的 `specflow/` 目录完整复制到宿主的 Skills 目录。[安装方式与宿主目录](web/docs/developer-access.md#安装-specflow)
 
 2. **创建个人组织授权 Token。** 由组织 Owner 或 Admin 开启「允许 SpecFlow 接入」。在接入页创建 PAT，点击「复制配置」取得包含 `origin` 和 `token` 的完整 JSON。远程实例使用 HTTPS，本机回环地址可以使用 HTTP。
-3. **在助手中调用 `specflow-init`。** 用隐藏输入提供完整配置，或按接入文档在目标仓库本地保存配置文件。初始化准备被 Git 忽略的 `.specflow/config.json` 和 `.specflow/project-map.md`。项目地图记录模块入口和验证命令，供后续执行按需定位。
-4. **调用 `specflow-login`。** 助手用配置兑换短期会话，成功后可核对登录用户和组织。之后从网页复制业务指令即可继续。网页复制的业务引用只携带对象定位，授权配置通过宿主私有输入或本地文件提供。[认证、会话与恢复](web/docs/developer-access.md#初始化与登录)
+3. **在助手中调用 `$specflow 初始化`。** 用隐藏输入提供完整配置，或按接入文档在目标仓库本地保存配置文件。初始化准备被 Git 忽略的 `.specflow/config.json` 和 `.specflow/project-map.md`。项目地图记录模块入口和验证命令，供后续执行按需定位。
+4. **调用 `$specflow 登录`。** 助手用配置兑换短期会话，成功后可核对登录用户和组织。之后从网页复制业务指令即可继续。网页复制的业务引用只携带对象定位，授权配置通过宿主私有输入或本地文件提供。[认证、会话与恢复](web/docs/developer-access.md#初始化与登录)
 
 ### 本地启动
 

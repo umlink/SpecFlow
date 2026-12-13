@@ -167,7 +167,7 @@ function TaskDetailPageBody({
   const [params] = useSearchParams();
   const returnPath = detailReturnPath(params.get('returnTo'), tenantId, projectId);
   const queryClient = useQueryClient();
-  const { canManage, userId } = useProjectAccess(tenantId, projectId);
+  const { canManage, canWrite, userId } = useProjectAccess(tenantId, projectId);
   const actionLock = useRef(false);
   const syncRevision = useRef(0);
   const [acting, setActing] = useState(false);
@@ -495,7 +495,7 @@ function TaskDetailPageBody({
               if (
                 event.relatedTarget instanceof Element &&
                 event.relatedTarget.closest(
-                  '[data-unsaved-navigation-confirmation], [data-task-detail-navigation]',
+                  '[data-ai-copy], [data-unsaved-navigation-confirmation], [data-task-detail-navigation]',
                 )
               )
                 return;
@@ -528,7 +528,19 @@ function TaskDetailPageBody({
           </button>
         )}
       </TaskDetailTitleSlot>
-      <DetailHeaderCopyForAiButton reference={{ tenantId, projectId, type: 'task', id: task.id }} />
+      <DetailHeaderCopyForAiButton
+        canExecute={
+          canWrite &&
+          !archived &&
+          Boolean(userId) &&
+          task.assignee?.id === userId &&
+          executionStates.some((state) => state === task.status) &&
+          (!task.requirementId ||
+            (relatedRequirement.isSuccess && relatedRequirement.data.status !== 'cancelled'))
+        }
+        continuing={task.status === 'in_progress'}
+        reference={{ tenantId, projectId, type: 'task', id: task.id }}
+      />
       <TaskDetailControlsSlot>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <ProjectMemberSearchSelect

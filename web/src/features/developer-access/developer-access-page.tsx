@@ -117,7 +117,7 @@ function DeveloperAccessContent({
           <h2 className={detailSectionHeadingClassName}>访问 Token</h2>
           <CardDescription>
             每人在当前组织最多一个有效 Token，有效期 30 天；删除或到期后可重新创建。 复制下方 JSON
-            配置，在助手中通过 specflow-init 或 specflow-login 一次设置平台与令牌。
+            配置，在助手中输入 $specflow 登录，按提示安全提供配置。
           </CardDescription>
         </CardHeader>
         <CardContent className="flex min-w-0 flex-col gap-4">

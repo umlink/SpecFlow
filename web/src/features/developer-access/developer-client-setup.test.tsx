@@ -9,11 +9,11 @@ it('shows package, login and workflow essentials without requesting old client g
     'href',
     window.location.origin + '/skills/specflow.zip',
   );
-  expect(screen.getByText('specflow-task', { exact: true })).toBeInTheDocument();
+  expect(screen.getByText('$specflow 登录', { exact: true })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: '一键接入' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: '人工接入' })).toBeInTheDocument();
   expect(screen.getByRole('document', { name: '正文预览' })).toHaveTextContent(
-    `npx skills@latest add "${window.location.origin}/skills/specflow.zip" --skill "*" --copy`,
+    `npx skills@latest add "${window.location.origin}/skills/specflow.zip" --skill specflow --copy`,
   );
   expect(query).not.toHaveBeenCalled();
   expect(screen.queryByLabelText('编码助手客户端')).not.toBeInTheDocument();

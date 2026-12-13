@@ -121,7 +121,7 @@ export class TaskTechnicalPlansService {
       throw new BusinessError(
         409,
         'STATE_CONFLICT',
-        'Save a current technical execution plan before starting this task.',
+        'Save a current technical execution plan before starting or completing this task.',
       );
   }
   save(

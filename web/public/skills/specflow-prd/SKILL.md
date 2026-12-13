@@ -2,10 +2,10 @@
 name: specflow-prd
 description: 拆分需求、起草或修订可验收的 PRD，也可维护 SpecFlow 需求及 HTML/ZIP 交互稿。新建时集中收集独立字段并确认创建；更新时读取指定已有需求、确认差异并按版本保存，仅按需替换原资料节点并处理澄清项。
 metadata:
-  version: 1.4.0
+  version: 1.4.1
 ---
 
-版本：`1.4.0`。
+版本：`1.4.1`。
 
 # 需求与资料
 

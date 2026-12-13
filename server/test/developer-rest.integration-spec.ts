@@ -327,11 +327,8 @@ describe('SpecFlow dedicated developer REST', () => {
       taskId: id,
     });
     expect(task.statusCode, task.body).toBe(200);
-    expect(
-      z.object({ data: taskContextResponse }).parse(rawJson<unknown>(task)).data.availableActions,
-    ).toContain('complete_my_task');
-
     const context = z.object({ data: taskContextResponse }).parse(rawJson<unknown>(task)).data;
+    expect(context.availableActions).toEqual(['update_my_task_state']);
     expect(context.requirement?.relatedTasksIncluded).toBe(false);
     expect(context.requirement?.tasks).toBeNull();
     const openQuestion = {
@@ -382,6 +379,11 @@ describe('SpecFlow dedicated developer REST', () => {
       to: 'in_progress',
     };
     expect((await post('tasks/state', state)).statusCode).toBe(200);
+    const started = await post('tasks/context', { projectId: f.projectId, taskId: id });
+    expect(
+      z.object({ data: taskContextResponse }).parse(rawJson<unknown>(started)).data
+        .availableActions,
+    ).toContain('complete_my_task');
     expect((await post('tasks/state', { ...state, idempotencyKey: newId() })).statusCode).toBe(409);
     const complete = {
       projectId: f.projectId,

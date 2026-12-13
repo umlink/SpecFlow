@@ -224,4 +224,4 @@ specflow-dailyrpt FLOW-T-123 完成异常处理 1.5小时
 
 平台不再提供模型、聊天或生成草稿，推理由宿主自行完成。按目标选择只读入口：`specflow-prd` 可只分析；`specflow-test` 可独立分析当前覆盖，或按用例来源快照分页比较历史影响。资料可按指定修订读取 PRD 原文、HTML 静态语义或原始文件；编辑 HTML/ZIP 必须下载原字节或原包，不能以静态文本重建。缺少历史基线或存在歧义时先确认，不自动退回当前资料。新增只读接口见 [接口索引](../public/skills/specflow/references/api/index.md)。
 
-升级涉及接口时同步更新服务、网页与完整 Skill 包，版本以发布清单为准。任务完成回写的条件见[任务执行流程](../public/skills/specflow-task/SKILL.md)。
+升级涉及接口时同步更新服务、网页与完整 Skill 包，版本以发布清单为准。[任务完成回写](../public/skills/specflow/references/api/complete-task.md) 要求本人任务处于 `in_progress` 且方案为 `ready`。`checks` 至少提供一项实际检查，全部为 `passed`。必要项失败或未运行时保留任务状态，修复或补验后再交付。非必要缺口列入 `unverified`。成功写入的原请求仍按幂等规则恢复。

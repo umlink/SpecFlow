@@ -80,6 +80,7 @@ async function task(extra: Partial<Prisma.TasksUncheckedCreateInput> = {}) {
       projectId: f.projectId,
       code: fixtureCode('T'),
       title: 'Writeback',
+      status: 'in_progress',
       priority: 'P2',
       assigneeId: f.member.userId,
       createdBy: f.leader.userId,
@@ -146,9 +147,9 @@ function complete(id: string, version = 0, extra: object = {}) {
     ...extra,
   };
 }
-async function assertUntouched(id: string) {
+async function assertUntouched(id: string, status = 'in_progress') {
   const row = await f.db.tasks.findUniqueOrThrow({ where: { id } });
-  expect(row.status).toBe('todo');
+  expect(row.status).toBe(status);
   expect(row.version).toBe(0);
   expect(await f.db.comments.count({ where: { tenantId: f.tenantId, documentId: id } })).toBe(0);
   expect(await f.db.taskStatusHistory.count({ where: { taskId: id } })).toBe(0);
@@ -178,7 +179,7 @@ afterAll(async () => {
 });
 describe('REST own-task writes in real MySQL transactions', () => {
   it('updates states, replays the same key, and does not fabricate events for same-state updates', async () => {
-    const row = await task(),
+    const row = await task({ status: 'todo' }),
       args = update(row.id);
     const first = ok(await write('state', args));
     expect(first.task.status).toBe('in_progress');
@@ -213,6 +214,59 @@ describe('REST own-task writes in real MySQL transactions', () => {
     expect(unblocked.task.status).toBe('in_progress');
     expect(unblocked.task.blockedReason).toBe('Waiting for integration');
   });
+  it.each(['todo', 'blocked'])(
+    'refuses completion from %s even with a current plan',
+    async (status) => {
+      const row = await task({ status });
+      fail(await write('complete', complete(row.id)), 'STATE_CONFLICT');
+      await assertUntouched(row.id, status);
+    },
+  );
+  it('refuses missing and stale plans even with current task and requirement versions', async () => {
+    const row = await task();
+    await f.db.taskTechnicalPlans.delete({ where: { taskId: row.id } });
+    fail(await write('complete', complete(row.id)), 'STATE_CONFLICT');
+    await assertUntouched(row.id);
+
+    const parent = await requirement();
+    const linked = await task({ requirementId: parent.id });
+    const revised = await f.db.requirements.update({
+      where: { id: parent.id },
+      data: { acceptanceCriteriaMd: 'Changed after verification.', version: { increment: 1 } },
+    });
+    fail(
+      await write('complete', complete(linked.id, 0, { requirementVersion: revised.version })),
+      'STATE_CONFLICT',
+    );
+    await assertUntouched(linked.id);
+  });
+  it('rejects absent, empty and mixed unsuccessful checks without consuming a key', async () => {
+    const row = await task();
+    const args = complete(row.id);
+    for (const checks of [
+      undefined,
+      [],
+      ...['failed', 'not_run'].map((status) => [
+        ...args.checks,
+        { name: 'integration', status, result: 'No passing result.' },
+      ]),
+    ]) {
+      fail(await write('complete', { ...args, checks }), 'FIELD_VALIDATION');
+      await assertUntouched(row.id);
+      expect(
+        await f.db.idempotencyKeys.count({
+          where: { tenantId: f.tenantId, userId: f.member.userId, key: args.idempotencyKey },
+        }),
+      ).toBe(0);
+    }
+    const first = ok(await write('complete', args));
+    expect(first.replayed).toBe(false);
+    await f.db.taskTechnicalPlans.delete({ where: { taskId: row.id } });
+    const replay = ok(await write('complete', args));
+    expect(replay.replayed).toBe(true);
+    expect(replay.commentId).toBe(first.commentId);
+    expect(await f.db.taskStatusHistory.count({ where: { taskId: row.id } })).toBe(1);
+  });
   it('atomically completes with a literal client-reported comment, status history, notifications and audit', async () => {
     const parent = await requirement(),
       row = await task({ requirementId: parent.id });
@@ -222,10 +276,7 @@ describe('REST own-task writes in real MySQL transactions', () => {
         complete(row.id, 0, {
           requirementVersion: 0,
           summary: `Fixed [@owner](aiflow-user:${f.leader.userId}) and <script>alert(1)</script>`,
-          checks: [
-            { name: 'integration', status: 'failed', result: 'Known unrelated failure' },
-            { name: 'browser', status: 'not_run', result: 'Not executed' },
-          ],
+          unverified: ['Optional browser check pending.'],
           clientName: 'integration-client',
         }),
       ),
@@ -237,7 +288,7 @@ describe('REST own-task writes in real MySQL transactions', () => {
     });
     expect(comment.authorId).toBe(f.member.userId);
     expect(comment.bodyMd).toContain('客户端自报');
-    expect(comment.bodyMd).toContain('未运行');
+    expect(comment.bodyMd).toContain('Optional browser check pending.');
     expect(await f.db.mentions.count({ where: { commentId: comment.id } })).toBe(0);
     expect(await f.db.taskStatusHistory.count({ where: { taskId: row.id } })).toBe(1);
     expect(

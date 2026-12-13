@@ -522,6 +522,11 @@ export class DeveloperContextService {
       scope.project.status === 'active' &&
       task.assignee?.id === actor.userId &&
       taskExecutionStatusValues.some((status) => status === task.status);
+    const availableActions: string[] = [];
+    if (writable) {
+      availableActions.push('update_my_task_state');
+      if (task.status === 'in_progress') availableActions.push('complete_my_task');
+    }
     return {
       task,
       requirement,
@@ -529,7 +534,7 @@ export class DeveloperContextService {
         requirement?.iteration?.id === task.iterationId
           ? requirement.iteration
           : await this.iteration(actor, input.projectId, task.iterationId),
-      availableActions: writable ? ['update_my_task_state', 'complete_my_task'] : [],
+      availableActions,
       readOnly: !writable,
     };
   }

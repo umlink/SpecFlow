@@ -126,7 +126,6 @@ export class DeveloperTasksService {
             key: input.idempotencyKey,
             method: 'POST',
             // Historical hash identity is retained for safe REST retries.
-            // Historical hash identity is retained for safe REST retries.
             path: `/mcp/projects/${input.projectId}/tasks/${input.taskId}/${operation}`,
             body: { connectionTokenId: tokenId, input },
             upgradeReplay: (result) =>
@@ -140,7 +139,23 @@ export class DeveloperTasksService {
           async () => {
             replayed = false;
             await this.versions(tx, tenantId, locked, input);
-            if (requirePlan && 'to' in input && input.to === 'in_progress')
+            // Only a fresh write must still meet the delivery conditions. A successful
+            // retry can legitimately find the task done or subsequently reopened.
+            if (isCompletion) {
+              if (locked.row.status !== 'in_progress')
+                throw new BusinessError(
+                  409,
+                  commonErrorCodes.STATE_CONFLICT,
+                  'Only an in-progress task can be completed.',
+                );
+              if (!input.checks.length || input.checks.some((check) => check.status !== 'passed'))
+                throw new BusinessError(
+                  400,
+                  commonErrorCodes.FIELD_VALIDATION,
+                  'Provide at least one acceptance check. All submitted checks must pass.',
+                );
+            }
+            if (isCompletion || (requirePlan && input.to === 'in_progress'))
               await this.plans.assertReady(tx, tenantId, input.projectId, input.taskId);
             const task = await this.commands.taskStateInTransaction(
               tx,
@@ -152,7 +167,7 @@ export class DeveloperTasksService {
               'transition',
               {
                 version: input.expectedVersion,
-                to: 'summary' in input ? 'done' : input.to,
+                to: isCompletion ? 'done' : input.to,
                 ...('blockedReason' in input && input.blockedReason
                   ? { blockedReason: input.blockedReason }
                   : {}),

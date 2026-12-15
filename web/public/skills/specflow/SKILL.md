@@ -2,10 +2,10 @@
 name: specflow
 description: 在 SpecFlow 协作平台处理需求、PRD、任务、缺陷、用例和工时。用于网页 AI 指令、平台编号或接续已授权工作，支持接入、自动开发和只读交付审查。普通仓库开发不自动访问平台。
 metadata:
-  version: 2.1.2
+  version: 2.2.0
 ---
 
-版本：`2.1.2`。
+版本：`2.2.0`。
 
 # SpecFlow
 

@@ -541,13 +541,22 @@ describe('requirement document workspace', () => {
     );
     expect(api.createPreviewTicket).not.toHaveBeenCalled();
   });
-  it('updates the prototype fullscreen button when entering and leaving native fullscreen', async () => {
+  it('keeps the reader and both selectors in native fullscreen across file changes', async () => {
     vi.mocked(api.getResourceTree).mockResolvedValue({
       treeVersion: 1,
       prdVersion: 0,
       canManage: false,
       previewAvailable: false,
-      items: [{ ...node(), category: 'prototype', name: '交互.html' }],
+      items: [
+        { ...node(), category: 'prototype', name: '交互.html' },
+        {
+          ...node(fileB),
+          category: 'prototype',
+          name: '原型.zip',
+          mimeType: 'application/zip',
+          prototypeBundle: { entries: ['index.html', 'demo.html'], defaultEntry: 'index.html' },
+        },
+      ],
     });
     const { container } = harness(
       <RequirementResourcesPanel scope={scope} category="prototype" archived={false} />,
@@ -560,6 +569,19 @@ describe('requirement document workspace', () => {
       Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: reader });
       fireEvent(document, new Event('fullscreenchange'));
       expect(screen.getByRole('button', { name: '退出全屏' })).toBeVisible();
+      const user = userEvent.setup();
+      await user.click(screen.getByLabelText('选择交互稿', { exact: true }));
+      const file = await screen.findByRole('option', { name: '原型.zip' });
+      expect(reader).toContainElement(file);
+      await user.click(file);
+      const entry = await screen.findByRole('combobox', { name: '预览入口' });
+      expect(reader).toContainElement(entry);
+      await user.click(entry);
+      const page = await screen.findByRole('option', { name: 'demo.html' });
+      expect(reader).toContainElement(page);
+      await user.click(page);
+      expect(entry).toHaveTextContent('demo.html');
+      expect(reader).toContainElement(screen.getByRole('button', { name: '退出全屏' }));
       Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
       fireEvent(document, new Event('fullscreenchange'));
       expect(screen.getByRole('button', { name: '全屏查看交互稿' })).toBeVisible();
@@ -674,7 +696,55 @@ it('shows batch progress through validation and mounting, then reports the faile
   expect(api.createResource).toHaveBeenCalledOnce();
 });
 
-it('requires an explicit ZIP entry before requesting a preview session', async () => {
+it.each(['index.html', '原型/index.html'])(
+  'opens the ZIP at %s before other pages',
+  async (entry) => {
+    const other = '原型/详情/index.html';
+    vi.mocked(api.getResourceTree).mockResolvedValue({
+      treeVersion: 1,
+      prdVersion: 0,
+      items: [
+        {
+          ...node(),
+          category: 'prototype',
+          name: 'prototype.zip',
+          mimeType: 'application/zip',
+          prototypeBundle: { entries: ['入口.html', other, entry], defaultEntry: null },
+        },
+      ],
+      previewAvailable: true,
+      canManage: true,
+    });
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    vi.mocked(api.createPreviewTicket).mockResolvedValue({
+      ticket: 'b'.repeat(43),
+      expiresAt: '2026-11-16T00:00:00Z',
+      renderOrigin: 'http://127.0.0.1:5174',
+    });
+    harness(<RequirementResourcesPanel scope={scope} category="prototype" archived={false} />);
+    const selector = await screen.findByRole('combobox', { name: '预览入口' });
+    await waitFor(() =>
+      expect(api.createPreviewTicket).toHaveBeenCalledWith(scope, fileA, 1, entry),
+    );
+    expect(selector).toHaveTextContent(entry);
+    const upload = screen.getByRole('button', { name: '上传交互稿' });
+    expect(
+      selector.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(selector);
+    await user.click(await screen.findByRole('option', { name: other }));
+    await waitFor(() =>
+      expect(api.createPreviewTicket).toHaveBeenLastCalledWith(scope, fileA, 1, other),
+    );
+    submit.mockRestore();
+  },
+);
+
+it.each([
+  { entries: ['pages/a.html', 'pages/b.html'] },
+  { entries: ['a/index.html', 'b/index.html', 'pages/b.html'] },
+])('requires an explicit ZIP entry for $entries before preview', async ({ entries }) => {
   vi.mocked(api.getResourceTree).mockResolvedValue({
     treeVersion: 1,
     prdVersion: 0,
@@ -684,7 +754,7 @@ it('requires an explicit ZIP entry before requesting a preview session', async (
         category: 'prototype',
         name: 'prototype.zip',
         mimeType: 'application/zip',
-        prototypeBundle: { entries: ['pages/a.html', 'pages/b.html'], defaultEntry: null },
+        prototypeBundle: { entries, defaultEntry: null },
       },
     ],
     previewAvailable: true,

@@ -834,15 +834,6 @@ function RequirementDetailPageBody() {
                   手工创建任务
                 </Button>
               )}
-              {requirement.status === 'in_progress' && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  render={<Link to={requirementTasksPath(tenantId, projectId, requirementId)} />}
-                >
-                  查看关联任务
-                </Button>
-              )}
               {actions.reopenTargets.length > 0 && (
                 <Button
                   type="button"

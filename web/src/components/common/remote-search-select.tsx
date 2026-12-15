@@ -61,6 +61,7 @@ export type RemoteSearchSelectProps = SelectionProps & {
   inline?: boolean;
   className?: string;
   popupClassName?: string;
+  portalContainer?: HTMLElement;
 };
 
 /** Controlled single/multiple remote selection; selected labels remain owned by the caller. */
@@ -82,6 +83,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
     inline = false,
     className,
     popupClassName,
+    portalContainer,
   } = props;
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -216,7 +218,7 @@ export function RemoteSearchSelect(props: RemoteSearchSelectProps) {
           )}
         </span>
       </Combobox.Trigger>
-      <Combobox.Portal>
+      <Combobox.Portal container={portalContainer}>
         <Combobox.Positioner sideOffset={4} align="start" className="z-50">
           <Combobox.Popup
             className={cn(

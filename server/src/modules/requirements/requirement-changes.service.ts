@@ -1,3 +1,4 @@
+import { archiveExtension, prototypeArchive } from '../attachments/prototype-format.js';
 import { snapshotSchema, sourceEntrySchema } from './dto/requirement-changes.dto.js';
 import { readConfirmedClarifications } from './dto/requirements.dto.js';
 import { Injectable, Logger } from '@nestjs/common';
@@ -608,7 +609,7 @@ export class RequirementChangesService implements OnModuleInit {
           (source.kind === 'prototype' &&
             !(
               (content.mimeType === 'text/html' && suffix === '.html') ||
-              (content.mimeType === 'application/zip' && suffix === '.zip')
+              prototypeArchive(content.originalName)?.mime === content.mimeType
             ))
         ) {
           content.stream.destroy();
@@ -631,7 +632,7 @@ export class RequirementChangesService implements OnModuleInit {
           content.stream.destroy();
         }
         const bytes = Buffer.concat(chunks);
-        const binaryPrototype = content.mimeType === 'application/zip';
+        const binaryPrototype = archiveExtension(content.mimeType) !== undefined;
         let raw = binaryPrototype ? '' : new TextDecoder('utf-8', { fatal: true }).decode(bytes);
         if (binaryPrototype && !options.rawPrototype)
           raw = await this.attachments.prototypeText(

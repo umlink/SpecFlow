@@ -585,6 +585,95 @@ describe('requirement document workspace', () => {
   });
 });
 
+it('keeps the current file and skips the list refresh when a replacement fails validation', async () => {
+  vi.mocked(api.getResourceTree).mockResolvedValue({
+    treeVersion: 2,
+    prdVersion: 0,
+    previewAvailable: false,
+    canManage: true,
+    items: [{ ...node(), category: 'prototype', name: '流程.html', mimeType: 'text/html' }],
+  });
+  const { container } = harness(
+    <RequirementResourcesPanel scope={scope} category="prototype" archived={false} />,
+  );
+  const selector = await screen.findByLabelText('选择交互稿', { exact: true });
+  vi.mocked(api.uploadResource).mockRejectedValueOnce(
+    new ApiError(400, serverErrorCodes.INVALID_FILE_TYPE, '文件格式无效'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: '替换当前文件' }));
+  const input = container.querySelector('input[type=file]');
+  if (!input) throw new Error('Missing upload input');
+  expect(input).not.toHaveAttribute('multiple');
+  fireEvent.change(input, { target: { files: [new File(['x'], '无效.zip')] } });
+  await screen.findByText('无效.zip：文件格式无效');
+  expect(screen.queryByText('正在上传并校验')).not.toBeInTheDocument();
+  expect(selector).toHaveTextContent('流程.html');
+  expect(api.replaceResource).not.toHaveBeenCalled();
+  expect(api.getResourceTree).toHaveBeenCalledOnce();
+});
+
+it('shows batch progress through validation and mounting, then reports the failed file', async () => {
+  vi.mocked(api.getResourceTree).mockResolvedValue({
+    treeVersion: 1,
+    prdVersion: 0,
+    items: [],
+    previewAvailable: true,
+    canManage: true,
+  });
+  const { container } = harness(
+    <RequirementResourcesPanel scope={scope} category="prototype" archived={false} />,
+  );
+  await screen.findByRole('button', { name: '上传交互稿' });
+  const input = container.querySelector('input[type=file]');
+  if (!input) throw new Error('Missing upload input');
+  expect(input).toHaveAttribute('accept', '.html,.zip,.7z,.rar,.tar.gz,.tgz');
+  function deferred<T>() {
+    let resolve: (value: T) => void = () => {
+      throw new Error('Missing resolver');
+    };
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+  const upload = deferred<Awaited<ReturnType<typeof api.uploadResource>>>();
+  const save = deferred<Awaited<ReturnType<typeof api.createResource>>>();
+  vi.mocked(api.uploadResource)
+    .mockReturnValueOnce(upload.promise)
+    .mockRejectedValueOnce(
+      new ApiError(400, serverErrorCodes.INVALID_FILE_TYPE, '压缩包至少需要一个 HTML 页面。'),
+    );
+  vi.mocked(api.createResource).mockReturnValueOnce(save.promise);
+  fireEvent.change(input, {
+    target: { files: [new File(['a'], '原型.7z'), new File(['b'], '缺页.rar')] },
+  });
+  await screen.findByText('正在上传并校验');
+  expect(screen.getByText('1 / 2')).toBeInTheDocument();
+  expect(screen.getByText('原型.7z')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '上传交互稿' })).toBeDisabled();
+  upload.resolve({
+    id: attachment,
+    originalName: '原型.7z',
+    mimeType: 'application/x-7z-compressed',
+    sizeBytes: 1,
+    uploaderId: user,
+    status: 'temp',
+    expiresAt: null,
+    createdAt: '2026-12-04T00:00:00Z',
+    contentPath: '/content',
+    stableReference: 'ref',
+  });
+  await screen.findByText('正在保存资料');
+  save.resolve({
+    node: { id: fileA, version: 1, contentRevision: 1 },
+    treeVersion: 2,
+    prdVersion: 0,
+  });
+  await screen.findByText(/已确认完成 1 份.*缺页.rar：压缩包至少需要一个 HTML 页面/);
+  await waitFor(() => expect(screen.queryByText('正在刷新资料列表')).not.toBeInTheDocument());
+  expect(api.createResource).toHaveBeenCalledOnce();
+});
+
 it('requires an explicit ZIP entry before requesting a preview session', async () => {
   vi.mocked(api.getResourceTree).mockResolvedValue({
     treeVersion: 1,
@@ -602,7 +691,7 @@ it('requires an explicit ZIP entry before requesting a preview session', async (
     canManage: false,
   });
   harness(<RequirementResourcesPanel scope={scope} category="prototype" archived={false} />);
-  expect(await screen.findByText('请选择 ZIP 包内的 HTML 入口后预览。')).toBeInTheDocument();
+  expect(await screen.findByText('请选择压缩包内的 HTML 入口后预览。')).toBeInTheDocument();
   expect(api.createPreviewTicket).not.toHaveBeenCalled();
   const user = userEvent.setup();
   const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});

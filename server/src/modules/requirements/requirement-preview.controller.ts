@@ -27,7 +27,7 @@ export class RequirementPreviewController {
   })
   @ApiResponse({
     status: 303,
-    description: 'ZIP preview redirects to a short-lived, version-bound static entry.',
+    description: 'Archive preview redirects to a short-lived, version-bound static entry.',
   })
   @ApiConsumes('application/x-www-form-urlencoded')
   @ApiBody({

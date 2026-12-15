@@ -21712,7 +21712,7 @@
             "description": ""
           },
           "303": {
-            "description": "ZIP preview redirects to a short-lived, version-bound static entry."
+            "description": "Archive preview redirects to a short-lived, version-bound static entry."
           }
         },
         "summary": "",

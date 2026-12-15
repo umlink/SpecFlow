@@ -53,7 +53,7 @@ async function upload(bytes: Buffer, name = 'prototype.zip', developer = false) 
     },
     payload: Buffer.concat([
       Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${name.endsWith('.zip') ? 'application/zip' : 'text/html'}\r\n\r\n`,
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${name.endsWith('.html') ? 'text/html' : 'application/octet-stream'}\r\n\r\n`,
       ),
       bytes,
       Buffer.from(`\r\n--${boundary}--\r\n`),
@@ -201,6 +201,81 @@ describe('private static prototype bundles, real HTTP/MySQL', () => {
       createHash('sha256').update(archive).digest('hex'),
     );
     expect((await upload(archive, 'prototype.zip', true)).statusCode).toBe(200);
+  });
+  // Stored RAR4, LZMA 7z and tar.gz fixtures each contain just demo/home.html.
+  const tgz =
+    'H4sIAAAAAAAC/+3SMQ6CQBAF0D2KJ2AXRCpi5UVIIKFwQ6J4fxcaE3tNjO81/2eaKWaqOE55ifOSp2pe8zV8QCq6tt2zeM+UmvrVt3mduuMpHFL4gsd9HW5lffhP/Xb086X8QB/3GgAAAAAAAAAAAPgFTyI+NI0AKAAA';
+  it.each([
+    [
+      'rar',
+      'UmFyIRoHAM+QcwAADQAAAAAAAADWZXQAgC4AEQAAABEAAAAC7YW5mAAAAAAUMA4AIAAAAGRlbW8vaG9tZS5odG1sPGh0bWw+RGVtbzwvaHRtbD4EsHsAAAcA',
+    ],
+    [
+      '7z',
+      'N3q8ryccAAO8+s/jGQAAAAAAAAB0AAAAAAAAAC+D6e4AHhoKhu9K1zEDlL2C7p8AjhF7//+qKAAAAQQGAAEJGQAHCwEAASMDAQEFXQAAgAAMEQAICgHthbmYAAAFAREfAGQAZQBtAG8ALwBoAG8AbQBlAC4AaAB0AG0AbAAAABQKAQBJQ/hTN4zdARIKAQBJQ/hTN4zdARMKAQBJQ/hTN4zdARUGAQAggLaBAAA=',
+    ],
+    ['tar.gz', tgz],
+    ['tgz', tgz],
+  ])(
+    'opens a single nested page and preserves the original %s archive',
+    async (extension, fixture) => {
+      const bytes = Buffer.from(fixture, 'base64');
+      const uploaded = await upload(bytes, 'demo.' + extension, true);
+      expect(uploaded.statusCode, uploaded.body).toBe(200);
+      const node = await mount(attachmentSchema.parse(uploaded.json<unknown>()).id);
+      expect(node.prototypeBundle?.defaultEntry).toBe('demo/home.html');
+      const preview = await open(node);
+      expect(preview.statusCode, preview.body).toBe(303);
+      expect((await asset(String(preview.headers.location))).body).toContain('Demo');
+      const target = {
+        resourceId: node.id,
+        contentRevision: node.contentRevision,
+        category: 'prototype',
+      };
+      const text = await developer('resources/text', target);
+      expect(text.statusCode, text.body).toBe(200);
+      expect(resourceTextResponse.parse(text.json<unknown>()).text).toContain('Demo');
+      const original = await developer('resources/download', target);
+      expect(original.rawPayload).toEqual(bytes);
+      expect(original.headers['content-disposition']).toContain(
+        extension === 'tgz' ? 'tar.gz' : extension,
+      );
+    },
+  );
+
+  it('normalizes Windows paths and skips system files and README in a ZIP', async () => {
+    const uploaded = await upload(
+      prototypeZip([
+        { path: '__MACOSX/._home.html', data: 'junk' },
+        { path: '.DS_Store', data: 'junk' },
+        { path: 'README.md', data: 'notes' },
+        { path: '页面\\首页.html', data: '<html>Demo</html>' },
+      ]),
+    );
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
+    expect(attachmentSchema.parse(uploaded.json<unknown>()).prototypeBundle).toEqual({
+      entries: ['页面/首页.html'],
+      defaultEntry: '页面/首页.html',
+    });
+  });
+  it('rejects damaged archives, wrong extensions and unsafe TAR paths before storage', async () => {
+    const before = cloud.objects.size;
+    for (const [name, bytes] of [
+      ['demo.zip', archive.subarray(0, 12)],
+      ['demo.7z', archive],
+      ['demo.rar', Buffer.from('526172211a0700', 'hex')],
+      [
+        'demo.tgz',
+        Buffer.from(
+          'H4sIAAAAAAAC/+3RMQrCQBQE0D2KJ9isErJNsPIiFoEULgGT3N91G8FeQXyvmWGaX/wYu3kpU5y3cgsfkqqh71tW75nS6fjqbc95yOGQwhfs63a915PhP43Px58vU1nGrtUAAAAAAAAAAADAL3gA8FzX1gAoAAA=',
+          'base64',
+        ),
+      ],
+    ] as const) {
+      const response = await upload(bytes, name);
+      expect(response.statusCode, response.body).toBe(400);
+    }
+    expect(cloud.objects.size).toBe(before);
   });
   it('requires an explicit HTML entry when index.html is absent; keeps existing HTML uploads usable', async () => {
     const uploaded = await upload(

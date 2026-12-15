@@ -1,3 +1,4 @@
+import { validatePrototypeArchive } from './prototype-format.js';
 import { createReadStream } from 'node:fs';
 import { open } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
@@ -521,28 +522,9 @@ export async function validateResourceFile(
     if (extname(name).toLowerCase() !== '.md') return invalid();
     return validateFile(path, name, declared, size, signal);
   }
-  if (extname(name).toLowerCase() === '.zip') {
-    if (
-      !['application/zip', 'application/x-zip-compressed', 'application/octet-stream'].includes(
-        declared,
-      )
-    )
-      return invalid();
-    const handle = await open(path, 'r');
-    try {
-      const bytes = Buffer.alloc(4);
-      await handle.read(bytes, 0, 4, 0);
-      if (bytes.readUInt32LE(0) !== 0x04034b50) return invalid();
-    } finally {
-      await handle.close();
-    }
-    return 'application/zip';
-  }
-  if (
-    extname(name).toLowerCase() !== '.html' ||
-    !['text/html', 'text/plain', 'application/octet-stream'].includes(declared)
-  )
-    return invalid();
+  if (extname(name).toLowerCase() !== '.html')
+    return validatePrototypeArchive(path, name, declared);
+  if (!['text/html', 'text/plain', 'application/octet-stream'].includes(declared)) return invalid();
   await textFile(path, Buffer.alloc(0), signal, Date.now() + 5000, true);
   return 'text/html';
 }

@@ -1,3 +1,4 @@
+import { Spinner } from '@/components/ui/spinner';
 import { requirementKeys } from './queries';
 import { serverErrorCodes } from '@/lib/api/error-codes';
 import { ConflictReview } from '@/components/business/conflict-review';
@@ -486,7 +487,7 @@ function PrototypeReader({
         </>
       )}
       {available && !entryReady && (
-        <p className="p-6 text-sm text-muted-foreground">请选择 ZIP 包内的 HTML 入口后预览。</p>
+        <p className="p-6 text-sm text-muted-foreground">请选择压缩包内的 HTML 入口后预览。</p>
       )}
       {available && entryReady && !ticket && !busy && (
         <p className="p-6 text-sm text-muted-foreground">
@@ -496,6 +497,8 @@ function PrototypeReader({
     </div>
   );
 }
+
+const noResourceWrite = Symbol('noResourceWrite');
 
 type ResourceSnapshot = { node: ResourceNode; treeVersion: number };
 
@@ -517,10 +520,16 @@ export function RequirementResourcesPanel({
     [notice, setNotice] = useState('');
   const [edit, setEdit] = useState<ResourceSnapshot | null>(null),
     [name, setName] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState<ResourceSnapshot | null>(null),
-    [replace, setReplace] = useState<ResourceNode | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ResourceSnapshot | null>(null);
+  const replaceTarget = useRef<ResourceNode | null>(null);
   const [dialogError, setDialogError] = useState('');
   const [unknownResult, setUnknownResult] = useState(false);
+  const [progress, setProgress] = useState<{
+    name: string;
+    current: number;
+    total: number;
+    stage: string;
+  } | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [readerFullScreen, setReaderFullScreen] = useState(false);
 
@@ -664,8 +673,13 @@ export function RequirementResourcesPanel({
   }
   const mutation = useMutation({
     mutationFn: async (action: () => Promise<unknown>) => action(),
-    onSuccess: () => {
-      void refreshTree();
+    onSuccess: async (result) => {
+      if (result === noResourceWrite) return;
+      setProgress((current) => current && { ...current, stage: '正在刷新资料列表' });
+      await refreshTree();
+    },
+    onSettled: () => {
+      setProgress(null);
     },
     onError: (cause) => {
       if (isAbortError(cause)) return;
@@ -699,13 +713,24 @@ export function RequirementResourcesPanel({
     setNotice('');
     mutation.mutate(action);
   }
-  async function uploaded(files: File[]) {
+  function pickFiles(target: ResourceNode | null) {
+    if (!input.current) return;
+    replaceTarget.current = target;
+    input.current.multiple = !target;
+    input.current.click();
+  }
+  async function uploaded(files: File[], replace: ResourceNode | null) {
     let treeVersion = query.data?.treeVersion ?? 0;
     let succeeded = 0;
     const failures: string[] = [];
+    let uncertain = false;
+    let mountAttempted = false;
     for (const [index, file] of files.entries()) {
       try {
+        const item = { name: file.name, current: index + 1, total: files.length };
+        setProgress({ ...item, stage: '正在上传并校验' });
         const uploaded = await uploadResource(scope, category, file);
+        setProgress({ ...item, stage: replace ? '正在替换资料' : '正在保存资料' });
         const key = crypto.randomUUID();
         const expectedTreeVersion = treeVersion;
         const send = replace
@@ -734,6 +759,7 @@ export function RequirementResourcesPanel({
                 key,
               );
         pendingMount.current = { scopeKey, remaining: files.length - index - 1, send };
+        mountAttempted = true;
         const result = await send();
         pendingMount.current = null;
         treeVersion = result.treeVersion;
@@ -742,32 +768,28 @@ export function RequirementResourcesPanel({
       } catch (cause) {
         if (isAbortError(cause)) throw cause;
         terminal(cause);
-        const uncertainMount =
-          pendingMount.current?.scopeKey === scopeKey && isWriteOutcomeUnknown(cause);
+        uncertain = isWriteOutcomeUnknown(cause);
+        const uncertainMount = pendingMount.current?.scopeKey === scopeKey && uncertain;
         if (uncertainMount) setMountUnknownScope(scopeKey);
         else pendingMount.current = null;
         const failureMessage = cause instanceof Error ? cause.message : '上传失败';
-        const detail = isWriteOutcomeUnknown(cause)
-          ? '结果尚未确认，请核对后再继续'
-          : failureMessage;
+        const detail = uncertain ? '结果尚未确认，请核对后再继续' : failureMessage;
         failures.push(`${file.name}：${detail}`);
-        if (
-          uncertainMount ||
-          isWriteOutcomeUnknown(cause) ||
-          (cause instanceof ApiError && [401, 403, 409].includes(cause.status ?? 0))
-        )
+        if (uncertain || (cause instanceof ApiError && [401, 403, 409].includes(cause.status ?? 0)))
           break;
       }
     }
-    setReplace(null);
     if (failures.length) {
       const unprocessed = files.length - succeeded - failures.length;
-      setNotice(
-        `已确认完成 ${succeeded} 份；待核对或失败：${failures.join('、')}${unprocessed ? '；另有 ' + unprocessed + ' 份尚未处理' : ''}`,
-      );
-      return;
+      if (!succeeded && !uncertain && !unprocessed) {
+        setError(failures.join('、'));
+      } else {
+        setNotice(
+          `已确认完成 ${succeeded} 份；待核对或失败：${failures.join('、')}${unprocessed ? '；另有 ' + unprocessed + ' 份尚未处理' : ''}`,
+        );
+      }
+      if (!mountAttempted) return noResourceWrite;
     }
-    setNotice('');
   }
   if (restricted || (query.error instanceof ApiError && query.error.status === 403))
     return <FeedbackDialog message="无权访问资料。" eventKey={query.error ?? mutation.error} />;
@@ -840,10 +862,7 @@ export function RequirementResourcesPanel({
         label="替换当前文件"
         hint="上传新文件替换当前内容"
         disabled={!canManage(selected) || mutation.isPending}
-        onClick={() => {
-          setReplace(selected);
-          setTimeout(() => input.current?.click(), 0);
-        }}
+        onClick={() => pickFiles(selected)}
       >
         <Replace />
       </ResourceIconButton>
@@ -907,10 +926,7 @@ export function RequirementResourcesPanel({
               mountBlocked ||
               mutation.isPending
             }
-            onClick={() => {
-              setReplace(null);
-              input.current?.click();
-            }}
+            onClick={() => pickFiles(null)}
           >
             <Upload data-icon="inline-start" />
             上传{category === 'prd' ? ' PRD' : '交互稿'}
@@ -918,6 +934,25 @@ export function RequirementResourcesPanel({
           {fileActions}
           {previewActions}
         </div>
+        {progress && (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="flex min-w-0 basis-full items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm"
+          >
+            <Spinner aria-hidden="true" className="shrink-0 text-primary" />
+            <span className="shrink-0 font-medium">{progress.stage}</span>
+            {progress.total > 1 && (
+              <span className="shrink-0 tabular-nums text-muted-foreground">
+                {progress.current} / {progress.total}
+              </span>
+            )}
+            <span className="truncate text-muted-foreground" title={progress.name}>
+              {progress.name}
+            </span>
+          </div>
+        )}
       </div>
     );
   }
@@ -986,13 +1021,14 @@ export function RequirementResourcesPanel({
       <input
         ref={input}
         type="file"
-        accept={category === 'prd' ? '.md' : '.html,.zip'}
-        multiple={!replace}
+        accept={category === 'prd' ? '.md' : '.html,.zip,.7z,.rar,.tar.gz,.tgz'}
         hidden
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = '';
-          if (files.length) run(() => uploaded(files));
+          const target = replaceTarget.current;
+          replaceTarget.current = null;
+          if (files.length) run(() => uploaded(files, target));
         }}
       />
       <div className="min-h-[600px] min-w-0">
@@ -1020,11 +1056,13 @@ export function RequirementResourcesPanel({
               )}
             </>
           ) : (
-            <div className="flex min-h-[400px] items-center justify-center p-8 text-center text-sm text-muted-foreground">
-              {category === 'prd'
-                ? '上传 MD 文档后，在此阅读完整 PRD。'
-                : '上传 HTML 或 ZIP 静态包后，在此查看交互效果。'}
-            </div>
+            !progress && (
+              <div className="flex min-h-[400px] items-center justify-center p-8 text-center text-sm text-muted-foreground">
+                {category === 'prd'
+                  ? '上传 MD 文档后，在此阅读完整 PRD。'
+                  : '支持 HTML、ZIP、7z、RAR、tar.gz 和 tgz，单份不超过 5 MiB。'}
+              </div>
+            )
           )}
         </div>
       </div>

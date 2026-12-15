@@ -1,3 +1,4 @@
+import { archiveExtension } from '../attachments/prototype-format.js';
 import {
   Body,
   Controller,
@@ -126,8 +127,8 @@ export class DeveloperSourcesController {
     reply
       .header('X-Content-Revision', String(input.contentRevision))
       .header('X-Content-SHA256', result.sha256);
-    let extension = input.category === 'prototype' ? 'html' : 'md';
-    if (result.mimeType === 'application/zip') extension = 'zip';
+    const extension =
+      archiveExtension(result.mimeType) ?? (input.category === 'prototype' ? 'html' : 'md');
     return new StreamableFile(result.bytes, {
       type: 'application/octet-stream',
       disposition: `attachment; filename="source.${extension}"`,

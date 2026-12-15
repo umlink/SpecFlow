@@ -1,3 +1,4 @@
+import { archiveExtension } from '../attachments/prototype-format.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
 import { prototypePath } from '../attachments/prototype-bundle.js';
 import { createHash } from 'node:crypto';
@@ -82,7 +83,7 @@ export class DeveloperSourcesService {
         if (result.contentRevision !== input.contentRevision)
           throw new BusinessError(409, 'SOURCE_CHANGED');
         const content =
-          includeText && result.mimeType === 'application/zip' && result.attachmentId
+          includeText && archiveExtension(result.mimeType) && result.attachmentId
             ? await this.attachments.prototypeText(
                 actor,
                 scope.tenantId,
@@ -111,7 +112,7 @@ export class DeveloperSourcesService {
       if (!document) throw new BusinessError(409, 'SOURCE_SNAPSHOT_UNAVAILABLE');
       return {
         content:
-          includeText && document.mimeType === 'application/zip' && source.attachmentId
+          includeText && archiveExtension(document.mimeType) && source.attachmentId
             ? await this.attachments.prototypeText(
                 actor,
                 scope.tenantId,

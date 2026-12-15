@@ -98,7 +98,29 @@ export function getResourceMarkdown(scope: ResourceScope, id: string, signal: Ab
     resourceMarkdownSchema,
   );
 }
-export async function downloadResource(scope: ResourceScope, node: { id: string; name: string }) {
+const prototypeExtensions: Record<string, string> = {
+  'text/html': '.html',
+  'application/zip': '.zip',
+  'application/x-7z-compressed': '.7z',
+  'application/vnd.rar': '.rar',
+  'application/gzip': '.tar.gz',
+};
+
+// A replacement preserves the node name even when its original file format changes.
+function downloadName(name: string, mimeType: string | null) {
+  const extension = mimeType && prototypeExtensions[mimeType];
+  if (
+    !extension ||
+    name.toLowerCase().endsWith(extension) ||
+    (extension === '.tar.gz' && /\.tgz$/iu.test(name))
+  )
+    return name;
+  return name.replace(/\.(?:html|zip|7z|rar|tar\.gz|tgz)$/iu, '') + extension;
+}
+export async function downloadResource(
+  scope: ResourceScope,
+  node: { id: string; name: string; mimeType: string | null },
+) {
   const result = await readRawApi(() =>
     apiClient.GET(`${root}/resources/{id}/download`, {
       params: { path: { ...scope, id: node.id } },
@@ -112,7 +134,7 @@ export async function downloadResource(scope: ResourceScope, node: { id: string;
   try {
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = node.name;
+    anchor.download = downloadName(node.name, node.mimeType);
     anchor.click();
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 1000);

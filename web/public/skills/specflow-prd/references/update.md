@@ -32,11 +32,11 @@
 ### 修订与替换原文件
 
 - **PRD**：按原节点 id/contentRevision 读取 prds.document.markdown，按 [PRD 写作与拆分](prd-writing.md) 在完整原稿中修改目标条目及其依赖，保留其他段落的措辞和结构。向用户展示实际差异；明确要求整篇重整时才调整全篇结构。正文回读返回 413 时按 [同修订原稿下载](../../specflow/references/api/download-resource.md) 补读。
-- **HTML / ZIP**：按原节点 id/contentRevision [下载原稿](../../specflow/references/api/download-resource.md)，核对版本、格式和完整文件后；ZIP 使用宿主已有解压能力在本次私有草稿目录中安全读取，保留目录及未改文件，不安装工具或扫描无关文件。以用户已确认的需求内容及采用 PRD（若有）为行为依据，使用本轮已有 UI 参考或用户指定的实际原稿修订；依据不足或有歧义时先确认，不强制补建 PRD。目录或静态语义不等于原文件；局部修改基于下载的实际字节，不用重做整页代替。读取失败停在具体缺口，不改写来源或覆盖原节点。用户明确允许重新生成时，沿用主入口的 HTML/ZIP、包内依赖及入口预览要求。
+- **HTML 或静态压缩包**：按原节点 id/contentRevision [下载原稿](../../specflow/references/api/download-resource.md)，核对版本、格式和完整文件。压缩包使用宿主已有解压能力在本次私有草稿目录中安全读取，保留目录及未改文件，不安装工具或扫描无关文件。以用户已确认的需求内容及采用 PRD（若有）为行为依据，使用本轮已有 UI 参考或用户指定的实际原稿修订；依据不足或有歧义时先确认，不强制补建 PRD。目录或静态语义不等于原文件；局部修改基于下载的实际字节，不用重做整页代替。读取失败停在具体缺口，不改写来源或覆盖原节点。用户明确允许重新生成时，沿用主入口的 HTML 或静态压缩包、包内依赖及入口预览要求。
 
 原稿已满足本次修订要求时，指出对应条目后结束。生成了候选文件时，若字节与所选原修订相同，也跳过上传和替换。有实际变化才展示差异及可阅读或预览的文件；用户确认替换后冻结字节、记录摘要，再[上传资料](../../specflow/references/api/upload-resource.md)。该确认同时覆盖原节点替换。
 
-上传成功后保存真实 attachmentId，重读需求目录核对原节点和树版本仍与确认基线一致；变化时保留文件及已上传附件，先处理冲突。按 [替换资料](../../specflow/references/api/replace-resource.md) 提交原 resourceId、expectedVersion=node.version、treeVersion 及稳定键，保留原节点 ID、名称、分类和父目录。PRD 替换后读取实际新修订正文；HTML/ZIP 回读目录核对附件/版本，未做平台执行预览时明确说明。
+上传成功后保存真实 attachmentId，重读需求目录核对原节点和树版本仍与确认基线一致；变化时保留文件及已上传附件，先处理冲突。按 [替换资料](../../specflow/references/api/replace-resource.md) 提交原 resourceId、expectedVersion=node.version、treeVersion 及稳定键，保留原节点 ID、名称、分类和父目录。PRD 替换后读取实际新修订正文；HTML 或静态压缩包 回读目录核对附件/版本，未做平台执行预览时明确说明。
 
 资料节点的替换权限沿用现有上传者/项目负责人/组织管理者规则；能编辑需求不等于能替换所有人的文件，不绕过 403 再新增一份代替。
 

@@ -1,3 +1,4 @@
+import { archiveExtension } from '../attachments/prototype-format.js';
 import { bundleInfo, prototypeBundleSchema } from '../attachments/prototype-bundle.js';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -505,10 +506,9 @@ export class RequirementResourcesService {
       file.stream.destroy();
     }
     const bytes = Buffer.concat(chunks);
-    const markdown =
-      file.mimeType === 'application/zip'
-        ? ''
-        : new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    const markdown = archiveExtension(file.mimeType)
+      ? ''
+      : new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     await this.db.$transaction(async (tx) => {
       await this.parent(tx, actor, scope);
       const current = await this.node(tx, scope, id);
@@ -560,7 +560,7 @@ export class RequirementResourcesService {
         const bundle = prototypeBundleSchema.parse(file.prototypeBundle);
         const entry = entryPath ?? bundle.defaultEntry;
         if (!entry || !bundle.files.some((f) => f.path === entry && f.mimeType === 'text/html'))
-          throw new BusinessError(400, 'FIELD_VALIDATION', '请选择 ZIP 包内的 HTML 入口。');
+          throw new BusinessError(400, 'FIELD_VALIDATION', '请选择压缩包内的 HTML 入口。');
       } else if (entryPath) throw new BusinessError(400, 'FIELD_VALIDATION');
       const ticket = randomBytes(32).toString('base64url'),
         expiresAt = new Date(Date.now() + 60000);

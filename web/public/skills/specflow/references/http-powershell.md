@@ -2,7 +2,7 @@
 
 仅当前会话选择 PowerShell HTTP 时读取。使用 `System.Net.Http.HttpClient`，兼容 Windows PowerShell 5.1/.NET Framework 及 Windows/macOS/Linux 已有的 PowerShell 7；不依赖 `Invoke-WebRequest -Form`、`-SkipHttpErrorCheck` 等版本差异参数，不自动安装 PowerShell。
 
-本页是宿主内存中的代码示例，不保存客户端脚本。输入变量由宿主在工具内部提供：`$sfUrl` 为可信目标，`$sfToken` 为该接口所需凭据，`$sfBody` 为接口模板替换后的原生对象；上传另有 `$sfUploadFile` 和 `$sfMime`，分别为已确认文件绝对路径和对应的 `text/markdown`、`text/html` 或 `application/zip`。不把秘密或用户正文展开为可见代码。
+本页是宿主内存中的代码示例，不保存客户端脚本。输入变量由宿主在工具内部提供：`$sfUrl` 为可信目标，`$sfToken` 为该接口所需凭据，`$sfBody` 为接口模板替换后的原生对象；上传另有 `$sfUploadFile` 和 `$sfMime`，分别为已确认文件绝对路径和[上传模板](api/upload-resource.md)中对应的 MIME。不把秘密或用户正文展开为可见代码。
 
 ## 当前会话创建客户端一次
 
@@ -81,4 +81,4 @@ $sfDownloadClient.MaxResponseContentBufferSize = switch ($sfCategory) {
 }
 ```
 
-将请求头 Accept 改为 `application/octet-stream`，在 try 内通过 `$sfDownloadClient.SendAsync($sfRequest)` 发送，取真实状态后分支读取。finally 中释放请求、响应和专用客户端。HTTP 200 使用 `ReadAsByteArrayAsync()`，核对响应类型、X-Content-Revision、X-Content-SHA256、字节数及实际 SHA256，再用 `[IO.File]::WriteAllBytes()` 保存至本次 `.specflow/drafts/`；HTML/ZIP 最多 5 MiB、PRD 最多 1 MiB。不用字符串读取/JSON 解析改写原稿字节。错误状态按普通 JSON 响应的 1 MiB 上限解析错误外壳，不把错误页或不完整响应保存为原稿；认证头不输出，原稿不随普通传输临时文件清理。
+将请求头 Accept 改为 `application/octet-stream`，在 try 内通过 `$sfDownloadClient.SendAsync($sfRequest)` 发送，取真实状态后分支读取。finally 中释放请求、响应和专用客户端。HTTP 200 使用 `ReadAsByteArrayAsync()`，核对响应类型、X-Content-Revision、X-Content-SHA256、字节数及实际 SHA256，再用 `[IO.File]::WriteAllBytes()` 保存至本次 `.specflow/drafts/`；HTML 或静态压缩包 最多 5 MiB、PRD 最多 1 MiB。不用字符串读取/JSON 解析改写原稿字节。错误状态按普通 JSON 响应的 1 MiB 上限解析错误外壳，不把错误页或不完整响应保存为原稿；认证头不输出，原稿不随普通传输临时文件清理。

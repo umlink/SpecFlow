@@ -1,3 +1,4 @@
+import { archiveExtension } from './prototype-format.js';
 import {
   PROTOTYPE_FILE_BYTES,
   extractPrototypeBundle,
@@ -255,6 +256,12 @@ export class AttachmentsService implements OnModuleInit {
         declaration: string | undefined,
         size = 0;
       const hash = createHash('sha256');
+      const tooLarge = () =>
+        new BusinessError(
+          413,
+          'FILE_TOO_LARGE',
+          resource?.category === 'prototype' ? '单份交互稿不能超过 5 MiB。' : undefined,
+        );
       for await (const part of parts) {
         signal.throwIfAborted();
         if (part.type !== 'file' || part.fieldname !== 'file' || name !== undefined) {
@@ -268,7 +275,7 @@ export class AttachmentsService implements OnModuleInit {
             if (!Buffer.isBuffer(chunk))
               return callback(new BusinessError(400, 'INVALID_MULTIPART'));
             size += chunk.length;
-            if (size > maxBytes) return callback(new BusinessError(413, 'FILE_TOO_LARGE'));
+            if (size > maxBytes) return callback(tooLarge());
             hash.update(chunk);
             callback(null, chunk);
           },
@@ -276,7 +283,7 @@ export class AttachmentsService implements OnModuleInit {
         await pipeline(part.file, meter, createWriteStream(path, { flags: 'wx', mode: 0o600 }), {
           signal,
         });
-        if (part.file.truncated) throw new BusinessError(413, 'FILE_TOO_LARGE');
+        if (part.file.truncated) throw tooLarge();
       }
       if (name === undefined || declaration === undefined)
         throw new BusinessError(400, 'INVALID_MULTIPART');
@@ -284,8 +291,8 @@ export class AttachmentsService implements OnModuleInit {
         ? await validateResourceFile(path, name, declaration, size, signal, resource.category)
         : await validateFile(path, name, declaration, size, signal);
       const bundle =
-        resource?.category === 'prototype' && mime === 'application/zip'
-          ? await extractPrototypeBundle(path, directory, signal)
+        resource?.category === 'prototype' && archiveExtension(mime)
+          ? await extractPrototypeBundle(path, directory, signal, mime)
           : null;
       const id = newId();
       const expiresAt = new Date(Date.now() + TEMP_LIFETIME);
@@ -555,7 +562,7 @@ export class AttachmentsService implements OnModuleInit {
     if (!row.prototypeBundle) throw new BusinessError(400, 'INVALID_FILE_TYPE');
     const bundle = prototypeBundleSchema.parse(row.prototypeBundle);
     const entry = path ?? bundle.defaultEntry;
-    if (!entry) throw new BusinessError(400, 'FIELD_VALIDATION', '请选择 ZIP 包内的 HTML 入口。');
+    if (!entry) throw new BusinessError(400, 'FIELD_VALIDATION', '请选择压缩包内的 HTML 入口。');
     const file = bundle.files.find((item) => item.path === entry);
     if (!file) throw new BusinessError(404, 'NOT_FOUND');
     if (htmlOnly && file.mimeType !== 'text/html')

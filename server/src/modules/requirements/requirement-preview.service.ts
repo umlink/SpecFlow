@@ -53,7 +53,7 @@ export class RequirementPreviewService {
         (!entryPath ||
           !bundle.files.some((f) => f.path === entryPath && f.mimeType === 'text/html'))
       )
-        throw new BusinessError(400, 'FIELD_VALIDATION', '请选择 ZIP 包内的 HTML 入口。');
+        throw new BusinessError(400, 'FIELD_VALIDATION', '请选择压缩包内的 HTML 入口。');
       if (!bundle && entryPathInput) throw new BusinessError(400, 'FIELD_VALIDATION');
       const used = await tx.requirementPreviewTickets.updateMany({
         where: { id: row.id, consumedAt: null, expiresAt: { gt: new Date() } },

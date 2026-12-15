@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { crc32 } from 'node:zlib';
-import { createWriteStream } from 'node:fs';
-import { mkdir, readFile } from 'node:fs/promises';
-import { dirname, extname, join } from 'node:path';
-import { Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { openPromise } from 'yauzl';
+import { isUtf8 } from 'node:buffer';
+import { crc32, gunzip } from 'node:zlib';
+import { readFile, writeFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { buffer } from 'node:stream/consumers';
+import { promisify } from 'node:util';
+import { ArchiveReader, libarchiveWasm } from 'libarchive-wasm';
+import { openPromise, type Entry } from 'yauzl';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 
@@ -24,22 +25,27 @@ export const prototypePath = z
       value.split('/').every((part) => part !== '' && part !== '.' && part !== '..'),
     '请使用包内相对文件路径。',
   );
-export const prototypeBundleSchema = z.strictObject({
-  version: z.literal(1),
-  defaultEntry: prototypePath.nullable(),
-  files: z
-    .array(
-      z.strictObject({
-        path: prototypePath,
-        key: z.string(),
-        mimeType: z.string(),
-        size: z.number().int().nonnegative().max(PROTOTYPE_FILE_BYTES),
-        sha256: z.string().length(64),
-      }),
-    )
-    .min(1)
-    .max(PROTOTYPE_MAX_FILES),
-});
+export const prototypeBundleSchema = z
+  .strictObject({
+    version: z.literal(1),
+    defaultEntry: prototypePath.nullable(),
+    files: z
+      .array(
+        z.strictObject({
+          path: prototypePath,
+          key: z.string(),
+          mimeType: z.string(),
+          size: z.number().int().nonnegative().max(PROTOTYPE_FILE_BYTES),
+          sha256: z.string().length(64),
+        }),
+      )
+      .min(1)
+      .max(PROTOTYPE_MAX_FILES),
+  })
+  .transform((bundle) => ({
+    ...bundle,
+    defaultEntry: bundle.defaultEntry ?? defaultEntry(bundle.files),
+  }));
 export type PrototypeBundle = z.infer<typeof prototypeBundleSchema>;
 export const prototypeBundleInfo = z.object({
   entries: z.array(prototypePath),
@@ -86,22 +92,119 @@ const textTypes = new Set([
   'image/svg+xml',
   'text/plain',
 ]);
-function invalid(
-  message = 'ZIP 必须包含可预览的静态文件，且路径、格式和展开大小须符合限制。',
-): never {
+function invalid(message: string): never {
   throw new BusinessError(400, 'INVALID_FILE_TYPE', message);
 }
-export async function extractPrototypeBundle(
-  zipPath: string,
-  directory: string,
-  signal: AbortSignal,
-) {
-  const archive = await openPromise(zipPath, {
+
+function encrypted(): never {
+  invalid('不支持加密压缩包，请取消密码后重新打包。');
+}
+
+function zipName(entry: Entry) {
+  if (entry.generalPurposeBitFlag & 0x800 || entry.extraFields.some((field) => field.id === 0x7075))
+    return entry.fileName;
+  // Windows ZIP tools may use the local code page without setting the UTF-8 flag.
+  return new TextDecoder(isUtf8(entry.fileNameRaw) ? 'utf-8' : 'gb18030', { fatal: true }).decode(
+    entry.fileNameRaw,
+  );
+}
+
+async function* zipEntries(path: string) {
+  const archive = await openPromise(path, {
     lazyEntries: true,
     autoClose: false,
     validateEntrySizes: true,
-    strictFileNames: true,
   });
+  try {
+    for await (const entry of archive.eachEntry()) {
+      if (entry.generalPurposeBitFlag & 1) encrypted();
+      const name = zipName(entry).replaceAll('\\', '/');
+      const directory = name.endsWith('/');
+      const kind = (entry.externalFileAttributes >>> 16) & 0xf000;
+      if (kind !== 0 && kind !== (directory ? 0x4000 : 0x8000))
+        invalid('压缩包不支持链接或特殊文件。');
+      yield {
+        name,
+        directory,
+        size: entry.uncompressedSize,
+        read: async () => {
+          const data = await buffer(await archive.openReadStreamPromise(entry));
+          if (crc32(data) !== entry.crc32) invalid('ZIP 文件校验失败，请重新打包。');
+          return data;
+        },
+      };
+    }
+  } finally {
+    archive.close();
+  }
+}
+
+async function* archiveEntries(path: string, mime: string) {
+  if (mime === 'application/zip') return yield* zipEntries(path);
+  let bytes = await readFile(path);
+  if (mime === 'application/gzip') {
+    // Bound the gzip layer including tar headers and padding before reading members.
+    bytes = await promisify(gunzip)(bytes, {
+      maxOutputLength: PROTOTYPE_EXPANDED_BYTES + 1024 * 1024,
+    });
+    if (bytes.toString('ascii', 257, 262) !== 'ustar')
+      invalid('请上传 tar.gz 或 tgz 格式的静态包。');
+  }
+  const lib = await libarchiveWasm();
+  const reader = new ArchiveReader(
+    lib,
+    new Int8Array(bytes.buffer, bytes.byteOffset, bytes.length),
+  );
+  try {
+    for (const entry of reader.entries()) {
+      if (entry.isEncrypted()) encrypted();
+      const directory = entry.getFiletype() === 'Directory';
+      if (
+        (!directory && entry.getFiletype() !== 'File') ||
+        entry.getHardlinkTarget() ||
+        entry.getSymlinkTarget()
+      )
+        invalid('压缩包不支持链接或特殊文件。');
+      const size = entry.getSize();
+      yield {
+        name: entry.getPathname().replaceAll('\\', '/'),
+        directory,
+        size,
+        read: () => Buffer.from(reader.readData(size + 1)),
+      };
+    }
+    if (reader.hasEncryptedData()) encrypted();
+    const failure = lib.error_string(reader.archive);
+    if (failure) throw new Error(failure);
+  } finally {
+    reader.free();
+  }
+}
+
+function defaultEntry(files: { path: string; mimeType: string }[]) {
+  const pages = files.filter((file) => file.mimeType === 'text/html');
+  if (pages.some((page) => page.path === 'index.html')) return 'index.html';
+  return pages.length === 1 ? (pages[0]?.path ?? null) : null;
+}
+
+function validateText(data: Buffer, mime: string, name: string) {
+  if (!textTypes.has(mime)) return;
+  if (!isUtf8(data) || data.includes(0)) invalid('请将包内文本保存为 UTF-8 编码：' + name);
+  if (mime === 'application/json') {
+    try {
+      JSON.parse(new TextDecoder().decode(data));
+    } catch {
+      invalid('包内 JSON 格式无效：' + name);
+    }
+  }
+}
+
+export async function extractPrototypeBundle(
+  path: string,
+  directory: string,
+  signal: AbortSignal,
+  mime: string,
+) {
   const files: {
     path: string;
     localPath: string;
@@ -111,69 +214,62 @@ export async function extractPrototypeBundle(
   }[] = [];
   const seen = new Set<string>();
   let count = 0,
+    fileCount = 0,
     expanded = 0;
   try {
-    for await (const entry of archive.eachEntry()) {
+    for await (const entry of archiveEntries(path, mime)) {
       signal.throwIfAborted();
-      if (++count > PROTOTYPE_MAX_FILES * 2) invalid();
-      const isDirectory = entry.fileName.endsWith('/');
-      const name = isDirectory ? entry.fileName.slice(0, -1) : entry.fileName;
-      if (
-        !prototypePath.safeParse(name).success ||
-        seen.has(name) ||
-        entry.generalPurposeBitFlag & 1
-      )
-        invalid();
+      if (++count > PROTOTYPE_MAX_FILES * 2) invalid('压缩包内文件和目录合计不能超过 256 项。');
+      const relative = entry.name.replace(/^(?:\.\/)+/u, '');
+      if (entry.directory && (!relative || relative === '.')) continue;
+      const name = entry.directory ? relative.replace(/\/$/u, '') : relative;
+      if (!prototypePath.safeParse(name).success || name.includes('�'))
+        invalid('压缩包内包含无效路径，请使用相对路径。');
+      if (seen.has(name)) invalid('压缩包内路径重复：' + name);
       seen.add(name);
-      const kind = (entry.externalFileAttributes >>> 16) & 0xf000;
-      if (kind !== 0 && kind !== (isDirectory ? 0x4000 : 0x8000)) invalid();
-      if (isDirectory) continue;
-      const mimeType = mimeTypes[extname(name).toLowerCase()];
+      const { size } = entry;
+      if (!Number.isSafeInteger(size) || size < 0 || (entry.directory && size !== 0))
+        invalid('压缩包内文件大小无效。');
+      if (entry.directory) continue;
+      if (++fileCount > PROTOTYPE_MAX_FILES) invalid('压缩包内文件不能超过 128 个。');
+      expanded += size;
+      if (size > PROTOTYPE_FILE_BYTES || expanded > PROTOTYPE_EXPANDED_BYTES)
+        throw new BusinessError(
+          413,
+          'FILE_TOO_LARGE',
+          '解压后单文件不能超过 5 MiB，合计不能超过 20 MiB。',
+        );
       if (
-        !mimeType ||
-        files.length >= PROTOTYPE_MAX_FILES ||
-        entry.uncompressedSize > PROTOTYPE_FILE_BYTES
+        /(?:^|\/)(?:__MACOSX\/|\._|(?:\.DS_Store|Thumbs\.db|desktop\.ini|README\.md)$)/iu.test(name)
       )
-        invalid();
-      expanded += entry.uncompressedSize;
-      if (expanded > PROTOTYPE_EXPANDED_BYTES) invalid();
-      const localPath = join(directory, 'bundle', name);
-      await mkdir(dirname(localPath), { recursive: true });
-      let size = 0,
-        checksum = 0;
-      const hash = createHash('sha256');
-      const meter = new Transform({
-        transform(chunk: unknown, _encoding, done) {
-          if (!Buffer.isBuffer(chunk)) return done(new BusinessError(400, 'INVALID_FILE_TYPE'));
-          size += chunk.length;
-          if (size > entry.uncompressedSize || size > PROTOTYPE_FILE_BYTES)
-            return done(new BusinessError(413, 'FILE_TOO_LARGE'));
-          hash.update(chunk);
-          checksum = crc32(chunk, checksum);
-          done(null, chunk);
-        },
+        continue;
+      const mimeType = mimeTypes[extname(name).toLowerCase()];
+      if (!mimeType) invalid('压缩包内包含不支持的文件：' + name);
+      const data = await entry.read();
+      if (data.length !== size) invalid('压缩包内文件大小校验失败：' + name);
+      validateText(data, mimeType, name);
+      // Keep user-controlled paths exclusively in the manifest.
+      const localPath = join(directory, 'asset-' + files.length);
+      await writeFile(localPath, data, { flag: 'wx', mode: 0o600, signal });
+      files.push({
+        path: name,
+        localPath,
+        mimeType,
+        size,
+        sha256: createHash('sha256').update(data).digest('hex'),
       });
-      await pipeline(
-        await archive.openReadStreamPromise(entry),
-        meter,
-        createWriteStream(localPath, { flags: 'wx', mode: 0o600 }),
-        { signal },
-      );
-      if (size !== entry.uncompressedSize || checksum !== entry.crc32) invalid();
-      if (textTypes.has(mimeType)) {
-        const text = new TextDecoder('utf-8', { fatal: true }).decode(await readFile(localPath));
-        if (text.includes('\u0000')) invalid();
-        if (mimeType === 'application/json') JSON.parse(text);
-      }
-      files.push({ path: name, localPath, mimeType, size, sha256: hash.digest('hex') });
     }
-    const entries = files.filter((f) => f.mimeType === 'text/html').map((f) => f.path);
-    if (!entries.length) invalid('ZIP 至少需要一个 HTML 页面。');
-    return { files, defaultEntry: entries.includes('index.html') ? 'index.html' : null };
   } catch (error) {
     if (error instanceof BusinessError || signal.aborted) throw error;
-    invalid();
-  } finally {
-    archive.close();
+    if (error instanceof Error && /encrypt|passphrase|password/iu.test(error.message)) encrypted();
+    if (error instanceof Error && 'code' in error) {
+      if (error.code === 'ERR_BUFFER_TOO_LARGE')
+        throw new BusinessError(413, 'FILE_TOO_LARGE', '解压后文件合计不能超过 20 MiB。');
+      if (['ENOSPC', 'EACCES', 'EIO'].includes(String(error.code))) throw error;
+    }
+    invalid('压缩包损坏或压缩方式不受支持，请重新打包。');
   }
+  if (!files.some((file) => file.mimeType === 'text/html'))
+    invalid('压缩包至少需要一个 HTML 页面。');
+  return { files, defaultEntry: defaultEntry(files) };
 }

@@ -243,6 +243,53 @@ describe('private static prototype bundles, real HTTP/MySQL', () => {
     },
   );
 
+  // Small archives with 原型/首页.html and 原型/资源.css (7z and three tar header formats).
+  it.each([
+    [
+      'chinese.7z',
+      'N3q8ryccAAMJixDajQAAAAAAAAAgAAAAAAAAADRTJJAAHhoKhu9K1z0hMBtecZ5Byp7hpbIj///VfQAAAACBMweuD8/Hr2gP6+qeAQ1iA43TTEI/DpPW6FgLNdRKSd+UoKdqPIpAqEvC3TtQODC0AqB4B2GiznujLVm1gWkTr2PEilA0nerdum606RmDfmTcq7FNQLKa/KGOKWQJPdtPBOikXasqNip///V+9AAXBhwBCXEABwsBAAEjAwEBBV0AAIAADHwKAZSyT/cAAA==',
+    ],
+    [
+      'pax.tar.gz',
+      'H4sIAAAAAAAC/+3VvwqCQADH8Zt7Cp/g7jxNISobG3sFU6HBMNSgiLa2IJoai5bewKX3MfItShvCwlH74++zeLjccPz4UkZZb2DO+o5pOz4pBX8o+nKuKM9z+l/mQpaJNCMVmAah6d+vJ/UkdGlihqNOvDnE+zVLTrvkGNFROHYbBP6fYTDDyN67vDvSUWuqWrx/IfL757rS1InEsf/StdOn7/Yd1/XaLDtjE3VCv6L/4r3/HP2vpP9arv/XaHU5b6kVBMh/jfp/f2/ywf7L+mv/BUf/KzH07PnC8lzPb/mOvcQgAAAAAAAAAAAAAAAAftwNm+lAmgAoAAA=',
+    ],
+    [
+      'gnu.tar.gz',
+      'H4sIAAAAAAAC/+3TsQqCUBSA4fsoPoFer5IQ0txrlAoNNy6oDRFtbUE0NRYtvYFL72PkW6Q2BM5hhP+3nMNZD395uJTnvVPdTtW1sBf5Uouvk7WR77ez1p1SKvXZm7vruSoQlhQ9WGX5LLUsMVBh8/LJNNHahE67CwxI+e7/Wewe96MdZZn4Qf9u0OlfBZ5P/32Ym3i9iYw26ThN4i1BAAAAAAAAAAAAAAAA/JkX55xv+QAoAAA=',
+    ],
+    [
+      'ustar.tgz',
+      'H4sIAAAAAAAC/+3TsQqCQBjA8XuUnkBPEw9CmnuNUqHh4kBtiGhzC6KpsWjpDVx6HyPfIrUhcA4j/P+W7+Nbbjj+5eFSnvd2dTtV18JaZistvk7WfM9rZ607pXTdz97cnbHjKzGSogfrNJsn9fNimILmy6ezWGsT2O0uMCDlu/9nkT/uRytMU/GD/h3V6d9VyqP/PixMtNmGRptkksTRjiAAAAAAAAAAAAAAAAD+zAsvKx0JACgAAA==',
+    ],
+  ])('keeps Chinese entry and asset paths in %s', async (filename, fixture) => {
+    const uploaded = await upload(Buffer.from(fixture, 'base64'), filename);
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
+    const file = attachmentSchema.parse(uploaded.json<unknown>());
+    expect(file.prototypeBundle?.defaultEntry).toBe('原型/首页.html');
+    const opened = await open(await mount(file.id));
+    const location = String(opened.headers.location);
+    expect(decodeURIComponent(location)).toMatch(/原型\/首页\.html$/u);
+    expect((await asset(location)).body).toContain('Hello');
+    const css = await asset(
+      location.slice(0, location.lastIndexOf('/') + 1) + encodeURIComponent('资源.css'),
+    );
+    expect(css.statusCode, css.body).toBe(200);
+    expect(css.headers['content-type']).toContain('text/css');
+  });
+  it('keeps unflagged CP437 and GB18030 ZIP names', async () => {
+    const uploaded = await upload(
+      prototypeZip([
+        { path: Buffer.from('636166822e68746d6c', 'hex'), data: '<html>Paris</html>' },
+        { path: Buffer.from('cad7d2b32e68746d6c', 'hex'), data: '<html>Home</html>' },
+      ]),
+    );
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
+    expect(attachmentSchema.parse(uploaded.json<unknown>()).prototypeBundle?.entries).toEqual([
+      'café.html',
+      '首页.html',
+    ]);
+  });
+
   it('normalizes Windows paths and skips system files and README in a ZIP', async () => {
     const uploaded = await upload(
       prototypeZip([

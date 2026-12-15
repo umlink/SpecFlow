@@ -10,6 +10,7 @@ import {
 } from '@/lib/api/client';
 import { attachmentSchema } from '@/features/work-items/schemas';
 import {
+  resourceNodeSchema,
   resourceTreeSchema,
   resourceMutationSchema,
   resourceMarkdownSchema,
@@ -85,7 +86,7 @@ export async function uploadResource(scope: ResourceScope, category: ResourceCat
         params: { path: scope, query: { category } },
         body: body as never,
       }),
-    attachmentSchema,
+    attachmentSchema.extend({ prototypeBundle: resourceNodeSchema.shape.prototypeBundle }),
   );
 }
 export function getResourceMarkdown(scope: ResourceScope, id: string, signal: AbortSignal) {
@@ -134,7 +135,13 @@ export async function downloadResource(
   try {
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = downloadName(node.name, node.mimeType);
+    const responseType = result.response.headers
+      .get('Content-Type')
+      ?.split(';')[0]
+      ?.trim()
+      .toLowerCase();
+    const mime = responseType && prototypeExtensions[responseType] ? responseType : node.mimeType;
+    anchor.download = downloadName(node.name, mime);
     anchor.click();
   } finally {
     setTimeout(() => URL.revokeObjectURL(url), 1000);

@@ -52,14 +52,19 @@ sf_transport_exit=$?
 
 使用同一平台分支及其其他参数，**移除** JSON 的 Content-Type 和 `--data-binary`，新增一个 `--form` 参数。让 curl 自行生成 boundary；不把文件路径当文件内容。
 
-将已确认文件原样复制到本次私有临时目录，并用该目录作为当前请求的工作目录。临时文件固定为 `payload.md` 或 `payload.html`；仅传输副本，确认内容及摘要保持不变，挂载节点名称仍取已确认名称。这样不再为 Windows 路径反斜杠或文件名中的引号/分号重新组装 curl 表单语法。
+将已确认文件原样复制到本次私有临时目录，并用该目录作为当前请求的工作目录。临时文件使用 `payload` 加表中对应的实际扩展名；仅传输副本，确认内容及摘要保持不变，挂载节点名称仍取已确认名称。这样不再为 Windows 路径反斜杠或文件名中的引号/分号重新组装 curl 表单语法。
 
-| category  | 固定新增参数                                   |
-| --------- | ---------------------------------------------- |
-| prd       | `--form 'file=@payload.md;type=text/markdown'` |
-| prototype | `--form 'file=@payload.html;type=text/html'`   |
+| category  | 固定新增参数                                                 |
+| --------- | ------------------------------------------------------------ |
+| prd       | `--form 'file=@payload.md;type=text/markdown'`               |
+| prototype | `--form 'file=@payload.html;type=text/html'`                 |
+| prototype | `--form 'file=@payload.zip;type=application/zip'`            |
+| prototype | `--form 'file=@payload.7z;type=application/x-7z-compressed'` |
+| prototype | `--form 'file=@payload.rar;type=application/vnd.rar'`        |
+| prototype | `--form 'file=@payload.tar.gz;type=application/gzip'`        |
+| prototype | `--form 'file=@payload.tgz;type=application/gzip'`           |
 
-PowerShell 数组对应加入 `'--form', 'file=@payload.md;type=text/markdown'` 两项，HTML 同理。query 只包含真实 projectId、requirementId、category；请求体只有一个 file 字段。上传使用 120 秒总超时、10 秒连接超时，仍只发送一次；其超时结果按上传未知规则处理。
+PowerShell 数组对应加入 `'--form', 'file=@payload.md;type=text/markdown'` 两项，交互稿同理。query 只包含真实 projectId、requirementId、category；请求体只有一个 file 字段。上传使用 120 秒总超时、10 秒连接超时，仍只发送一次；其超时结果按上传未知规则处理。
 
 ## 返回与清理
 
@@ -73,4 +78,4 @@ PowerShell 数组对应加入 `'--form', 'file=@payload.md;type=text/markdown'` 
 
 ## 声明的资料下载
 
-仅 [原稿下载](api/download-resource.md) 使用：保留 JSON 请求体，将 Accept 改为 application/octet-stream，增加 `--dump-header` 保存本次私有响应头。HTTP 200 后核对 Content-Type、X-Content-Revision、X-Content-SHA256 与实际文件字节；HTML/ZIP 最多 5 MiB、PRD 最多 1 MiB，按本次 category 选用。错误状态仍按 JSON 错误外壳处理，错误页、缺头或不完整内容不移动为原稿。成功文件移至本次 `.specflow/drafts/`，记录资源/修订/hash；随后只清理临时头和传输副本，不删除原稿。不打印凭据或自动执行文件。
+仅 [原稿下载](api/download-resource.md) 使用：保留 JSON 请求体，将 Accept 改为 application/octet-stream，增加 `--dump-header` 保存本次私有响应头。HTTP 200 后核对 Content-Type、X-Content-Revision、X-Content-SHA256 与实际文件字节；HTML 或静态压缩包最多 5 MiB、PRD 最多 1 MiB，按本次 category 选用。错误状态仍按 JSON 错误外壳处理，错误页、缺头或不完整内容不移动为原稿。成功文件移至本次 `.specflow/drafts/`，记录资源/修订/hash；随后只清理临时头和传输副本，不删除原稿。不打印凭据或自动执行文件。

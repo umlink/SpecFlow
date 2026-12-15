@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { promisify } from 'node:util';
-import { ArchiveReader, libarchiveWasm } from 'libarchive-wasm';
+import { ArchiveSession, EncryptedArchiveError } from 'streamarchive';
 import { openPromise, type Entry } from 'yauzl';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
@@ -104,9 +104,13 @@ function zipName(entry: Entry) {
   if (entry.generalPurposeBitFlag & 0x800 || entry.extraFields.some((field) => field.id === 0x7075))
     return entry.fileName;
   // Windows ZIP tools may use the local code page without setting the UTF-8 flag.
-  return new TextDecoder(isUtf8(entry.fileNameRaw) ? 'utf-8' : 'gb18030', { fatal: true }).decode(
-    entry.fileNameRaw,
-  );
+  if (isUtf8(entry.fileNameRaw)) return entry.fileNameRaw.toString('utf8');
+  try {
+    return new TextDecoder('gb18030', { fatal: true }).decode(entry.fileNameRaw);
+  } catch {
+    // An unflagged ZIP can use CP437. Keep yauzl's decoded name in that case.
+    return entry.fileName;
+  }
 }
 
 async function* zipEntries(path: string) {
@@ -139,7 +143,18 @@ async function* zipEntries(path: string) {
   }
 }
 
-async function* archiveEntries(path: string, mime: string) {
+async function readMember(archive: ArchiveSession, size: number) {
+  const data = Buffer.alloc(size);
+  let offset = 0;
+  for (let chunk = await archive.readChunk(); chunk; chunk = await archive.readChunk()) {
+    if (offset + chunk.length > size) invalid('压缩包内文件超出声明大小。');
+    data.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return data.subarray(0, offset);
+}
+
+async function* archiveEntries(path: string, mime: string, signal: AbortSignal) {
   if (mime === 'application/zip') return yield* zipEntries(path);
   let bytes = await readFile(path);
   if (mime === 'application/gzip') {
@@ -150,34 +165,26 @@ async function* archiveEntries(path: string, mime: string) {
     if (bytes.toString('ascii', 257, 262) !== 'ustar')
       invalid('请上传 tar.gz 或 tgz 格式的静态包。');
   }
-  const lib = await libarchiveWasm();
-  const reader = new ArchiveReader(
-    lib,
-    new Int8Array(bytes.buffer, bytes.byteOffset, bytes.length),
-  );
+  const archive = await ArchiveSession.open(bytes, { signal });
   try {
-    for (const entry of reader.entries()) {
-      if (entry.isEncrypted()) encrypted();
-      const directory = entry.getFiletype() === 'Directory';
+    for (let entry = await archive.nextEntry(); entry; entry = await archive.nextEntry()) {
+      if (entry.isEncrypted) encrypted();
       if (
-        (!directory && entry.getFiletype() !== 'File') ||
-        entry.getHardlinkTarget() ||
-        entry.getSymlinkTarget()
+        (!entry.isDirectory && !entry.isFile) ||
+        entry.isSymlink ||
+        entry.hardlinkTarget !== undefined
       )
         invalid('压缩包不支持链接或特殊文件。');
-      const size = entry.getSize();
+      const size = entry.size ?? (entry.isDirectory ? 0 : -1);
       yield {
-        name: entry.getPathname().replaceAll('\\', '/'),
-        directory,
+        name: entry.path.replaceAll('\\', '/'),
+        directory: entry.isDirectory,
         size,
-        read: () => Buffer.from(reader.readData(size + 1)),
+        read: () => readMember(archive, size),
       };
     }
-    if (reader.hasEncryptedData()) encrypted();
-    const failure = lib.error_string(reader.archive);
-    if (failure) throw new Error(failure);
   } finally {
-    reader.free();
+    await archive.close();
   }
 }
 
@@ -217,7 +224,7 @@ export async function extractPrototypeBundle(
     fileCount = 0,
     expanded = 0;
   try {
-    for await (const entry of archiveEntries(path, mime)) {
+    for await (const entry of archiveEntries(path, mime, signal)) {
       signal.throwIfAborted();
       if (++count > PROTOTYPE_MAX_FILES * 2) invalid('压缩包内文件和目录合计不能超过 256 项。');
       const relative = entry.name.replace(/^(?:\.\/)+/u, '');
@@ -261,6 +268,7 @@ export async function extractPrototypeBundle(
     }
   } catch (error) {
     if (error instanceof BusinessError || signal.aborted) throw error;
+    if (error instanceof EncryptedArchiveError) encrypted();
     if (error instanceof Error && /encrypt|passphrase|password/iu.test(error.message)) encrypted();
     if (error instanceof Error && 'code' in error) {
       if (error.code === 'ERR_BUFFER_TOO_LARGE')

@@ -86,9 +86,6 @@ importers:
       file-type:
         specifier: 22.2.0
         version: 22.2.0
-      libarchive-wasm:
-        specifier: 1.2.0
-        version: 1.2.0
       lunar-typescript:
         specifier: 1.8.7
         version: 1.8.7
@@ -116,6 +113,9 @@ importers:
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
+      streamarchive:
+        specifier: 0.2.0
+        version: 0.2.0
       uuid:
         specifier: ^11.1.1
         version: 11.1.1
@@ -2256,9 +2256,6 @@ packages:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
 
-  libarchive-wasm@1.2.0:
-    resolution: {integrity: sha512-aunFn8oL9VwGRj+brRvdOv8BRUD4Ea1WxJW45IdiuXE2Vp/m/X+M1UxSU+yPzXfc1mPPC8AARaflg/CtF11u8g==}
-
   lie@3.3.0:
     resolution: {integrity: sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==}
 
@@ -3128,6 +3125,10 @@ packages:
   stop-iteration-iterator@1.1.0:
     resolution: {integrity: sha512-eLoXW/DHyl62zxY4SCaIgnRhuMr6ri4juEYARS8E6sCEqzKpOiE521Ucofdx+KnDZl5xmvGYaaKCk5FEOxJCoQ==}
     engines: {node: '>= 0.4'}
+
+  streamarchive@0.2.0:
+    resolution: {integrity: sha512-k+/Yt36bAavcI7aGhNcamAmKBKWz4Ic9uqEep1lAjM7QjsqlHIY/Iw8wOy/X8F8shZLe5t/1zUpMVbVJhXWVIQ==}
+    engines: {node: '>=18.0.0'}
 
   string-width@4.2.3:
     resolution: {integrity: sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==}
@@ -5785,8 +5786,6 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
-  libarchive-wasm@1.2.0: {}
-
   lie@3.3.0:
     dependencies:
       immediate: 3.0.6
@@ -6712,6 +6711,13 @@ snapshots:
     dependencies:
       es-errors: 1.3.0
       internal-slot: 1.1.0
+
+  streamarchive@0.2.0:
+    dependencies:
+      debug: 4.4.3
+      rxjs: 7.8.2
+    transitivePeerDependencies:
+      - supports-color
 
   string-width@4.2.3:
     dependencies:

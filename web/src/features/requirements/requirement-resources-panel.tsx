@@ -498,7 +498,10 @@ function PrototypeReader({
   );
 }
 
-const noResourceWrite = Symbol('noResourceWrite');
+type RefreshMode = 'saved' | 'deleted' | 'reconcile';
+type ResourceAction = () => Promise<RefreshMode | 'skip'>;
+type Receipt = Awaited<ReturnType<typeof createResource>>;
+type Upload = Awaited<ReturnType<typeof uploadResource>>;
 
 type ResourceSnapshot = { node: ResourceNode; treeVersion: number };
 
@@ -626,12 +629,59 @@ export function RequirementResourcesPanel({
   const pendingMount = useRef<{
     scopeKey: string;
     remaining: number;
-    send: () => Promise<Awaited<ReturnType<typeof createResource>>>;
+    send: () => Promise<Receipt>;
   } | null>(null);
   const mountBlocked = mountUnknownScope === scopeKey;
   const previousPrdVersion = useRef<number | undefined>(undefined);
-  async function refreshTree(confirmed = true) {
-    setTreePending(true);
+  const treeKey = resourceTreeQuery(scope, category).queryKey;
+  const refreshId = useRef(0);
+  const refreshMode = useRef<RefreshMode>('reconcile');
+
+  function applyReceipt(result: Receipt, name: string, upload?: Upload) {
+    // Only merge confirmed values into an existing tree. Replays may be older than a refetch.
+    refreshId.current++;
+    void client.cancelQueries({ queryKey: treeKey });
+    client.setQueryData(treeKey, (tree) => {
+      if (!tree || tree.treeVersion >= result.treeVersion) return tree;
+      const current = tree.items.find((item) => item.id === result.node.id);
+      if (!current && !upload) return tree;
+      const saved: ResourceNode = {
+        category,
+        nodeType: 'file',
+        parentId: null,
+        sortOrder: tree.items.length,
+        createdBy: upload?.uploaderId ?? '',
+        attachmentId: null,
+        uploaderId: null,
+        mimeType: null,
+        sizeBytes: null,
+        ...current,
+        ...result.node,
+        name,
+        // Only the subsequent tree read supplies the actual editor and timestamp.
+        updatedAt: '',
+        updatedBy: null,
+        ...(upload && {
+          attachmentId: upload.id,
+          uploaderId: upload.uploaderId,
+          mimeType: upload.mimeType,
+          sizeBytes: upload.sizeBytes,
+          prototypeBundle: upload.prototypeBundle ?? null,
+        }),
+      };
+      const items = current
+        ? tree.items.map((item) => (item.id === saved.id ? saved : item))
+        : [...tree.items, saved];
+      return { ...tree, items, treeVersion: result.treeVersion, prdVersion: result.prdVersion };
+    });
+  }
+
+  async function refreshTree(mode: RefreshMode, retry = false) {
+    const id = ++refreshId.current;
+    refreshMode.current = mode;
+    // A DELETE has no version receipt. Failed or uncertain writes also require a fresh baseline.
+    setTreePending(mode !== 'saved');
+    const previousVersion = previousPrdVersion.current;
     try {
       await client.cancelQueries({ queryKey: [...resourceKeys(scope), 'tree'] });
       await client.invalidateQueries({
@@ -639,6 +689,7 @@ export function RequirementResourcesPanel({
         refetchType: 'none',
       });
       const latest = await client.fetchQuery(resourceTreeQuery(scope, category));
+      if (id !== refreshId.current) return;
       setTreePending(false);
       void client.invalidateQueries({
         queryKey: requirementKeys.detail(scope.tenantId, scope.projectId, scope.requirementId),
@@ -655,28 +706,21 @@ export function RequirementResourcesPanel({
           scope.requirementId,
         ],
       });
-      if (
-        previousPrdVersion.current === undefined ||
-        latest.prdVersion !== previousPrdVersion.current
-      )
+      if (previousVersion === undefined || latest.prdVersion !== previousVersion)
         void invalidateTaskPlans(client, scope.tenantId, scope.projectId, scope.requirementId);
     } catch (cause) {
-      if (isAbortError(cause)) return;
+      if (id !== refreshId.current || isAbortError(cause)) return;
       terminal(cause);
       setReviewReadError(cause);
-      setError(
-        confirmed
-          ? '已保存，资料列表刷新失败，请重新加载。'
-          : '保存结果尚未确认，资料回查失败，请重新加载核对。',
-      );
+      setTreePending(true);
+      if (mode !== 'reconcile') setError('已保存，资料列表刷新失败，请重新加载。');
+      else if (retry) setError('资料回查失败，请重新加载核对。');
     }
   }
   const mutation = useMutation({
-    mutationFn: async (action: () => Promise<unknown>) => action(),
-    onSuccess: async (result) => {
-      if (result === noResourceWrite) return;
-      setProgress((current) => current && { ...current, stage: '正在刷新资料列表' });
-      await refreshTree();
+    mutationFn: (action: ResourceAction) => action(),
+    onSuccess: (mode) => {
+      if (mode !== 'skip') void refreshTree(mode);
     },
     onSettled: () => {
       setProgress(null);
@@ -686,7 +730,7 @@ export function RequirementResourcesPanel({
       terminal(cause);
       const uncertain = isWriteOutcomeUnknown(cause);
       setUnknownResult(uncertain);
-      if (uncertain) void refreshTree(false);
+      if (uncertain) void refreshTree('reconcile');
       const errorMessage = cause instanceof Error ? cause.message : '操作失败，请重试。';
       const message = uncertain
         ? '保存结果尚未确认，请先核对最新资料，避免重复提交。'
@@ -704,7 +748,7 @@ export function RequirementResourcesPanel({
       } else setError(message);
     },
   });
-  function run(action: () => Promise<unknown>) {
+  function run(action: ResourceAction) {
     if (treePending || mountBlocked || mutation.isPending) return;
     previousPrdVersion.current = query.data?.prdVersion;
     setUnknownResult(false);
@@ -719,7 +763,7 @@ export function RequirementResourcesPanel({
     input.current.multiple = !target;
     input.current.click();
   }
-  async function uploaded(files: File[], replace: ResourceNode | null) {
+  async function uploaded(files: File[], replace: ResourceNode | null): ReturnType<ResourceAction> {
     let treeVersion = query.data?.treeVersion ?? 0;
     let succeeded = 0;
     const failures: string[] = [];
@@ -733,7 +777,7 @@ export function RequirementResourcesPanel({
         setProgress({ ...item, stage: replace ? '正在替换资料' : '正在保存资料' });
         const key = crypto.randomUUID();
         const expectedTreeVersion = treeVersion;
-        const send = replace
+        const mount = replace
           ? () =>
               replaceResource(
                 scope,
@@ -758,6 +802,11 @@ export function RequirementResourcesPanel({
                 },
                 key,
               );
+        const send = async () => {
+          const result = await mount();
+          applyReceipt(result, replace?.name ?? file.name, uploaded);
+          return result;
+        };
         pendingMount.current = { scopeKey, remaining: files.length - index - 1, send };
         mountAttempted = true;
         const result = await send();
@@ -788,8 +837,9 @@ export function RequirementResourcesPanel({
           `已确认完成 ${succeeded} 份；待核对或失败：${failures.join('、')}${unprocessed ? '；另有 ' + unprocessed + ' 份尚未处理' : ''}`,
         );
       }
-      if (!mountAttempted) return noResourceWrite;
+      return mountAttempted ? 'reconcile' : 'skip';
     }
+    return 'saved';
   }
   if (restricted || (query.error instanceof ApiError && query.error.status === 403))
     return <FeedbackDialog message="无权访问资料。" eventKey={query.error ?? mutation.error} />;
@@ -905,11 +955,16 @@ export function RequirementResourcesPanel({
           />
           {selected && (
             <span className="min-w-0 text-xs text-muted-foreground break-words">
-              {selected.updatedBy?.displayName ?? '未知用户'} ·{' '}
-              <time dateTime={selected.updatedAt}>
-                {resourceUpdatedAtFormatter.format(new Date(selected.updatedAt))}
-              </time>{' '}
-              · 修订 {selected.contentRevision} · {Math.ceil((selected.sizeBytes ?? 0) / 1024)} KB
+              {selected.updatedAt && (
+                <>
+                  {selected.updatedBy?.displayName ?? '未知用户'} ·{' '}
+                  <time dateTime={selected.updatedAt}>
+                    {resourceUpdatedAtFormatter.format(new Date(selected.updatedAt))}
+                  </time>{' '}
+                  ·{' '}
+                </>
+              )}
+              修订 {selected.contentRevision} · {Math.ceil((selected.sizeBytes ?? 0) / 1024)} KB
             </span>
           )}
         </div>
@@ -998,7 +1053,7 @@ export function RequirementResourcesPanel({
                     : '',
                 );
                 choose(saved.node);
-                return saved;
+                return 'saved';
               } catch (cause) {
                 if (!isWriteOutcomeUnknown(cause)) {
                   pendingMount.current = null;
@@ -1013,7 +1068,11 @@ export function RequirementResourcesPanel({
         </Button>
       )}
       {treePending && !query.isFetching && (
-        <Button variant="secondary" size="sm" onClick={() => void refreshTree()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void refreshTree(refreshMode.current, true)}
+        >
           重新加载资料
         </Button>
       )}
@@ -1095,8 +1154,9 @@ export function RequirementResourcesPanel({
                   treeVersion: current.treeVersion,
                   name,
                 });
+                applyReceipt(result, name.trim());
                 setEdit(null);
-                return result;
+                return 'saved';
               });
             }}
             className="space-y-4"
@@ -1182,6 +1242,7 @@ export function RequirementResourcesPanel({
                       confirmDelete.treeVersion,
                     );
                     setConfirmDelete(null);
+                    return 'deleted';
                   });
               }
         }

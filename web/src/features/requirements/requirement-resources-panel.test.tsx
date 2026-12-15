@@ -734,7 +734,7 @@ it('downloads without invalidating business queries', async () => {
   expect(invalidate).not.toHaveBeenCalled();
 });
 
-it('closes a saved rename while tree synchronization is stalled and blocks dependent writes', async () => {
+it('applies the rename receipt and accepts the next write while tree synchronization is stalled', async () => {
   const { client } = harness(
     <RequirementResourcesPanel scope={scope} category="prd" archived={false} />,
   );
@@ -749,29 +749,67 @@ it('closes a saved rename while tree synchronization is stalled and blocks depen
   fireEvent.change(screen.getByLabelText('名称'), { target: { value: '新名称.md' } });
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(screen.getByRole('button', { name: '上传 PRD' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: '重命名文件' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: '下载当前文件' })).toBeEnabled();
+  await waitFor(() => expect(screen.getByRole('button', { name: '上传 PRD' })).toBeEnabled());
+  expect(screen.getByLabelText('选择 PRD', { exact: true })).toHaveTextContent('新名称.md');
+  fireEvent.click(screen.getByRole('button', { name: '重命名文件' }));
+  fireEvent.change(screen.getByLabelText('名称'), { target: { value: '再次改名.md' } });
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  await waitFor(() =>
+    expect(api.patchResource).toHaveBeenLastCalledWith(scope, fileA, {
+      name: '再次改名.md',
+      version: 2,
+      treeVersion: 3,
+    }),
+  );
   client.clear();
 });
+
+const newDocument = {
+  id: attachment,
+  originalName: 'new.md',
+  mimeType: 'text/markdown',
+  sizeBytes: 5,
+  uploaderId: user,
+  status: 'temp' as const,
+  expiresAt: null,
+  createdAt: '2026-12-04T00:00:00Z',
+  contentPath: '/content',
+  stableReference: 'ref',
+};
+
+it.each([
+  [
+    new ApiError(409, serverErrorCodes.RESOURCE_VERSION_CONFLICT, '资料版本冲突'),
+    /new.md：资料版本冲突/,
+  ],
+  [new ApiError(null, clientErrorCodes.NETWORK_ERROR, '网络异常'), /new.md：结果尚未确认/],
+] as const)(
+  'preserves the mount outcome when the following tree read fails (%s)',
+  async (failure, message) => {
+    const { container } = harness(
+      <RequirementResourcesPanel scope={scope} category="prd" archived={false} />,
+    );
+    await screen.findByRole('heading', { name: '规则' });
+    vi.mocked(api.uploadResource).mockResolvedValue(newDocument);
+    vi.mocked(api.createResource).mockRejectedValue(failure);
+    vi.mocked(api.getResourceTree).mockRejectedValue(new Error('刷新失败'));
+    const input = container.querySelector('input[type=file]');
+    if (!input) throw new Error('Missing file input');
+    fireEvent.change(input, { target: { files: [new File(['# New'], 'new.md')] } });
+    await screen.findByText('重新加载资料');
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/已保存/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(api.createResource).toHaveBeenCalledOnce();
+  },
+);
 
 it('recovers an unknown mount with its exact original key and never repeats the upload', async () => {
   const { container } = harness(
     <RequirementResourcesPanel scope={scope} category="prd" archived={false} />,
   );
   await screen.findByRole('heading', { name: '规则' });
-  vi.mocked(api.uploadResource).mockResolvedValue({
-    id: attachment,
-    originalName: 'new.md',
-    mimeType: 'text/markdown',
-    sizeBytes: 5,
-    uploaderId: user,
-    status: 'temp',
-    expiresAt: null,
-    createdAt: '2026-12-04T00:00:00Z',
-    contentPath: '/content',
-    stableReference: 'ref',
-  });
+  vi.mocked(api.uploadResource).mockResolvedValue(newDocument);
   vi.mocked(api.createResource)
     .mockRejectedValueOnce(new ApiError(null, clientErrorCodes.NETWORK_ERROR, '网络结果未知'))
     .mockResolvedValueOnce({

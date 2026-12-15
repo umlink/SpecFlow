@@ -1,10 +1,6 @@
 import { archiveExtension } from './prototype-format.js';
-import {
-  PROTOTYPE_FILE_BYTES,
-  extractPrototypeBundle,
-  prototypeBundleSchema,
-  bundleInfo,
-} from './prototype-bundle.js';
+import { MAX_FILE_BYTES, RESOURCE_FILE_BYTES } from './attachment-limits.js';
+import { extractPrototypeBundle, prototypeBundleSchema, bundleInfo } from './prototype-bundle.js';
 import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
@@ -40,12 +36,7 @@ import {
 import type { AttachmentDocument } from './attachment-document.js';
 import { documentTypeSchema, referenceInputSchema } from './dto/attachments.dto.js';
 import { inlineAttachmentReferences } from './markdown-references.js';
-import {
-  IMAGE_MIMES,
-  MAX_FILE_BYTES,
-  validateFile,
-  validateResourceFile,
-} from './file-validation.js';
+import { IMAGE_MIMES, validateFile, validateResourceFile } from './file-validation.js';
 
 const BUNDLE_UPLOAD_CONCURRENCY = 4;
 const TEMP_LIFETIME = 24 * 60 * 60 * 1000;
@@ -240,11 +231,7 @@ export class AttachmentsService implements OnModuleInit {
       if (!parents.length) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
     };
     if (resource) await this.db.$transaction(requireResourceParent);
-    const maxBytes = resource
-      ? resource.category === 'prd'
-        ? 1024 * 1024
-        : PROTOTYPE_FILE_BYTES
-      : MAX_FILE_BYTES;
+    const maxBytes = resource ? RESOURCE_FILE_BYTES[resource.category] : MAX_FILE_BYTES;
     this.available();
     const release = this.slot('upload', tenantId);
     const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(30_000)]);
@@ -260,7 +247,7 @@ export class AttachmentsService implements OnModuleInit {
         new BusinessError(
           413,
           'FILE_TOO_LARGE',
-          resource?.category === 'prototype' ? '单份交互稿不能超过 5 MiB。' : undefined,
+          resource?.category === 'prototype' ? '单份交互稿不能超过 20 MiB。' : undefined,
         );
       for await (const part of parts) {
         signal.throwIfAborted();
@@ -600,7 +587,7 @@ export class AttachmentsService implements OnModuleInit {
     let size = 0;
     try {
       for await (const chunk of file.stream) {
-        if (!Buffer.isBuffer(chunk) || (size += chunk.length) > PROTOTYPE_FILE_BYTES)
+        if (!Buffer.isBuffer(chunk) || (size += chunk.length) > RESOURCE_FILE_BYTES.prototype)
           throw new BusinessError(413, 'FILE_TOO_LARGE');
         chunks.push(chunk);
       }

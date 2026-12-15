@@ -76,9 +76,9 @@ $sfDownloadClient = [System.Net.Http.HttpClient]::new($sfDownloadHandler)
 $sfDownloadClient.Timeout = [TimeSpan]::FromSeconds(35)
 $sfDownloadClient.MaxResponseContentBufferSize = switch ($sfCategory) {
   'prd' { 1MB }
-  'prototype' { 5MB }
+  'prototype' { 20MB }
   default { throw 'Unknown resource category' }
 }
 ```
 
-将请求头 Accept 改为 `application/octet-stream`，在 try 内通过 `$sfDownloadClient.SendAsync($sfRequest)` 发送，取真实状态后分支读取。finally 中释放请求、响应和专用客户端。HTTP 200 使用 `ReadAsByteArrayAsync()`，核对响应类型、X-Content-Revision、X-Content-SHA256、字节数及实际 SHA256，再用 `[IO.File]::WriteAllBytes()` 保存至本次 `.specflow/drafts/`；HTML 或静态压缩包最多 5 MiB、PRD 最多 1 MiB。不用字符串读取/JSON 解析改写原稿字节。错误状态按普通 JSON 响应的 1 MiB 上限解析错误外壳，不把错误页或不完整响应保存为原稿；认证头不输出，原稿不随普通传输临时文件清理。
+将请求头 Accept 改为 `application/octet-stream`，在 try 内通过 `$sfDownloadClient.SendAsync($sfRequest)` 发送，取真实状态后分支读取。finally 中释放请求、响应和专用客户端。HTTP 200 使用 `ReadAsByteArrayAsync()`，核对响应类型、X-Content-Revision、X-Content-SHA256、字节数及实际 SHA256，再用 `[IO.File]::WriteAllBytes()` 保存至本次 `.specflow/drafts/`；HTML 或静态压缩包最多 20 MiB、PRD 最多 1 MiB。不用字符串读取/JSON 解析改写原稿字节。错误状态按普通 JSON 响应的 1 MiB 上限解析错误外壳，不把错误页或不完整响应保存为原稿；认证头不输出，原稿不随普通传输临时文件清理。

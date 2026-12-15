@@ -30,7 +30,7 @@
 
 ## 调用前
 
-查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md（text/markdown）≤1 MiB。prototype 单份 ≤5 MiB，支持自包含 .html（text/html）、.zip（application/zip）、.7z（application/x-7z-compressed）、.rar（application/vnd.rar）、.tar.gz 或 .tgz（application/gzip）。上传和替换都保留实际扩展名和文件字节。压缩包最多 128 个文件，展开合计 20 MiB、单文件 5 MiB，保留安全相对路径并至少含一个 HTML，优先使用根目录 index.html，否则自动打开唯一 HTML，多页时选择入口。不支持加密、链接或特殊文件。文件内容/大小必须与用户确认一致。
+查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md（text/markdown）≤1 MiB。prototype 单份 ≤20 MiB，支持自包含 .html（text/html）、.zip（application/zip）、.7z（application/x-7z-compressed）、.rar（application/vnd.rar）、.tar.gz 或 .tgz（application/gzip）。上传和替换都保留实际扩展名和文件字节。压缩包最多 128 个文件，解压后合计不超过 20 MiB，保留安全相对路径并至少含一个 HTML，优先使用根目录 index.html，否则自动打开唯一 HTML，多页时选择入口。不支持加密、链接或特殊文件。文件内容/大小必须与用户确认一致。
 
 ## 请求字段
 

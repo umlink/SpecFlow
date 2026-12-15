@@ -9,8 +9,8 @@ import { ArchiveSession, EncryptedArchiveError } from 'streamarchive';
 import { openPromise, type Entry } from 'yauzl';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
+import { RESOURCE_FILE_BYTES } from './attachment-limits.js';
 
-export const PROTOTYPE_FILE_BYTES = 5 * 1024 * 1024;
 export const PROTOTYPE_EXPANDED_BYTES = 20 * 1024 * 1024;
 export const PROTOTYPE_MAX_FILES = 128;
 export const prototypePath = z
@@ -35,7 +35,7 @@ export const prototypeBundleSchema = z
           path: prototypePath,
           key: z.string(),
           mimeType: z.string(),
-          size: z.number().int().nonnegative().max(PROTOTYPE_FILE_BYTES),
+          size: z.number().int().nonnegative().max(RESOURCE_FILE_BYTES.prototype),
           sha256: z.string().length(64),
         }),
       )
@@ -240,12 +240,8 @@ export async function extractPrototypeBundle(
       if (entry.directory) continue;
       if (++fileCount > PROTOTYPE_MAX_FILES) invalid('压缩包内文件不能超过 128 个。');
       expanded += size;
-      if (size > PROTOTYPE_FILE_BYTES || expanded > PROTOTYPE_EXPANDED_BYTES)
-        throw new BusinessError(
-          413,
-          'FILE_TOO_LARGE',
-          '解压后单文件不能超过 5 MiB，合计不能超过 20 MiB。',
-        );
+      if (expanded > PROTOTYPE_EXPANDED_BYTES)
+        throw new BusinessError(413, 'FILE_TOO_LARGE', '解压后文件合计不能超过 20 MiB。');
       if (
         /(?:^|\/)(?:__MACOSX\/|\._|(?:\.DS_Store|Thumbs\.db|desktop\.ini|README\.md)$)/iu.test(name)
       )

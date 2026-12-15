@@ -1,4 +1,5 @@
 import { archiveExtension } from '../attachments/prototype-format.js';
+import { RESOURCE_FILE_BYTES } from '../attachments/attachment-limits.js';
 import { bundleInfo, prototypeBundleSchema } from '../attachments/prototype-bundle.js';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -495,7 +496,7 @@ export class RequirementResourcesService {
     }
     const chunks: Buffer[] = [];
     let size = 0;
-    const limit = category === 'prd' ? 1024 * 1024 : 5 * 1024 * 1024;
+    const limit = RESOURCE_FILE_BYTES[category];
     try {
       for await (const chunk of file.stream) {
         if (!Buffer.isBuffer(chunk) || (size += chunk.length) > limit)

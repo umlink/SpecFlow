@@ -1119,7 +1119,7 @@ export function RequirementResourcesPanel({
               <div className="flex min-h-[400px] items-center justify-center p-8 text-center text-sm text-muted-foreground">
                 {category === 'prd'
                   ? '上传 MD 文档后，在此阅读完整 PRD。'
-                  : '支持 HTML、ZIP、7z、RAR、tar.gz 和 tgz，单份不超过 5 MiB。'}
+                  : '支持 HTML、ZIP、7z、RAR、tar.gz 和 tgz，单份及解压后总大小均不超过 20 MiB。'}
               </div>
             )
           )}

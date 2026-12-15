@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateFile } from './file-validation.js';
+import { validateFile, validateResourceFile } from './file-validation.js';
 
 let directory: string;
 beforeAll(async () => {
@@ -11,6 +11,21 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
+});
+it('accepts a 20 MiB prototype and rejects one byte over either resource limit', async () => {
+  const path = join(directory, 'prototype.html');
+  const signal = new AbortController().signal;
+  const size = 20 * 1024 * 1024;
+  await writeFile(path, Buffer.alloc(size, 0x61));
+  await expect(
+    validateResourceFile(path, 'prototype.html', 'text/html', size, signal, 'prototype'),
+  ).resolves.toBe('text/html');
+  await expect(
+    validateResourceFile(path, 'prototype.html', 'text/html', size + 1, signal, 'prototype'),
+  ).rejects.toMatchObject({ response: { code: 'FILE_TOO_LARGE' } });
+  await expect(
+    validateResourceFile(path, 'prd.md', 'text/markdown', 1024 * 1024 + 1, signal, 'prd'),
+  ).rejects.toMatchObject({ response: { code: 'FILE_TOO_LARGE' } });
 });
 const images = {
   png: Buffer.from(

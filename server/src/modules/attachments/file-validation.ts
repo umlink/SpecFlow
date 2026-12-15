@@ -7,8 +7,7 @@ import { fileTypeFromBuffer } from 'file-type';
 import { openPromise } from 'yauzl';
 import { BusinessError } from '../../common/errors/business-error.js';
 
-import { MAX_FILE_BYTES } from './attachment-limits.js';
-export { MAX_FILE_BYTES } from './attachment-limits.js';
+import { MAX_FILE_BYTES, RESOURCE_FILE_BYTES } from './attachment-limits.js';
 export const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const types: Record<string, string> = {
   png: 'image/png',
@@ -516,7 +515,7 @@ export async function validateResourceFile(
   signal: AbortSignal,
   category: 'prd' | 'prototype',
 ): Promise<string> {
-  const limit = category === 'prd' ? 1024 * 1024 : 5 * 1024 * 1024;
+  const limit = RESOURCE_FILE_BYTES[category];
   if (size <= 0 || size > limit) throw new BusinessError(413, 'FILE_TOO_LARGE');
   if (category === 'prd') {
     if (extname(name).toLowerCase() !== '.md') return invalid();

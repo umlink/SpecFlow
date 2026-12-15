@@ -1,4 +1,5 @@
 import { archiveExtension, prototypeArchive } from '../attachments/prototype-format.js';
+import { RESOURCE_FILE_BYTES } from '../attachments/attachment-limits.js';
 import { snapshotSchema, sourceEntrySchema } from './dto/requirement-changes.dto.js';
 import { readConfirmedClarifications } from './dto/requirements.dto.js';
 import { Injectable, Logger } from '@nestjs/common';
@@ -621,7 +622,7 @@ export class RequirementChangesService implements OnModuleInit {
         }
         const chunks: Buffer[] = [];
         let size = 0;
-        const limit = source.kind === 'prd' ? 1024 * 1024 : 5 * 1024 * 1024;
+        const limit = RESOURCE_FILE_BYTES[source.kind];
         try {
           for await (const chunk of content.stream) {
             if (!Buffer.isBuffer(chunk) || (size += chunk.length) > limit)

@@ -1,14 +1,8 @@
 # 更新本人缺陷处理状态
 
-- 方法与路径：`POST /api/developer/defects/state`
-- operationId：`developerDefectState`
-- 性质：幂等业务写入；Content-Type：`application/json`。
-- 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
-- 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
+幂等业务写入。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -28,13 +22,11 @@
 }
 ```
 
-通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
+参数来源
 
-| 变量                  | 固定取值来源与缺失处理                                                          |
-| --------------------- | ------------------------------------------------------------------------------- |
-| defectVersion         | 最新 get-defect 的 data.version。                                               |
-| to                    | 本次明确开始为 in_progress；已有明确产品决定需要等待设计时才为 waiting_design。 |
-| resolution / reasonMd | waiting_design 时必须 design_change_required，原因可选；其他分支未提供时删除。  |
+- `defectVersion` 最新 get-defect 的 data.version。
+- `to` 本次明确开始为 in_progress；已有明确产品决定需要等待设计时才为 waiting_design。
+- `resolution / reasonMd` waiting_design 时必须 design_change_required，原因可选；其他分支未提供时删除。
 
 ## 调用前
 
@@ -42,52 +34,46 @@
 
 ## 请求字段
 
-| 字段           | 必填 | 类型          | 限制/默认                            |
-| -------------- | ---- | ------------- | ------------------------------------ |
-| version        | 是   | integer       | 最小 0                               |
-| to             | 是   | string        | 枚举 "in_progress", "waiting_design" |
-| resolution     | 否   | string / null | 枚举 "design_change_required", null  |
-| reasonMd       | 否   | string / null | 见业务规则                           |
-| projectId      | 是   | string (uuid) | 见业务规则                           |
-| defectId       | 是   | string (uuid) | 见业务规则                           |
-| idempotencyKey | 是   | string        | 最少字符 1；最多字符 64              |
+- `version` 必填 integer，最小 0
+- `to` 必填 string，枚举 "in_progress", "waiting_design"
+- `resolution` 可选 string / null，枚举 "design_change_required", null
+- `reasonMd` 可选 string / null
+- `projectId` 必填 string (uuid)
+- `defectId` 必填 string (uuid)
+- `idempotencyKey` 必填 string，最少字符 1；最多字符 64
 
 ## 成功数据与后续操作
 
-HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
+`data` 字段
 
-| data 字段             | 结构                                                                                                |
-| --------------------- | --------------------------------------------------------------------------------------------------- |
-| `id`                  | string (uuid)                                                                                       |
-| `code`                | string                                                                                              |
-| `projectId`           | string (uuid)                                                                                       |
-| `title`               | string                                                                                              |
-| `status`              | string                                                                                              |
-| `resolution`          | string / null                                                                                       |
-| `severity`            | string                                                                                              |
-| `category`            | [缺陷类型](create-defect.md#缺陷类型) 或 `null`（未分类）                                           |
-| `priority`            | string                                                                                              |
-| `reporter`            | object；字段：id, displayName                                                                       |
-| `assignee`            | object / null；字段：id, displayName                                                                |
-| `requirement`         | object / null；字段：id, code, title                                                                |
-| `requirementSnapshot` | object / null；字段：code, title                                                                    |
-| `source`              | object / null；字段：testCaseId, caseCode, caseTitle                                                |
-| `version`             | integer                                                                                             |
-| `createdBy`           | object；字段：id, displayName                                                                       |
-| `createdAt`           | string (date-time)                                                                                  |
-| `updatedAt`           | string (date-time)                                                                                  |
-| `documents`           | object                                                                                              |
-| `descriptionMd`       | string / null                                                                                       |
-| `resolutionReasonMd`  | string / null                                                                                       |
-| `latestFix`           | object / null；字段：commitSha, branch, pullRequestUrl, ciRunUrl, summaryMd, clientName, reportedAt |
-| `startedAt`           | string / null (date-time)                                                                           |
-| `fixedAt`             | string / null (date-time)                                                                           |
-| `closedAt`            | string / null (date-time)                                                                           |
+- `id` string (uuid)
+- `code` string
+- `projectId` string (uuid)
+- `title` string
+- `status` string
+- `resolution` string / null
+- `severity` string
+- `category` [缺陷类型](create-defect.md#缺陷类型) 或 `null`（未分类）
+- `priority` string
+- `reporter` object；字段：id, displayName
+- `assignee` object / null；字段：id, displayName
+- `requirement` object / null；字段：id, code, title
+- `requirementSnapshot` object / null；字段：code, title
+- `source` object / null；字段：testCaseId, caseCode, caseTitle
+- `version` integer
+- `createdBy` object；字段：id, displayName
+- `createdAt` string (date-time)
+- `updatedAt` string (date-time)
+- `documents` object
+- `descriptionMd` string / null
+- `resolutionReasonMd` string / null
+- `latestFix` object / null；字段：commitSha, branch, pullRequestUrl, ciRunUrl, summaryMd, clientName, reportedAt
+- `startedAt` string / null (date-time)
+- `fixedAt` string / null (date-time)
+- `closedAt` string / null (date-time)
 
 返回提交时缺陷快照，再 get-defect 读当前状态。reported/reopened 明确开始后置 in_progress；已 in_progress 不重复写入。采用幂等恢复返回旧快照不能覆盖人工后续关闭/重开。
 
 ## 失败与恢复
 
-写前记录身份、原参、键及授权。结果未知按[恢复规则](../protocol.md#写入记录与恢复)在有效窗口最多重放一次原请求。冲突保留草稿并重读；成功后核对当前对象。
-
-<!-- contract-operation: developerDefectState; sha256: 9e6c1618a6a4040fd9fbd30247ea9c548f614262912f107b8dc5317403067d69; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+按[写入恢复](../protocol.md#写入记录与恢复)处理。成功核对当前对象，冲突保留草稿并重读。

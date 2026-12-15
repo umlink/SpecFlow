@@ -133,7 +133,9 @@ PRD 为 UTF-8 `.md` ≤1 MiB，交互稿 ≤5 MiB。HTML 自包含；ZIP、7z、
 
 数据库中的旧 MCP/脚本教程和历史迁移保留，接入页不再查询或显示这些教程。前端当前接入说明与模板占位只提供命令及路径，不插入实际 Token。
 
-每个接口文件依据 Controller/Zod 和 [OpenAPI](../../server/openapi.json) 核对 operationId 与契约指纹。接口变化时同步前端快照/类型及相关接口说明；各流程共用一份协议与接口文档。重新生成 `specflow.zip`，只包含单一 specflow 目录下的 Markdown，校验解包文件与源码逐字节一致，不包含 `.specflow/`、脚本或凭据。
+各流程直接链接所需接口。公共的鉴权、填值、响应和恢复规则只在共享文档维护。接口说明保留操作性质、固定模板、字段来源、约束和特有的核对步骤。维护字段时优先用紧凑列表，避免长表格的对齐空格占用上下文。
+
+接口或固定请求模板变化时，依据 Controller/Zod 和 [OpenAPI](../../server/openapi.json) 复核对应说明、模板及业务约束。接口变化还需同步前端快照和类型。核对后仅更新[契约指纹](../scripts/specflow-contracts.json)中对应文件名（不含扩展名）的值。[打包脚本](../scripts/package-specflow.py)对 `{operation,request}` 递归排序键，以紧凑、非 ASCII 不转义的 UTF-8 JSON 计算 SHA-256。`operation` 为 OpenAPI 操作对象，`request` 为解析后的完整请求模板，包含方法、路径、占位符、固定值及上传参数。打包不会自动批准变化。重新生成 `specflow.zip`，校验单一 specflow 目录下的 Markdown 与源码逐字节一致。指纹、脚本、`.specflow/` 和凭据不进入安装包。
 
 Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源码与文档不代表已用用户真实 Token 完成初始化、登录、上传或线上验收。
 

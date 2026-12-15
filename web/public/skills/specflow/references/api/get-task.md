@@ -1,14 +1,8 @@
 # 读取任务上下文
 
-- 方法与路径：`POST /api/developer/tasks/context`
-- operationId：`developerTaskContext`
-- 性质：只读；Content-Type：`application/json`。
-- 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
-- 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
+只读。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -24,44 +18,36 @@
 }
 ```
 
-通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
+参数来源
 
-| 变量                | 固定取值来源与缺失处理                                                                  |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| includeRelatedTasks | 默认 false；需要全量规划时改走 get-requirement 的任务分页，避免单任务读取加载无关任务。 |
+- `includeRelatedTasks` 默认 false；需要全量规划时改走 get-requirement 的任务分页，避免单任务读取加载无关任务。
 
 ## 调用前
 
-taskId 来自真实任务，读取不限于本人但写入仅本人负责人。需要完整规划时改读关联 get-requirement 并续齐任务页。
+taskId 来自真实任务。读取不限于本人，写入仅限本人负责的任务。
 
 ## 请求字段
 
-| 字段                | 必填 | 类型          | 限制/默认  |
-| ------------------- | ---- | ------------- | ---------- |
-| projectId           | 是   | string (uuid) | 见业务规则 |
-| taskId              | 是   | string (uuid) | 见业务规则 |
-| includeRelatedTasks | 否   | boolean       | 见业务规则 |
+- `projectId` 必填 string (uuid)
+- `taskId` 必填 string (uuid)
+- `includeRelatedTasks` 可选 boolean
 
 ## 成功数据与后续操作
 
-HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
+`data` 字段
 
-| data 字段          | 结构                                                                                                                                                                                                                                                |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `task`             | object；字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, parentTaskId, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason |
-| `requirement`      | object / null；字段：requirement, iteration, prds, tasks, relatedTasksIncluded, prototypes, otherAttachmentsRead, readOnly                                                                                                                          |
-| `iteration`        | object / null；字段：id, code, name, goalMd, status, version                                                                                                                                                                                        |
-| `availableActions` | array<string>                                                                                                                                                                                                                                       |
-| `readOnly`         | boolean                                                                                                                                                                                                                                             |
+- `task` object；字段：id, code, projectId, title, priority, assignee, iterationId, version, createdBy, createdAt, updatedAt, parentTaskId, status, requirementId, estimateHours, dueDate, documents, descriptionMd, blockedReason
+- `requirement` object / null；字段：requirement, iteration, prds, tasks, relatedTasksIncluded, prototypes, otherAttachmentsRead, readOnly
+- `iteration` object / null；字段：id, code, name, goalMd, status, version
+- `availableActions` `array<string>`
+- `readOnly` boolean
 
-返回 task、关联 requirement/iteration、availableActions 和 readOnly。任务字段取 task.version；关联需求字段取 requirement.requirement.version。关联需求已取消时仅保留阻塞或退回待办，不保存新方案、不进入进行中、不完成。其余仅本人可写的进行中任务返回 `complete_my_task`。待办和阻塞任务可先按授权更新状态。可用动作不能代替完成时的方案和验收检查。读取全部关联任务不是执行单任务的默认要求。
+关联需求已取消时仅保留阻塞或退回待办，不保存新方案、不进入进行中、不完成。其余仅本人可写的进行中任务返回 `complete_my_task`。待办和阻塞任务可先按授权更新状态。可用动作不能代替完成时的方案和验收检查。
 
 消费路径：用 `task.assignee?.id` 核对当前负责人，用 `task.id/version/requirementId` 固定目标；`requirement` 可为 null，有关联时从 `requirement.requirement` 读取该需求正文和版本。不能将 `readOnly=true` 或缺少允许动作的详情当作写入授权。
 
 ## 失败与恢复
 
-只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
+只读重试见[错误决策](../protocol.md#错误决策)。
 
 任务负责人的 `assignee` 摘要包含成员 ID、显示名和头像地址。关联需求中的资料目录和任务摘要见[需求上下文](get-requirement.md)。
-
-<!-- contract-operation: developerTaskContext; sha256: 45c31323b4599d6ad3a95f9374b8614c383d5ad0b05a9d9c16bc20d303029569; source: server/openapi.json; checked: 2026-12-07 -->

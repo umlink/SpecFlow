@@ -1,14 +1,8 @@
 # 保存本人任务技术方案
 
-- 方法与路径：`POST /api/developer/tasks/technical-plan`
-- operationId：`developerSaveTaskTechnicalPlan`
-- 性质：幂等业务写入；Content-Type：`application/json`。
-- 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
-- 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
+幂等业务写入。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -27,12 +21,10 @@
 }
 ```
 
-通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
+参数来源
 
-| 变量                          | 固定取值来源与缺失处理                                                                                                     |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| planTaskVersion / contextHash | 最新 get-technical-plan 返回 data.taskVersion / data.contextHash，且来源读取前后指纹一致；version 是原生整数，不用示例 0。 |
-| bodyMd                        | 该任务已生成的完整非空 Markdown 方案，不是摘要或文件路径；保留实际换行。                                                   |
+- `planTaskVersion / contextHash` 最新 get-technical-plan 返回 data.taskVersion / data.contextHash，且来源读取前后指纹一致；version 是原生整数，不用示例 0。
+- `bodyMd` 该任务已生成的完整非空 Markdown 方案，不是摘要或文件路径；保留实际换行。
 
 ## 调用前
 
@@ -40,34 +32,28 @@ version 取方案查询的 taskVersion；contextHash 必须来自读取来源前
 
 ## 请求字段
 
-| 字段           | 必填 | 类型          | 限制/默认                  |
-| -------------- | ---- | ------------- | -------------------------- |
-| version        | 是   | integer       | 最小 0                     |
-| contextHash    | 是   | string        | 正则 `^[a-f0-9]{64}$`      |
-| bodyMd         | 是   | string        | 见业务规则                 |
-| projectId      | 是   | string (uuid) | 见业务规则                 |
-| taskId         | 是   | string (uuid) | 见业务规则                 |
-| idempotencyKey | 是   | string        | 正则 `^[\x21-\x7e]{1,64}$` |
+- `version` 必填 integer，最小 0
+- `contextHash` 必填 string，正则 `^[a-f0-9]{64}$`
+- `bodyMd` 必填 string
+- `projectId` 必填 string (uuid)
+- `taskId` 必填 string (uuid)
+- `idempotencyKey` 必填 string，正则 `^[\x21-\x7e]{1,64}$`
 
 ## 成功数据与后续操作
 
-HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
+`data` 字段
 
-| data 字段     | 结构          |
-| ------------- | ------------- |
-| `status`      | string        |
-| `revision`    | integer       |
-| `updatedAt`   | string / null |
-| `updatedBy`   | string / null |
-| `taskId`      | string (uuid) |
-| `taskVersion` | integer       |
-| `contextHash` | string        |
-| `bodyMd`      | string / null |
+- `status` string
+- `revision` integer
+- `updatedAt` string / null
+- `updatedBy` string / null
+- `taskId` string (uuid)
+- `taskVersion` integer
+- `contextHash` string
+- `bodyMd` string / null
 
 关联需求已取消时拒绝新保存，已成功请求仍按原键原参恢复。保存递增任务版本及方案修订；回读 get-technical-plan 确认 ready/实际正文，再 get-task 读取最新版本开始。来源冲突保留草稿并重新设计，不只刷新指纹或版本覆盖；未知结果用原键/原参恢复，不能用新版本重发原未知请求。
 
 ## 失败与恢复
 
-写前记录身份、原参、键及授权。结果未知按[恢复规则](../protocol.md#写入记录与恢复)在有效窗口最多重放一次原请求。冲突保留草稿并重读；成功后核对当前对象。
-
-<!-- contract-operation: developerSaveTaskTechnicalPlan; sha256: cf28d8e2c23e4146c7718300fca3a0d63c27cdd90a2da229e038236055fac5c8; source: server/openapi.json; checked: 2026-11-11 -->
+按[写入恢复](../protocol.md#写入记录与恢复)处理。成功核对当前对象，冲突保留草稿并重读。

@@ -23,5 +23,3 @@ calendarDay 包含 date（与 today 相同）、festivals（id/name 数组）、
 每项含 id、projectId、projectName、taskId、taskCode、taskTitle、hours、note、reportSourceKey、version。任务以 taskId 判定，非任务以 reportSourceKey 和内容判定，来源为空的历史记录保留原字段。工时字符串精确到两位。
 
 游标绑定身份、日期和日版本；nextCursor 为空才读完。版本或日期变化返回409，从首页重新查询，不拼接旧页。完整读取后保留 today 和 dayVersion 供提交，不能把可见明细之和当作全局总量。
-
-<!-- contract-operation: developerTimeReportDay; sha256: 6e3fa9f20a6d2907beaa8b3cbaf5f965cc6b888fe3571b4295d7ca0e114101ac; source: server/openapi.json; checked: 2026-12-04 -->

@@ -1,6 +1,6 @@
 # 下载指定 PRD 或交互稿原文件
 
-方法：POST；鉴权：工具内部注入开发者 accessToken；JSON 请求，组织由会话确定。按 [协议](../protocol.md) 和 [填值规则](../request-building.md) 复用传输。以下 method/path/auth/format 为元数据，仅发送 body。
+只读，组织由会话确定。
 
 ## 固定请求模板
 
@@ -30,5 +30,3 @@
 已选 PRD 的上下文或文本读取明确返回 HTTP 413 时，可通过本接口读取同一份原稿。使用相同项目、需求、节点和 contentRevision，历史读取沿用同一 snapshotId。核对完整字节与约定的修订、摘要后以 UTF-8 严格解码。若缺当前节点信息，只读取不带 resourceId/contentRevision 且 includeRelatedTasks=false 的需求目录以核对已选节点；目录也失败就报告具体缺口。上传或挂载、替换已成功时保留该结果，只补正文回读。
 
 错误保留真实 HTTP 状态与 JSON 错误外壳；403/404 停止，409 核对来源，不改 revision 强行继续。当前来源在读取期间变化会拒绝；历史资料缺失不退回当前内容。成功只读，无业务幂等键或写入恢复记录。
-
-<!-- contract-operation: developerDownloadRequirementResource; sha256: 1cd6be66ec96f3f71af5c5945709d54840e0b4a587091a41b46c170403b55276; source: server/openapi.json -->

@@ -2,13 +2,9 @@
 
 已关闭缺陷的业务字段只读，须先在网页填写原因重开。
 
-- 方法与路径：`POST /api/developer/defects/update`
-- operationId：`developerUpdateDefect`
-- 性质：非幂等版本写入；使用开发者 accessToken，服务端实时复核访问与对象规则。
+非幂等版本写入。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，省略未用可选字段。
 
 ```json
 {
@@ -43,5 +39,3 @@
 ## 恢复
 
 此操作无幂等键，禁止自动重放；保留草稿与未知结果，核对后由用户确认后续具体操作。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
-
-<!-- contract-operation: developerUpdateDefect; sha256: 8bb9fda23a720b1deacf798f784376dd6caf26a2ab663308b70171de4da6fa62; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

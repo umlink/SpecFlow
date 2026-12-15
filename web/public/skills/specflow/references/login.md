@@ -1,6 +1,6 @@
 # SpecFlow 登录
 
-按 [执行边界](execution.md#按需读取与复用) 的 login 分支和 [本地认证](local-auth.md) 准备认证。首次 HTTP 只读所需传输/协议段落及下面两个接口模板，后续复用已有说明和传输方式，不加载业务接口。
+按[执行边界](execution.md#按需读取与复用)和 [本地认证](local-auth.md) 准备认证。首次 HTTP 只读所需传输/协议段落及下面两个接口模板，后续复用已有说明和传输方式，不加载业务接口。
 
 1. 新 JSON 按本地认证规则校验，写入前检查 Git 跟踪与忽略状态，按本地认证规则处理可选 webhookUrl，再将认证字段成对保存到 `.specflow/config.json`。检查失败时在本步结束，保留原配置。未提供新值时复用完整配置；缺失或不完整时仅提示粘贴网页「复制配置」得到的完整 JSON。
 2. 工具内部从同一配置读取 origin 与 PAT token，按 [兑换会话](api/exchange-token.md) 和 [核对本人](api/get-context.md) 顺序执行两个认证请求。短期 accessToken 留在工具侧，不覆盖配置中的 PAT。

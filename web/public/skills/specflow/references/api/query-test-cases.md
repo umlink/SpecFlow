@@ -1,12 +1,8 @@
 # 查询测试用例
 
-- 方法与路径：`POST /api/developer/test-cases/query`
-- operationId：`developerTestCases`
-- 性质：只读；使用开发者 accessToken，服务端实时复核访问与对象规则。
+只读。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，省略未用可选字段。
 
 ```json
 {
@@ -42,5 +38,3 @@ query 为原生对象，可用 requirementId、businessModuleId、assigneeId、s
 ## 恢复
 
 仅查询允许按通用协议有界重试。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
-
-<!-- contract-operation: developerTestCases; sha256: 233c49e77b82aba4a44d7f59f8f0b6a4f5e60b4fe170d2c9166b4c3ba7b0ca7c; source: server/openapi.json; checked: 2026-11-24 -->

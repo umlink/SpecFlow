@@ -97,41 +97,47 @@ def check_template_fields(body, schema, guide_name, *, location='body'):
 def check_api_contracts():
     paths = json.loads((web.parent / 'server/openapi.json').read_text(encoding='utf-8'))['paths']
     operations = {
-        operation['operationId']: (method.upper(), path, operation)
+        (method.upper(), path): operation
         for path, methods in paths.items() if path.startswith('/api/developer/')
         for method, operation in methods.items() if 'operationId' in operation
     }
+    if len({op['operationId'] for op in operations.values()}) != len(operations):
+        raise SystemExit('Duplicate developer operationId in OpenAPI.')
+    # Keep reviewed contract fingerprints out of the installed Skill.
+    digests = json.loads((web / 'scripts/specflow-contracts.json').read_text(encoding='utf-8'))
     documented = set()
     for guide in sorted((public / 'specflow/references/api').glob('*.md')):
         if guide.name == 'index.md':
             continue
         content = guide.read_text(encoding='utf-8')
-        marker = re.search(
-            r'<!-- contract-operation: (\w+); sha256: ([0-9a-f]{64}); '
-            r'(hash-input: sorted operation JSON; )?source: server/openapi\.json(?:; checked: [\d-]+)? -->',
-            content,
-        )
-        if not marker or marker[1] not in operations or marker[1] in documented:
-            raise SystemExit(f'Missing, unknown or duplicate operation marker: {guide.name}')
-        operation_id, digest, legacy = marker.groups()
-        documented.add(operation_id)
-        method, path, operation = operations[operation_id]
         template = re.search(r'^```json\n(.*?)\n```', content, re.M | re.S)
         if not template:
             raise SystemExit(f'Missing request template: {guide.name}')
         request = json.loads(template[1])
-        if (request.get('method'), request.get('path')) != (method, path):
-            raise SystemExit(f'Request template differs from OpenAPI: {guide.name}')
-        json_input = operation.get('requestBody', {}).get('content', {}).get('application/json')
+        method, path = request.get('method'), request.get('path')
+        key = (method, path)
+        if key not in operations or key in documented:
+            raise SystemExit(f'Unknown or duplicate OpenAPI operation: {guide.name}')
+        documented.add(key)
+        operation = operations[key]
+        auth = 'pat' if operation['operationId'] == 'exchangeDeveloperToken' else 'developer'
+        content_types = operation.get('requestBody', {}).get('content', {})
+        payload_format = 'multipart' if 'multipart/form-data' in content_types else 'json'
+        if (request.get('auth'), request.get('format')) != (auth, payload_format):
+            raise SystemExit(f'Unexpected credential or payload format: {guide.name}')
+        json_input = content_types.get('application/json')
         if json_input is not None:
             check_template_fields(request.get('body'), json_input['schema'], guide.name)
-        contract = operation if legacy else {'method': method, 'path': path, 'operation': operation}
+        # The template includes method/path, value sources, defaults and multipart fields.
+        contract = {'operation': operation, 'request': request}
         canonical = json.dumps(contract, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
-        if hashlib.sha256(canonical.encode('utf-8')).hexdigest() != digest:
-            raise SystemExit(f'Review changed OpenAPI contract: {guide.name}')
+        if hashlib.sha256(canonical.encode('utf-8')).hexdigest() != digests.pop(guide.stem, None):
+            raise SystemExit(f'Review OpenAPI contract or request template: {guide.name}')
+    if digests:
+        raise SystemExit(f'Unused contract fingerprints: {", ".join(sorted(digests))}')
     missing = operations.keys() - documented
     if missing:
-        raise SystemExit(f'Missing Skill API guides: {", ".join(sorted(missing))}')
+        raise SystemExit(f'Missing Skill API guides: {sorted(missing)}')
 
 
 def check_workspace_skills():

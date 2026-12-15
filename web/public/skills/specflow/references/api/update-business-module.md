@@ -1,12 +1,8 @@
 # 确认后重命名业务模块
 
-- 方法与路径：`POST /api/developer/requirements/business-modules/update`
-- operationId：`developerUpdateBusinessModule`
-- 性质：非幂等版本写入；使用开发者 accessToken，服务端实时复核访问与对象规则。
+非幂等版本写入。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，省略未用可选字段。
 
 ```json
 {
@@ -35,5 +31,3 @@
 ## 恢复
 
 此操作无幂等键，禁止自动重放；保留草稿与未知结果，核对后由用户确认后续具体操作。 无权/归档停止，409保留草稿并核对实际来源，不自动扩权或改规则。详见 [通用协议](../protocol.md)。
-
-<!-- contract-operation: developerUpdateBusinessModule; sha256: 6ab84c4d7d4295251d312fdca09b02e64a8b178f973910fabbe75662183371b7; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->

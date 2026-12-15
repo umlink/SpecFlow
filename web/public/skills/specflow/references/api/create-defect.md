@@ -1,12 +1,8 @@
 # 独立新建本人缺陷
 
-- 方法与路径：`POST /api/developer/defects`
-- operationId：`developerCreateDefect`
-- 性质：幂等业务写入；使用开发者 accessToken，服务端实时复核访问与对象规则。
+幂等业务写入。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，省略未用可选字段。
 
 ```json
 {
@@ -55,6 +51,4 @@ API 兼容旧请求省略该字段，成功响应此时返回 `category: null`�
 
 ## 恢复
 
-写前记录身份、原参和键。结果未知按[恢复规则](../protocol.md#写入记录与恢复)最多重放一次原请求。无权或归档停止，409 保留草稿并重读；成功后核对当前对象。
-
-<!-- contract-operation: developerCreateDefect; sha256: 47c8ac2bea8289ff7c8c7b9e692fa3d4223bf4f886178c0b51af13314ad8056a; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+按[写入恢复](../protocol.md#写入记录与恢复)处理。成功核对当前对象，409 保留草稿并重读。

@@ -1,14 +1,8 @@
 # 挂载已上传的需求资料
 
-- 方法与路径：`POST /api/developer/requirements/resources`
-- operationId：`developerCreateRequirementResource`
-- 性质：幂等业务写入；Content-Type：`application/json`。
-- 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
-- 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
+幂等业务写入。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -28,13 +22,11 @@
 }
 ```
 
-通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
+参数来源
 
-| 变量            | 固定取值来源与缺失处理                                                   |
-| --------------- | ------------------------------------------------------------------------ |
-| category / name | 当前已确认 PRD 或 HTML 阶段及其挂载显示名称；category 仅 prd/prototype。 |
-| attachmentId    | 本次已验证上传响应 data.id；未知上传结果不能编造 ID。                    |
-| treeVersion     | 挂载前 get-requirement 返回的 data.prds.treeVersion（原生整数）。        |
+- `category / name` 当前已确认 PRD 或 HTML 阶段及其挂载显示名称；category 仅 prd/prototype。
+- `attachmentId` 本次已验证上传响应 data.id；未知上传结果不能编造 ID。
+- `treeVersion` 挂载前 get-requirement 返回的 data.prds.treeVersion（原生整数）。
 
 ## 调用前
 
@@ -44,30 +36,24 @@
 
 ## 请求字段
 
-| 字段           | 必填 | 类型          | 限制/默认                  |
-| -------------- | ---- | ------------- | -------------------------- |
-| projectId      | 是   | string (uuid) | 见业务规则                 |
-| requirementId  | 是   | string (uuid) | 见业务规则                 |
-| category       | 是   | string        | 枚举 "prd", "prototype"    |
-| name           | 是   | string        | 最少字符 1；最多字符 200   |
-| attachmentId   | 是   | string (uuid) | 见业务规则                 |
-| treeVersion    | 是   | integer       | 最小 0；最大 4294967295    |
-| idempotencyKey | 是   | string        | 正则 `^[\x21-\x7e]{1,64}$` |
+- `projectId` 必填 string (uuid)
+- `requirementId` 必填 string (uuid)
+- `category` 必填 string，枚举 "prd", "prototype"
+- `name` 必填 string，最少字符 1；最多字符 200
+- `attachmentId` 必填 string (uuid)
+- `treeVersion` 必填 integer，最小 0；最大 4294967295
+- `idempotencyKey` 必填 string，正则 `^[\x21-\x7e]{1,64}$`
 
 ## 成功数据与后续操作
 
-HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
+`data` 字段
 
-| data 字段     | 结构                                       |
-| ------------- | ------------------------------------------ |
-| `node`        | object；字段：id, contentRevision, version |
-| `treeVersion` | integer                                    |
-| `prdVersion`  | integer                                    |
+- `node` object；字段：id, contentRevision, version
+- `treeVersion` integer
+- `prdVersion` integer
 
 返回 node/treeVersion/prdVersion；记录节点与附件 ID，回读资料树核对。树版本冲突重读后重新核对授权与请求，不用新键绕过未知结果；上传过期时停止自动挂载，说明需重新上传。每份资料分别用稳定键。
 
 ## 失败与恢复
 
-写前记录身份、原参、键及授权。结果未知按[恢复规则](../protocol.md#写入记录与恢复)在有效窗口最多重放一次原请求。冲突保留草稿并重读；成功后核对当前对象。
-
-<!-- contract-operation: developerCreateRequirementResource; sha256: 1ddc9b98640c3d1c875a53f294de31a35c937c88f48c116d376f447ae78fd2b5; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+按[写入恢复](../protocol.md#写入记录与恢复)处理。成功核对当前对象，冲突保留草稿并重读。

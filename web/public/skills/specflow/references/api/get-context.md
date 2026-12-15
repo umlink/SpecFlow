@@ -1,14 +1,8 @@
 # 核对本人和组织
 
-- 方法与路径：`POST /api/developer/context`
-- operationId：`developerContext`
-- 性质：只读；Content-Type：`application/json`。
-- 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
-- 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
+只读。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -20,11 +14,9 @@
 }
 ```
 
-通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
+参数来源
 
-| 变量        | 固定取值来源与缺失处理                                             |
-| ----------- | ------------------------------------------------------------------ |
-| auth / body | auth=developer：复用已兑换的短期会话；body 始终是 {}，无模板变量。 |
+- `auth / body` auth=developer：复用已兑换的短期会话；body 始终是 {}，无模板变量。
 
 ## 调用前
 
@@ -36,20 +28,16 @@ JSON body 为 `{}`，不添加组织或其他参数。
 
 ## 成功数据与后续操作
 
-HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
+`data` 字段
 
-| data 字段              | 结构                                 |
-| ---------------------- | ------------------------------------ |
-| `tenant`               | object；字段：id, name, status       |
-| `userId`               | string (uuid)                        |
-| `userDisplayName`      | string / null                        |
-| `token`                | object / null；字段：name, expiresAt |
-| `readableProjectCount` | integer                              |
+- `tenant` object；字段：id, name, status
+- `userId` string (uuid)
+- `userDisplayName` string / null
+- `token` object / null；字段：name, expiresAt
+- `readableProjectCount` integer
 
-读取 userId、tenant.id、token.expiresAt、readableProjectCount；核对平台、组织和本人。当前不提供 AI 测试执行接口。
+读取 userId、tenant.id、token.expiresAt、readableProjectCount；核对平台、组织和本人。登录不拉取项目或测试数据，仅按[版本规则](../version.md)检查更新。
 
 ## 失败与恢复
 
-只读错误按通用协议有界重试；分页失败不得报告全量成功，无权或来源变化停止该范围读取。
-
-<!-- contract-operation: developerContext; sha256: 2f69b3e9a795d2db60e8dc41e41a4a826cfffba64732f65e0947a912ede70609; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-12 -->
+只读重试见[错误决策](../protocol.md#错误决策)。

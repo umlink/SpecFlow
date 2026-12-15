@@ -1,12 +1,8 @@
 # 确认后创建测试用例
 
-- 方法与路径：`POST /api/developer/test-cases`
-- operationId：`developerCreateTestCase`
-- 性质：幂等业务写入；使用开发者 accessToken，服务端实时复核访问与对象规则。
+幂等业务写入。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，省略未用可选字段。
 
 ```json
 {
@@ -50,6 +46,4 @@ data.businessModuleId 必填，必须是同需求模块；assigneeId 可选，�
 
 ## 恢复
 
-写前记录身份、原参和键。结果未知按[恢复规则](../protocol.md#写入记录与恢复)最多重放一次原请求。无权或归档停止，409 保留草稿并重读；成功后核对当前对象。
-
-<!-- contract-operation: developerCreateTestCase; sha256: 2f3858de0f1c15e8ddbc241c9b487d324705812552691c89c68682da0c6f7323; source: server/openapi.json; checked: 2026-11-24 -->
+按[写入恢复](../protocol.md#写入记录与恢复)处理。成功核对当前对象，409 保留草稿并重读。

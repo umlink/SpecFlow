@@ -1,14 +1,8 @@
 # 创建草案需求
 
-- 方法与路径：`POST /api/developer/requirements`
-- operationId：`developerCreateRequirement`
-- 性质：幂等业务写入；Content-Type：`application/json`。
-- 鉴权：工具侧注入开发者 accessToken，实时校验身份及组织/项目资格。
-- 公共传输、确认、错误决策与恢复规则见 [通用协议](../protocol.md)。
+幂等业务写入。
 
 ## 固定请求模板
-
-按[模板规则](../request-building.md#模板填值规则)填入原生值，只发送业务参数。
 
 ```json
 {
@@ -28,13 +22,11 @@
 }
 ```
 
-通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
+参数来源
 
-| 变量                             | 固定取值来源与缺失处理                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------------------------- |
-| title / priority / descriptionMd | 向导已确认的名称、显式优先级、非空需求概述；必填流程缺失即等待输入，不采用示例值或 P2 猜测。 |
-| acceptanceCriteriaMd             | 用户输入或其确认的 AI 生成验收；不能把尚未分析当作已跳过。                                   |
-| iterationId                      | 本次已选择迭代的真实 ID；用户明确跳过时替换为 JSON null，不是字符串。                        |
+- `title / priority / descriptionMd` 向导已确认的名称、显式优先级、非空需求概述；必填流程缺失即等待输入，不采用示例值或 P2 猜测。
+- `acceptanceCriteriaMd` 用户输入或其确认的 AI 生成验收；不能把尚未分析当作已跳过。
+- `iterationId` 本次已选择迭代的真实 ID；用户明确跳过时替换为 JSON null，不是字符串。
 
 ## 调用前
 
@@ -52,42 +44,36 @@
 
 ## 请求字段
 
-| 字段                 | 必填 | 类型                 | 限制/默认                                |
-| -------------------- | ---- | -------------------- | ---------------------------------------- |
-| projectId            | 是   | string (uuid)        | 见业务规则                               |
-| title                | 是   | string               | 最少字符 1；最多字符 200                 |
-| descriptionMd        | 否   | string / null        | 见业务规则                               |
-| acceptanceCriteriaMd | 否   | string / null        | 见业务规则                               |
-| priority             | 否   | string               | 枚举 "P0", "P1", "P2", "P3"；默认 `"P2"` |
-| iterationId          | 否   | string / null (uuid) | 见业务规则                               |
-| idempotencyKey       | 是   | string               | 正则 `^[\x21-\x7e]{1,64}$`               |
+- `projectId` 必填 string (uuid)
+- `title` 必填 string，最少字符 1；最多字符 200
+- `descriptionMd` 可选 string / null
+- `acceptanceCriteriaMd` 可选 string / null
+- `priority` 可选 string，枚举 "P0", "P1", "P2", "P3"；默认 `"P2"`
+- `iterationId` 可选 string / null (uuid)
+- `idempotencyKey` 必填 string，正则 `^[\x21-\x7e]{1,64}$`
 
 ## 成功数据与后续操作
 
-HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
+`data` 字段
 
-| data 字段              | 结构                                     |
-| ---------------------- | ---------------------------------------- |
-| `id`                   | string (uuid)                            |
-| `code`                 | string                                   |
-| `projectId`            | string (uuid)                            |
-| `title`                | string                                   |
-| `priority`             | string                                   |
-| `assignee`             | object / null；字段：id, displayName     |
-| `iterationId`          | string / null (uuid)                     |
-| `version`              | integer                                  |
-| `createdBy`            | object；字段：id, displayName            |
-| `createdAt`            | string                                   |
-| `updatedAt`            | string                                   |
-| `status`               | string                                   |
-| `documents`            | object                                   |
-| `descriptionMd`        | string / null                            |
-| `acceptanceCriteriaMd` | string / null                            |
+- `id` string (uuid)
+- `code` string
+- `projectId` string (uuid)
+- `title` string
+- `priority` string
+- `assignee` object / null；字段：id, displayName
+- `iterationId` string / null (uuid)
+- `version` integer
+- `createdBy` object；字段：id, displayName
+- `createdAt` string
+- `updatedAt` string
+- `status` string
+- `documents` object
+- `descriptionMd` string / null
+- `acceptanceCriteriaMd` string / null
 
 返回新需求 id/code/version。先记录 ID，再 get-requirement 回读正文、assignee.id 与实际迭代；应核对 assignee.id 与当前登录 userId 一致，部署差异须说明，不能声称未分配即本人负责。之后自动生成 PRD 初稿，确认后再分别上传/挂载资料。超时未知只能按通用协议同身份同参同键恢复；不要因列表没看到就换键创建。创建不完成需求，也不创建任务。
 
 ## 失败与恢复
 
-写前记录身份、原参、键及授权。结果未知按[恢复规则](../protocol.md#写入记录与恢复)在有效窗口最多重放一次原请求。冲突保留草稿并重读；成功后核对当前对象。
-
-<!-- contract-operation: developerCreateRequirement; sha256: eeb76a2f575a79a11f2e066fd569480a2ccfaea6ef03beb61b15f5a964670221; hash-input: sorted operation JSON; source: server/openapi.json; checked: 2026-11-24 -->
+按[写入恢复](../protocol.md#写入记录与恢复)处理。成功核对当前对象，冲突保留草稿并重读。

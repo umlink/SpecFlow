@@ -19,14 +19,12 @@ POST `/api/developer/timesheets/day/submit`，幂等业务写入。认证、成�
 }
 ```
 
-| 字段               | 固定来源与规则                                               |
-| ------------------ | ------------------------------------------------------------ |
-| mode               | 自动为 daily_target，手动为 manual_entry                     |
-| workDate           | 完整当天查询的 today，不使用宿主日期                         |
-| expectedDayVersion | 同一次完整查询的 dayVersion，保持整数                        |
-| idempotencyKey     | 冻结草稿后生成并保存的1～64位可见ASCII稳定键                 |
-| targetHours        | 自动全天目标的十进制字符串，0.5～24且0.5倍数；手动删除本字段 |
-| entries            | 实际新增明细数组，自动1～48项，手动恰好1项                   |
+- `mode` 自动为 daily_target，手动为 manual_entry
+- `workDate` 完整当天查询的 today，不使用宿主日期
+- `expectedDayVersion` 同一次完整查询的 dayVersion，保持整数
+- `idempotencyKey` 冻结草稿后生成并保存的1～64位可见ASCII稳定键
+- `targetHours` 自动全天目标的十进制字符串，0.5～24且0.5倍数；手动删除本字段
+- `entries` 实际新增明细数组，自动1～48项，手动恰好1项
 
 每项严格为 `{projectId,source,hours,note}`。projectId 取已确认的有权当前项目；hours 为十进制字符串，0.5～24且0.5倍数，同时满足组织步长；note 为1～500字符的实际工作内容。
 
@@ -41,5 +39,3 @@ source 按类型只采用一种固定结构，UUID均来自平台真实查询。
 成功 data 为 mode、workDate、submittedHours、totalHours、dayVersion 和 entryIds。totalHours 是该批次写入时的累计值，重复同键返回原回执；后续记录可能变化，仍按入口回读当天记录核对 IDs 和当前合计。
 
 409 日版本变化时重查并让用户处理新差异，不能自动改写原请求；同键不同参数冲突不能生成新键绕过。未知结果保留原键恢复，幂等键有效期沿用协议的7天边界，过期不能自动重放。回放重验当前访问与原记录资格，失权或原记录已删除时停止恢复并说明未核实状态。
-
-<!-- contract-operation: developerSubmitTimeReport; sha256: 3ebe02283d6e861ab29ebeb345405c886359bf6df2b03049869a947c1fb6d14f; source: server/openapi.json; checked: 2026-12-04 -->

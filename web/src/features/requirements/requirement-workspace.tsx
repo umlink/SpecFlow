@@ -50,7 +50,7 @@ export function RequirementWorkspace({
       return next;
     });
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 grow flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b">
         <nav aria-label="需求内容" className="flex flex-wrap gap-1">
           {[
@@ -81,7 +81,7 @@ export function RequirementWorkspace({
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>
       </div>
-      <div className="min-w-0">
+      <div className={cn('min-w-0', tab === 'prototype' && 'flex grow flex-col')}>
         <div hidden={tab !== 'overview'}>{children}</div>
         <div hidden={tab !== 'tasks'}>{tasks}</div>
         <div hidden={tab !== 'attachments'}>{attachments}</div>

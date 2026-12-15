@@ -597,7 +597,7 @@ function RequirementDetailPageBody() {
     );
   }
   return (
-    <div className="flex min-w-0 w-full flex-col gap-4">
+    <div className="flex min-w-0 w-full grow flex-col gap-4">
       {conflict &&
         (editing ? (
           <ConflictReview

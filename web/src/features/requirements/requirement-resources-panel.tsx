@@ -426,8 +426,8 @@ function PrototypeReader({
       ref={container}
       data-slot="prototype-reader"
       className={cn(
-        'flex min-h-[560px] flex-col gap-4 bg-background',
-        fullscreen && 'h-dvh min-h-0 overflow-hidden p-4',
+        'flex flex-col gap-4 bg-background',
+        fullscreen ? 'h-dvh min-h-0 overflow-hidden p-4' : 'grow',
       )}
     >
       {renderToolbar(
@@ -503,7 +503,7 @@ function PrototypeReader({
             referrerPolicy="no-referrer"
             className={cn(
               'w-full flex-1 border-0 bg-white',
-              fullscreen ? 'min-h-0' : 'min-h-[560px]',
+              fullscreen ? 'min-h-0' : 'min-h-64',
             )}
           />
         </>
@@ -1039,10 +1039,11 @@ export function RequirementResourcesPanel({
       </div>
     );
   }
+  const previewLayout = category === 'prototype' && 'flex grow flex-col';
   return (
     <section
       aria-label={category === 'prd' ? 'PRD 文档' : '需求交互稿'}
-      className="min-w-0 space-y-4"
+      className={cn('min-w-0 space-y-4', previewLayout)}
     >
       <FeedbackDialog
         type={unknownResult ? 'warning' : 'error'}
@@ -1118,8 +1119,8 @@ export function RequirementResourcesPanel({
           if (files.length) run(() => uploaded(files, target));
         }}
       />
-      <div className="min-h-[600px] min-w-0">
-        <div className="min-w-0">
+      <div className={cn('min-w-0', previewLayout || 'min-h-[600px]')}>
+        <div className={cn('min-w-0', previewLayout)}>
           {selected ? (
             <>
               {category === 'prd' ? (

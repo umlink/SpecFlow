@@ -112,7 +112,7 @@ PRD 为 UTF-8 `.md` ≤1 MiB，交互稿 ≤20 MiB。HTML 自包含；ZIP、7z�
 
 当前会话优先复用宿主原生 HTTP 工具；需要终端时，Windows 使用 `curl.exe` 或已有 PowerShell，macOS/Linux 使用已有 curl 或 PowerShell 7。每个会话只选择一次工具，只读当前平台分支，不批量探测、不自动安装依赖、不生成专用客户端脚本。JSON 使用序列化器和 UTF-8，curl 从文件发送正文，PowerShell 使用原生对象和明确 JSON 深度；上传只发送已确认单文件，由客户端生成 multipart boundary。
 
-登录的两个请求可在一次宿主执行中顺序完成，前一步确认成功后才发下一步；有效短期会话复用，不为每个业务请求重新登录。协议/模板在当前上下文已读且未变化时复用，正常路径不扫描源码/OpenAPI、不重新计算契约指纹。版本/来源要求的读取、具体内容确认、幂等记录及最终回读仍然保留；失败不切换工具盲目重发。
+[普通只读查询](../public/skills/specflow/references/query.md)按对象直达模板。支持连续调用的宿主在一次工具执行中完成必要的认证、编号精确查询和详情读取，每步校验成功才继续。已有对象引用直查详情，列表能回答即结束。PowerShell 优先复用同一个 HttpClient。复用有效短期会话，独立进程间不以明文文件传递凭据。协议/模板在当前上下文已读且未变化时复用，正常路径不扫描源码/OpenAPI、不重新计算契约指纹。版本/来源要求的读取、具体内容确认、幂等记录及最终回读仍然保留；失败不切换工具盲目重发。
 
 完整规则见 [请求构造](../public/skills/specflow/references/request-building.md)，终端示例见 [curl](../public/skills/specflow/references/http-curl.md) 与 [PowerShell HTTP](../public/skills/specflow/references/http-powershell.md)。这些规范降低请求组装的重复判断与工具往返，不承诺降低服务端、网络或模型本身的耗时。
 

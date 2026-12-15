@@ -10,6 +10,7 @@
 Add-Type -AssemblyName System.Net.Http
 $sfHandler = [System.Net.Http.HttpClientHandler]::new()
 $sfHandler.AllowAutoRedirect = $false
+$sfHandler.UseCookies = $false
 $sfClient = [System.Net.Http.HttpClient]::new($sfHandler)
 $sfClient.Timeout = [TimeSpan]::FromSeconds(35)
 $sfClient.MaxResponseContentBufferSize = 1048576
@@ -33,13 +34,23 @@ try {
   $sfResponse = $sfClient.SendAsync($sfRequest).GetAwaiter().GetResult()
   $sfHttpStatus = [int]$sfResponse.StatusCode
   $sfRaw = $sfResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult()
-  $sfEnvelope = ConvertFrom-Json -InputObject $sfRaw -ErrorAction Stop
-  # 在工具内部按协议校验状态与外壳；认证时保存短期 Token，仅返回脱敏身份。
+  if (-not $sfRaw.TrimStart().StartsWith('{')) { throw 'Expected JSON object' }
+  try { $sfEnvelope = ConvertFrom-Json -InputObject $sfRaw -ErrorAction Stop }
+  catch { throw 'Invalid JSON response' }
+  if ($sfHttpStatus -ne 200 -or $sfEnvelope.success -isnot [bool] -or
+      -not $sfEnvelope.success -or $sfEnvelope.code -isnot [ValueType] -or
+      $sfEnvelope.code -is [bool] -or $sfEnvelope.code -ne 0) {
+    # 仅在工具内部根据状态、错误码和 requestId 处理失败。
+    throw "SpecFlow request failed (HTTP $sfHttpStatus)"
+  }
+  # 继续按接口校验 data，禁止直接输出认证响应。
 } finally {
   if ($null -ne $sfResponse) { $sfResponse.Dispose() }
   if ($null -ne $sfRequest) { $sfRequest.Dispose() }
 }
 ```
+
+连续查询时将上面 JSON 段作为工具内的局部调用块复用，每次传入当前 URL、凭据与请求体。分步核对结果后再给下一步赋值，最外层 finally 释放本次创建的客户端。错误由工具内捕获，保留真实状态及可用的错误外壳按协议处理，禁止输出原始异常正文。
 
 `$sfBody` 用普通哈希表/原生对象、整型、布尔、null 和数组，不用字符串拼 JSON。`ConvertTo-Json` 明确 `-Depth 100`，防止嵌套任务、检查或来源对象被默认深度截断；序列化后确认没有深度警告。请求体需要落盘时，用 `[IO.File]::WriteAllText($sfBodyFile, $sfJson, [Text.UTF8Encoding]::new($false))`，不要依赖不同 PowerShell 版本的 `Out-File` 默认编码。
 

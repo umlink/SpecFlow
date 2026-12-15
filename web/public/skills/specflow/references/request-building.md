@@ -5,8 +5,8 @@
 ## 一次选择，当前会话复用
 
 1. 宿主已有 HTTP 工具，且支持 JSON/multipart、真实状态、关闭自动重试/重定向及敏感值处理：直接使用，不检查其他工具。
-2. 否则使用宿主已知可用的 curl：Windows PowerShell 明确调用 `curl.exe`；macOS/Linux 的 bash/zsh 调用 `curl`；已有 PowerShell 7 的其他系统也可调用对应本机 curl。只读 [curl 调用模板](http-curl.md) 的当前 shell 分支。
-3. Windows 没有可用 curl 时，使用已在运行的 Windows PowerShell 5.1 或 PowerShell 7，按 [PowerShell HTTP 模板](http-powershell.md) 调用。macOS/Linux 已有 PowerShell 7 也可使用同模板。
+2. 已在 Windows PowerShell 5.1 或跨平台 PowerShell 7 中时，优先按 [PowerShell HTTP 模板](http-powershell.md) 复用同一 HttpClient，连续请求不重复启动进程。
+3. 其他 shell 或上述能力不可用时，使用已有 curl 及安全 JSON 处理能力。Windows 明确调用 `curl.exe`，macOS/Linux 调用 `curl`，只读 [curl 调用模板](http-curl.md) 的当前 shell 分支。
 4. 工具未知时最多定点检查一个候选是否存在；同一会话记录结果，不循环探测、不遍历 PATH/目录、不安装依赖。现有能力不满足时说明具体缺口并停止该调用。
 
 会话复用选择的工具和已读协议、接口模板；上下文中已有且未发生工具错误或用户切换时，不做版本探测、不读契约指纹、OpenAPI 或无关接口。上下文丢失时只重读当前需要的说明，不以“已读缓存”为由省略接口调用前的业务条件。

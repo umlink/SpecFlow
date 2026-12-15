@@ -254,9 +254,13 @@ describe('developer requirement authoring', () => {
       contentRevision: prdNode.node.contentRevision,
     });
     expect(read.statusCode, read.body).toBe(200);
-    expect(contextEnvelope.parse(read.json<unknown>()).prds.document?.markdown).toContain(
-      '成员可以创建需求',
-    );
+    const snapshot = contextEnvelope.parse(read.json<unknown>());
+    expect(snapshot.prds.document?.markdown).toContain('成员可以创建需求');
+    expect(snapshot.prds.treeVersion).toBe(prototypeNode.treeVersion);
+    expect(snapshot.prds.items).toMatchObject([{ id: prdNode.node.id, contentRead: true }]);
+    expect(snapshot.prototypes.items).toMatchObject([
+      { id: prototypeNode.node.id, contentRead: false },
+    ]);
   });
   it('updates selected fields idempotently while preserving rich text and ownership', async () => {
     const created = requirementEnvelope.parse((await createRequirement()).json<unknown>());

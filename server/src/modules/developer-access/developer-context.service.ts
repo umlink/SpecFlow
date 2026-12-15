@@ -463,10 +463,8 @@ export class DeveloperContextService {
       input.projectId,
       input.requirementId,
     );
-    // Each list opens its own transaction. Serialize these reads so a bounded
-    // connection pool is not raced against the transaction admission budget.
-    const directory = await this.resources.list(actor, scope, 'prd');
-    const prototypes = await this.resources.list(actor, scope, 'prototype');
+    // Both directories share a tree version and must come from the same snapshot.
+    const directory = await this.resources.list(actor, scope, 'all');
     let document = null;
     if (input.resourceId) {
       const read = await this.resources.text(actor, scope, input.resourceId, 'prd', signal);
@@ -494,12 +492,18 @@ export class DeveloperContextService {
       iteration: await this.iteration(actor, input.projectId, requirement.iterationId),
       prds: {
         treeVersion: directory.treeVersion,
-        items: directory.items.map((n) => ({ ...n, contentRead: n.id === input.resourceId })),
+        items: directory.items
+          .filter((n) => n.category === 'prd')
+          .map((n) => ({ ...n, contentRead: n.id === input.resourceId })),
         document,
       },
       tasks,
       relatedTasksIncluded: input.includeRelatedTasks !== false,
-      prototypes: { items: prototypes.items.map((node) => ({ ...node, contentRead: false })) },
+      prototypes: {
+        items: directory.items
+          .filter((n) => n.category === 'prototype')
+          .map((node) => ({ ...node, contentRead: false })),
+      },
       otherAttachmentsRead: false,
       readOnly: true,
     };

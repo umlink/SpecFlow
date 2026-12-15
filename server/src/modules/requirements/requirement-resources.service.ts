@@ -71,11 +71,12 @@ export class RequirementResourcesService {
     if (!node) throw new BusinessError(404, 'NOT_FOUND');
     return node;
   }
-  async list(actor: Actor, scope: Scope, category: z.infer<typeof dto.resourceCategory>) {
+  async list(actor: Actor, scope: Scope, category: z.infer<typeof dto.resourceCategory> | 'all') {
     return this.db.$transaction(async (tx) => {
       const parent = await this.parent(tx, actor, scope);
       const context = parent.context;
-      const nodes = await this.nodes(tx, scope);
+      const tree = await this.nodes(tx, scope);
+      const nodes = category === 'all' ? tree : tree.filter((node) => node.category === category);
       const ids = nodes.flatMap((n) => (n.attachmentId ? [n.attachmentId] : []));
       const files = await tx.attachments.findMany({
         where: {
@@ -88,13 +89,7 @@ export class RequirementResourcesService {
       const byId = new Map(files.map((f) => [f.id, f]));
       const editors = await tx.users.findMany({
         where: {
-          id: {
-            in: [
-              ...new Set(
-                nodes.filter((node) => node.category === category).map((node) => node.updatedBy),
-              ),
-            ],
-          },
+          id: { in: [...new Set(nodes.map((node) => node.updatedBy))] },
         },
         select: { id: true, displayName: true },
       });
@@ -104,20 +99,18 @@ export class RequirementResourcesService {
         treeVersion: parent.resourceVersion,
         prdVersion: parent.prdVersion,
         previewAvailable: Boolean(this.config.get<string>('REQUIREMENT_PREVIEW_ORIGIN')),
-        items: nodes
-          .filter((n) => n.category === category)
-          .map((n) => {
-            const file = n.attachmentId ? byId.get(n.attachmentId) : undefined;
-            return {
-              ...n,
-              updatedBy: editorsById.get(n.updatedBy) ?? null,
-              updatedAt: n.updatedAt.toISOString(),
-              uploaderId: file?.uploaderId ?? null,
-              prototypeBundle: bundleInfo(file?.prototypeBundle),
-              mimeType: file?.mimeType ?? null,
-              sizeBytes: file ? Number(file.sizeBytes) : null,
-            };
-          }),
+        items: nodes.map((n) => {
+          const file = n.attachmentId ? byId.get(n.attachmentId) : undefined;
+          return {
+            ...n,
+            updatedBy: editorsById.get(n.updatedBy) ?? null,
+            updatedAt: n.updatedAt.toISOString(),
+            uploaderId: file?.uploaderId ?? null,
+            prototypeBundle: bundleInfo(file?.prototypeBundle),
+            mimeType: file?.mimeType ?? null,
+            sizeBytes: file ? Number(file.sizeBytes) : null,
+          };
+        }),
       });
     });
   }

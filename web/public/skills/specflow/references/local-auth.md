@@ -31,7 +31,7 @@ init、login 与业务入口共用本节。项目目录取用户指定目录，�
 ## 登录与会话复用
 
 1. 有新输入时按上述规则成对保存；没有新输入时复用完整配置；缺失或不完整才提示粘贴整份 JSON。配置替换后清除旧平台/PAT 的工具侧短期会话。
-2. 只从同一 `config.json` 取 origin 与 token，按 [兑换会话](api/exchange-token.md) 用 PAT 调用 `/api/developer/token`，成功后按 [本人上下文](api/get-context.md) 调用 `/api/developer/context`。两个请求可在一次工具执行中顺序完成，前一步验证成功才发后一步；按 [固定请求构造](request-building.md) 复用已选传输方式。
+2. 只从同一 `config.json` 取 origin 与 token，按 [兑换会话](api/exchange-token.md) 用 PAT 调用 `/api/developer/token`，成功后按 [本人上下文](api/get-context.md) 调用 `/api/developer/context`。宿主支持时在一次工具执行中顺序完成两个请求，前一步验证成功才发后一步。由[只读查询](query.md)发起时，在同次执行中继续已确定的查询，显式登录仍止于身份和版本核对；按 [固定请求构造](request-building.md) 复用已选传输方式。
 3. 短期 accessToken 只留在工具会话或宿主私有凭据区，不写入配置或业务记录，不覆盖 PAT。两个响应均成功才报告登录成功，身份仅披露用户、组织、期限，另报告本次 Skill 版本。成功后按 [版本规则](version.md) 在本宿主会话尚未检查时无凭据检查一次公开发布版本，失败不影响登录；不查询业务对象、扫描工程或绑定仓库。
 4. 业务入口已有同平台、同配置身份的有效短期会话时直接复用；没有有效会话但配置完整时执行两个认证请求，无需用户先手动运行 init/login。明确过期最多重新兑换一次；错误 PAT、无权或来源不匹配时停止。对象引用的 tenantId 必须与认证得到的组织一致，再读取指定对象。
 

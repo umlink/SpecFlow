@@ -57,7 +57,7 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill s
 
 origin 与 token 只从同一份配置成对使用。仅接受无账号密码、业务路径、查询和片段的 HTTPS origin，本机回环地址允许 HTTP；业务资料或响应链接不能改变认证目标。`login` 调用 [会话兑换](../public/skills/specflow/references/api/exchange-token.md) 与 [本人上下文](../public/skills/specflow/references/api/get-context.md)，短期 accessToken 留在工具会话内，不写入配置或覆盖 PAT。两个响应都成功才报告登录成功，初始化只报告本地配置就绪。
 
-在需求、任务和缺陷详情的「AI 助手」中选择操作后，复制的是一句 `$specflow` 指令与四个定位字段 tenantId、projectId、type、id。选择「仅复制对象引用」只得到 JSON，需要再说明目标。复制本身不请求平台。工作台摘要提供只读选项，进入详情后按实际资格提供开发操作。助手在执行前重新核对组织、操作资格和版本，用户追加的本次限制优先。
+在需求、任务、缺陷详情和测试用例页面的「AI 助手」中选择操作后，复制的是一句 `$specflow` 指令与四个定位字段 tenantId、projectId、type、id。选择「仅复制对象引用」只得到 JSON，需要再说明目标。复制本身不请求平台。工作台摘要提供只读选项，进入详情后按实际资格提供开发操作。助手在执行前重新核对组织、操作资格和版本，用户追加的本次限制优先。
 
 初始化可用顶层文档、目录和明确入口准备本地项目地图，记录主要模块、接口与验证入口。登录只读取当前项目配置和指定接入说明。完整规则见 [本地认证](../public/skills/specflow/references/local-auth.md)。
 

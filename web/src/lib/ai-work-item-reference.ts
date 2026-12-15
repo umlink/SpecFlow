@@ -30,16 +30,18 @@ const instructions = {
 } as const;
 
 export type AiWorkItemIntent = keyof typeof instructions;
-export type AiShortcut = 'clarify' | 'generate_cases' | 'smoke_test';
+export type AiShortcut = 'clarify';
 
 export function aiMenuActions(
   type: AiWorkItemReference['type'],
   canExecute: boolean,
   continuing: boolean,
+  caseGenerationOnly = false,
 ): AiWorkItemIntent[] {
   switch (type) {
     case 'requirement':
       if (!canExecute) return ['analyze_requirement', 'review_delivery'];
+      if (caseGenerationOnly) return ['generate_cases'];
       return [
         'analyze_requirement',
         'update_prd',
@@ -58,7 +60,7 @@ export function aiMenuActions(
       if (!canExecute) return ['analyze_defect', 'verify_defect', 'review_fix'];
       return ['analyze_defect', 'fix_defect', 'verify_defect', 'review_fix'];
     case 'test_case':
-      return [];
+      return canExecute ? ['smoke_test'] : [];
   }
 }
 

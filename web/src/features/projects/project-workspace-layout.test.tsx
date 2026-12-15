@@ -105,7 +105,7 @@ it('keeps project settings as the last tab and enters it with existing managemen
     '测试用例',
     '缺陷',
     '工时',
-    'AI 编程规则',
+    'AI引导词',
     '项目设置',
   ]);
   expect(within(nav).getByRole('link', { name: '需求' })).toHaveAttribute('aria-current', 'page');
@@ -127,7 +127,7 @@ it.each([false, undefined])(
     mount();
     await screen.findByText('需求正文');
     expect(screen.queryByRole('link', { name: '项目设置' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'AI 编程规则' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'AI引导词' })).toHaveAttribute(
       'href',
       `/organizations/${tenantA}/projects/${projectA}/coding-rules`,
     );

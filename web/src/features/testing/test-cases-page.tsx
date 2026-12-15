@@ -555,8 +555,8 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             requirement.data.status !== 'cancelled' && (
               <CopyForAiButton
                 reference={{ tenantId, projectId, type: 'requirement', id: requirementId }}
-                intent="generate_cases"
-                label="复制用例生成指令"
+                canExecute
+                caseGenerationOnly
               />
             )}
         </div>

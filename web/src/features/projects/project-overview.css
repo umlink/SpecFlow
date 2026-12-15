@@ -23,32 +23,11 @@
   line-height: 1.7;
 }
 .po-project {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
   padding: 4px 0 20px;
   border-bottom: 1px solid var(--border);
 }
-.po-project > div {
-  min-width: 0;
-}
-.po-project-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.po-project-title h1 {
-  font-size: 18px;
-  line-height: 32px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
 .po-key {
-  font-size: 11px;
   font-family: monospace;
-  color: var(--muted-foreground);
   background: var(--muted);
   padding: 2px 8px;
   border-radius: 4px;
@@ -63,16 +42,24 @@
 }
 .po-project-facts {
   display: flex;
-  gap: 32px;
-  flex-shrink: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
   font-size: 12px;
 }
+.po-project-facts > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .po-project-facts dt {
+  flex-shrink: 0;
   color: var(--muted-foreground);
-  margin-bottom: 8px;
 }
 .po-project-facts dd {
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 .po-toolbar {
   display: flex;
@@ -358,12 +345,6 @@
   .po-metric {
     padding: 16px 12px;
   }
-  .po-project {
-    align-items: flex-start;
-  }
-  .po-project-facts {
-    gap: 16px;
-  }
 }
 @media (max-width: 900px) {
   .po-chart-grid,
@@ -372,10 +353,6 @@
   }
   .po-key-metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .po-project {
-    flex-direction: column;
-    gap: 16px;
   }
 }
 @media (max-width: 540px) {
@@ -395,9 +372,6 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 5px;
-  }
-  .po-project-facts {
-    flex-wrap: wrap;
   }
   .po-panel-heading {
     flex-wrap: wrap;

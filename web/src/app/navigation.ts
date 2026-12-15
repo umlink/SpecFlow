@@ -1,4 +1,16 @@
-import { FolderKanban, LayoutDashboard, Clock3, BookOpen } from 'lucide-react';
+import {
+  BookOpen,
+  Bug,
+  ClipboardCheck,
+  Clock3,
+  FileText,
+  FolderKanban,
+  LayoutDashboard,
+  ListChecks,
+  RefreshCw,
+  Settings,
+  Sparkles,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { paths } from '@/lib/paths';
 
@@ -51,19 +63,20 @@ export const workspaceNavigation: WorkspaceNavItem[] = [
 ];
 export const projectCodingRulesTab = {
   id: 'coding-rules',
-  label: 'AI 编程规则',
+  label: 'AI引导词',
+  icon: Sparkles,
   path: 'coding-rules',
 } as const;
 export const projectTabs = [
-  { id: 'overview', label: '概览', path: 'overview' },
-  { id: 'requirements', label: '需求', path: 'requirements' },
-  { id: 'iterations', label: '迭代', path: 'iterations' },
-  { id: 'tasks', label: '任务', path: 'tasks' },
-  { id: 'test-cases', label: '测试用例', path: 'test-cases' },
-  { id: 'defects', label: '缺陷', path: 'defects' },
-  { id: 'time', label: '工时', path: 'time' },
+  { id: 'overview', label: '概览', path: 'overview', icon: LayoutDashboard },
+  { id: 'requirements', label: '需求', path: 'requirements', icon: FileText },
+  { id: 'iterations', label: '迭代', path: 'iterations', icon: RefreshCw },
+  { id: 'tasks', label: '任务', path: 'tasks', icon: ListChecks },
+  { id: 'test-cases', label: '测试用例', path: 'test-cases', icon: ClipboardCheck },
+  { id: 'defects', label: '缺陷', path: 'defects', icon: Bug },
+  { id: 'time', label: '工时', path: 'time', icon: Clock3 },
   projectCodingRulesTab,
-  { id: 'settings', label: '项目设置', path: 'settings' },
+  { id: 'settings', label: '项目设置', path: 'settings', icon: Settings },
 ] as const;
 export function projectTabPath(tenantId: string, projectId: string, path: string): string {
   return paths.project(tenantId, projectId) + (path === 'overview' ? '' : '/' + path);

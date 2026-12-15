@@ -430,18 +430,20 @@ export function OverviewSummary({
   return (
     <div className="project-overview" aria-busy={fetching}>
       <section className="po-project" aria-label="项目基础信息">
-        <div>
-          <div className="po-project-title">
-            <h1>{project.name}</h1>
-            <span className="po-key">{project.key}</span>
-            <StatusBadge
-              status={project.status}
-              label={projectStatusLabels[project.status] ?? project.status}
-            />
-          </div>
-          <p className="po-project-description">{project.description || '暂无项目描述'}</p>
-        </div>
         <dl className="po-project-facts">
+          <div>
+            <dt className="sr-only">项目编码</dt>
+            <dd className="po-key">{project.key}</dd>
+          </div>
+          <div>
+            <dt className="sr-only">项目状态</dt>
+            <dd>
+              <StatusBadge
+                status={project.status}
+                label={projectStatusLabels[project.status] ?? project.status}
+              />
+            </dd>
+          </div>
           <div>
             <dt>项目负责人</dt>
             <dd>{project.leader.displayName}</dd>
@@ -453,6 +455,7 @@ export function OverviewSummary({
             </dd>
           </div>
         </dl>
+        <p className="po-project-description">{project.description || '暂无项目描述'}</p>
       </section>
       {filters}
       <div className="po-toolbar">

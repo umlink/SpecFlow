@@ -21,6 +21,7 @@ import { jobHandler } from '../jobs/job-handler.js';
 import type { JobCommit } from '../jobs/job-handler.js';
 import { JobsScheduler } from '../jobs/jobs.scheduler.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { queueRequirementWebhook } from '../projects/requirement-webhook.job.js';
 
 export type RequirementChangeScope = {
   tenantId: string;
@@ -73,6 +74,8 @@ function notificationTime(value: Date, timezone: string) {
 }
 
 export type RequirementChangeInput = {
+  lifecycle?: 'transition' | 'cancel' | 'reopen';
+  previousStatus?: string;
   sourceKind: z.infer<typeof sourceKindSchema>;
   action: z.infer<typeof sourceActionSchema>;
   changedFields: readonly string[];
@@ -137,6 +140,7 @@ export class RequirementChangesService implements OnModuleInit {
         z.object({
           id: z.string(),
           title: z.string(),
+          status: z.string(),
           descriptionMd: z.string().nullable(),
           acceptanceCriteriaMd: z.string().nullable(),
           // MySQL can return raw JSON columns as serialized text.
@@ -149,7 +153,7 @@ export class RequirementChangesService implements OnModuleInit {
         }),
       )
       .parse(
-        await tx.$queryRaw`SELECT id,title,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd,
+        await tx.$queryRaw`SELECT id,title,status,description_md AS descriptionMd,acceptance_criteria_md AS acceptanceCriteriaMd,
       clarifications_json AS clarifications,
       content_change_revision AS contentChangeRevision,current_source_snapshot_id AS currentSourceSnapshotId
       FROM requirements WHERE id=${scope.requirementId} AND tenant_id=${scope.tenantId} AND project_id=${scope.projectId}
@@ -323,6 +327,7 @@ export class RequirementChangesService implements OnModuleInit {
         UTC_TIMESTAMP(3),DATE_ADD(UTC_TIMESTAMP(3),INTERVAL 15 MINUTE),${JSON.stringify([...actorIds].sort())}
       ) ON DUPLICATE KEY UPDATE
         last_revision=VALUES(last_revision),last_changed_at=VALUES(last_changed_at),notify_after=VALUES(notify_after),actor_ids_json=VALUES(actor_ids_json)`;
+    await queueRequirementWebhook(tx, scope, requirement.status, revision, input);
     return { revision, snapshotId };
   }
 

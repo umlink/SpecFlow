@@ -279,6 +279,7 @@ model Projects {
   key                                   String                                 @db.VarChar(16)
   businessCodeCounters                  BusinessCodeCounters[]
   codingRules                           ProjectCodingRules?
+  webhook                               ProjectWebhook?
   name                                  String                                 @db.VarChar(120)
   description                           String?                                @db.Text
   status                                String                                 @default("active") @db.VarChar(20)
@@ -319,6 +320,22 @@ model Projects {
   @@index([tenantId, status], map: "idx_projects_tenant_status")
   @@index([leaderId], map: "idx_projects_leader")
   @@map("projects")
+}
+
+model ProjectWebhook {
+  tenantId       String    @map("tenant_id") @db.Char(36)
+  projectId      String    @map("project_id") @db.Char(36)
+  enabled        Boolean   @default(false)
+  provider       String    @db.VarChar(16)
+  encryptedUrl   String    @map("encrypted_url") @db.Text
+  version        Int       @db.UnsignedInt
+  lastDelivery   String?   @map("last_delivery") @db.VarChar(20)
+  lastDeliveryAt DateTime? @map("last_delivery_at") @db.DateTime(3)
+  lastDeliveryJobId String? @map("last_delivery_job_id") @db.Char(36)
+  project        Projects  @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade, onUpdate: Restrict, map: "project_webhooks_project_fkey")
+
+  @@id([tenantId, projectId])
+  @@map("project_webhooks")
 }
 
 model ProjectCodingRules {

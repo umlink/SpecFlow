@@ -249,6 +249,8 @@ export class WorkItemCommandsService {
             {
               sourceKind: 'requirement',
               action: 'update',
+              lifecycle: action,
+              previousStatus: row.status,
               changedFields: iterationId !== row.iterationId ? ['状态', '所属迭代'] : ['状态'],
             },
           );

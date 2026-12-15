@@ -104,6 +104,7 @@ it('same-identity initializing during 401 refresh preserves the successful creat
   expect(duringRefresh.defaultPrevented).toBe(true);
   expect(screen.getByLabelText('标题')).toBeDisabled();
   expect(screen.getByRole('button', { name: '提交中…' })).toBeDisabled();
+  expect(server.writes).toHaveLength(1);
   await act(async () => {
     release();
     await refreshGate;

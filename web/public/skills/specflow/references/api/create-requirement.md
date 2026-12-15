@@ -38,7 +38,7 @@
 
 ## 调用前
 
-按 `specflow-prd` 顺序收集并确认需求字段后立即创建；不等待 PRD 或 HTML 生成。描述/验收各不超过 100 KiB，状态由服务端创建为草案，负责人由服务端指定为当前登录用户。请求不接受 assigneeId/status/documents/attachments。Skill 要求显式选择优先级，即使接口有 P2 默认值也不能替用户跳过。迭代可为 null，需要选择时先读 [可选迭代](list-iterations.md)。
+按 `需求与资料` 顺序收集并确认需求字段后立即创建；不等待 PRD 或 HTML 生成。描述/验收各不超过 100 KiB，状态由服务端创建为草案，负责人由服务端指定为当前登录用户。请求不接受 assigneeId/status/documents/attachments。Skill 要求显式选择优先级，即使接口有 P2 默认值也不能替用户跳过。迭代可为 null，需要选择时先读 [可选迭代](list-iterations.md)。
 
 ## 版本说明模板
 

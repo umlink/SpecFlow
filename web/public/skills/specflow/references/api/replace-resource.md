@@ -3,7 +3,7 @@
 - 方法与路径：`POST /api/developer/requirements/resources/replace`
 - operationId：`developerReplaceRequirementResource`
 - 性质：幂等业务写入，`application/json`；使用开发者 accessToken。
-- 执行前按 [更新流程](../../../specflow-prd/references/update.md) 确认目标节点与实际文件；共享恢复规则见 [通用协议](../protocol.md)。
+- 执行前按 [更新流程](../prd/update.md) 确认目标节点与实际文件；共享恢复规则见 [通用协议](../protocol.md)。
 
 ## 固定请求模板
 

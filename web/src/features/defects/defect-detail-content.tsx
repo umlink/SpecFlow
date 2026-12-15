@@ -406,7 +406,7 @@ export function DefectDetailContent({
               if (
                 event.relatedTarget instanceof Element &&
                 event.relatedTarget.closest(
-                  '[data-unsaved-navigation-confirmation], [data-defect-detail-navigation]',
+                  '[data-ai-copy], [data-unsaved-navigation-confirmation], [data-defect-detail-navigation]',
                 )
               )
                 return;
@@ -435,6 +435,9 @@ export function DefectDetailContent({
         )}
       </TaskDetailTitleSlot>
       <DetailHeaderCopyForAiButton
+        canExecute={
+          canEdit && defect.assignee?.id === access.userId && defect.status !== 'ready_for_retest'
+        }
         reference={{ tenantId, projectId, type: 'defect', id: defect.id }}
       />
       <TaskDetailHeaderRelatedItemsSlot>

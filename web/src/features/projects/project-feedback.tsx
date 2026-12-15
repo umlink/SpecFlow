@@ -62,11 +62,14 @@ export function ProjectError({
   title,
 }: {
   error: unknown;
-  onRetry: () => void;
+  onRetry?: () => void;
   pending?: boolean;
   title?: string;
 }) {
   const denied = isReadAccessFailure(error);
+  let description = '请刷新页面后再查看。';
+  if (denied) description = '当前组织、项目或内容已不可用。请重新确认访问资格。';
+  else if (onRetry) description = '请稍后重试，或检查网络连接。';
   return (
     <>
       <FeedbackDialog
@@ -74,30 +77,28 @@ export function ProjectError({
         eventKey={error}
         message={
           <>
-            <p>
-              {denied
-                ? '当前组织、项目或内容已不可用。请重新确认访问资格。'
-                : '请稍后重试，或检查网络连接。'}
-            </p>
+            <p>{description}</p>
             {error instanceof ApiError && error.requestId && (
               <p className="break-all text-xs">请求编号：{error.requestId}</p>
             )}
           </>
         }
       />
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          busy={pending}
-          busyLabel="加载中…"
-          onClick={onRetry}
-        >
-          <RefreshCw data-icon="inline-start" />
-          重新加载
-        </Button>
-      </div>
+      {onRetry && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            busy={pending}
+            busyLabel="加载中…"
+            onClick={onRetry}
+          >
+            <RefreshCw data-icon="inline-start" />
+            重新加载
+          </Button>
+        </div>
+      )}
     </>
   );
 }

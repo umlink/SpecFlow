@@ -19,7 +19,7 @@
 | [确认后批量保存业务模块](add-business-modules.md)   | `/api/developer/requirements/business-modules`        | 幂等业务写入   |
 | [挂载已上传的需求资料](attach-resource.md)          | `/api/developer/requirements/resources`               | 幂等业务写入   |
 | [替换已有需求资料](replace-resource.md)             | `/api/developer/requirements/resources/replace`       | 幂等业务写入   |
-| [上传需求 PRD 或交互稿](upload-resource.md)         | `/api/developer/requirements/resource-uploads`        | 非幂等文件上传 |
+| [上传需求 PRD 或 HTML/ZIP 资料](upload-resource.md) | `/api/developer/requirements/resource-uploads`        | 非幂等文件上传 |
 | [读取任务上下文](get-task.md)                       | `/api/developer/tasks/context`                        | 只读           |
 | [查询本人项目任务](list-my-tasks.md)                | `/api/developer/tasks/query`                          | 只读           |
 | [按对象读取评论](list-comments.md)                  | `/api/developer/comments/query`                       | 只读           |
@@ -28,7 +28,7 @@
 | [读取缺陷上下文](get-defect.md)                     | `/api/developer/defects/context`                      | 只读           |
 | [更新本人缺陷处理状态](update-defect-state.md)      | `/api/developer/defects/state`                        | 幂等业务写入   |
 | [报告缺陷修复与检查证据](report-defect-fix.md)      | `/api/developer/defects/fix`                          | 幂等业务写入   |
-| [批量导入增量任务](import-tasks.md)                 | `/api/developer/requirements/tasks`                   | 幂等业务写入   |
+| [批量导入增量任务](import-tasks.md)           | `/api/developer/requirements/tasks`                   | 幂等业务写入   |
 | [更新选定本人任务状态](update-task-state.md)        | `/api/developer/tasks/state`                          | 幂等业务写入   |
 | [读取任务独立技术方案](get-technical-plan.md)       | `/api/developer/tasks/technical-plan/query`           | 只读           |
 | [保存本人任务技术方案](save-technical-plan.md)      | `/api/developer/tasks/technical-plan`                 | 幂等业务写入   |
@@ -50,7 +50,7 @@
 | [读取需求来源清单](get-source-snapshot.md)          | `/api/developer/requirements/sources/query`           | 只读           |
 | [分页读取需求变更](list-source-changes.md)          | `/api/developer/requirements/changes/query`           | 只读           |
 | [读取指定资料静态文本](read-resource-text.md)       | `/api/developer/requirements/resources/text`          | 只读           |
-| [下载指定 PRD 或原交互稿](download-resource.md)     | `/api/developer/requirements/resources/download`      | 只读文件       |
+| [下载指定 PRD 或原 HTML/ZIP](download-resource.md)  | `/api/developer/requirements/resources/download`      | 只读文件       |
 | [查询本人当天工时](query-time-report-day.md)        | `/api/developer/timesheets/day/query`                 | 只读           |
 | [提交本人当天工时](submit-time-report.md)           | `/api/developer/timesheets/day/submit`                | 幂等业务写入   |
 

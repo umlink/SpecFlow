@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { CopyForAiButton } from './copy-for-ai-button';
 import type { AiWorkItemReference } from '@/lib/ai-work-item-reference';
 import { buildAiWorkItemRequest } from '@/lib/ai-work-item-reference';
@@ -11,14 +12,21 @@ const reference: AiWorkItemReference = {
   id: '00000000-0000-4000-8000-000000000080',
 };
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 it('shows a check and copied label for three seconds after the latest successful click', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
-  render(<CopyForAiButton reference={reference} successFeedback="button" />);
-  const button = screen.getByRole('button', { name: '复制给 AI' });
+  render(
+    <CopyForAiButton
+      reference={{ ...reference, type: 'test_case' }}
+      intent="smoke_test"
+      label="复制自测指令"
+    />,
+  );
+  const button = screen.getByRole('button', { name: '复制自测指令' });
   await act(async () => {
     fireEvent.click(button);
     await Promise.resolve();
@@ -34,49 +42,52 @@ it('shows a check and copied label for three seconds after the latest successful
   await act(() => vi.advanceTimersByTime(2999));
   expect(button).toHaveTextContent('已复制');
   await act(() => vi.advanceTimersByTime(1));
-  expect(button).toHaveTextContent('复制给 AI');
+  expect(button).toHaveTextContent('复制自测指令');
   expect(button.querySelector('.lucide-sparkles')).toBeInTheDocument();
 });
-it('copies the request only on click and clears success when the object changes', async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+it('does not copy until a choice and clears feedback when the object changes', async () => {
+  const user = userEvent.setup();
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const view = render(<CopyForAiButton reference={reference} canExecute />);
+  await user.click(screen.getByRole('button', { name: 'AI 助手' }));
+  expect(copy).not.toHaveBeenCalled();
+  await user.click(await screen.findByRole('menuitem', { name: '执行开发' }));
+  expect(await screen.findByRole('button', { name: '已复制' })).toBeVisible();
+  expect(copy).toHaveBeenCalledWith(buildAiWorkItemRequest(reference, 'execute_task'));
+  view.rerender(<CopyForAiButton reference={{ ...reference, id: 'other' }} canExecute />);
+  expect(screen.getByRole('button', { name: 'AI 助手' })).toBeVisible();
+});
+
+it('offers manual copy of the selected action only for the same object', async () => {
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
   const view = render(<CopyForAiButton reference={reference} />);
-  expect(writeText).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
-  await screen.findByText('已复制，可粘贴到编码助手');
-  expect(writeText).toHaveBeenCalledWith(expect.stringContaining(reference.id));
-  view.rerender(
-    <CopyForAiButton reference={{ ...reference, id: '00000000-0000-4000-8000-000000000081' }} />,
-  );
-  expect(screen.queryByText('已复制，可粘贴到编码助手')).not.toBeInTheDocument();
-});
-it('provides the complete selectable request when the clipboard rejects and allows retry', async () => {
-  const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined);
-  vi.stubGlobal('navigator', { clipboard: { writeText } });
-  render(<CopyForAiButton reference={reference} />);
-  fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
+  await user.click(screen.getByRole('button', { name: 'AI 助手' }));
+  await user.click(await screen.findByRole('menuitem', { name: '仅复制对象引用' }));
   const input = await screen.findByRole('textbox', { name: 'AI 执行指令' });
-  expect(input).toHaveValue(buildAiWorkItemRequest(reference));
-  expect(screen.queryByText('已复制，可粘贴到编码助手')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '关闭' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
-  await screen.findByText('已复制，可粘贴到编码助手');
+  expect(input).toHaveValue(buildAiWorkItemRequest(reference, 'reference'));
+  expect(input).toHaveAttribute('readonly');
+  view.rerender(<CopyForAiButton reference={{ ...reference, id: 'other' }} />);
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
-it('offers manual copy when the clipboard API is unavailable', async () => {
-  vi.stubGlobal('navigator', {});
-  render(<CopyForAiButton reference={reference} />);
-  fireEvent.click(screen.getByRole('button', { name: '复制给 AI' }));
-  expect(await screen.findByRole('textbox', { name: 'AI 执行指令' })).toHaveAttribute('readonly');
+
+it.each([
+  ['requirement', '自动开发整个需求', '分析需求'],
+  ['task', '执行开发', '审查交付'],
+  ['defect', '复现并修复', '审查修复质量'],
+] as const)('keeps %s read-only without execution eligibility', async (type, action, available) => {
+  const user = userEvent.setup();
+  render(<CopyForAiButton reference={{ ...reference, type }} />);
+  await user.click(screen.getByRole('button', { name: 'AI 助手' }));
+  expect(await screen.findByRole('menuitem', { name: available })).toBeVisible();
+  expect(screen.queryByRole('menuitem', { name: action })).not.toBeInTheDocument();
 });
-it('copies test cases to the REST test Skill with the exact scoped locator', async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  vi.stubGlobal('navigator', { clipboard: { writeText } });
-  const selected = { ...reference, type: 'test_case' as const };
-  render(<CopyForAiButton reference={selected} />);
-  const button = screen.getByRole('button', { name: '复制给 AI' });
-  expect(button).toBeEnabled();
-  fireEvent.click(button);
-  await screen.findByText('已复制，可粘贴到编码助手');
-  expect(writeText).toHaveBeenCalledWith(buildAiWorkItemRequest(selected));
+
+it('continues in-progress work without a second start action', async () => {
+  const user = userEvent.setup();
+  render(<CopyForAiButton reference={reference} canExecute continuing />);
+  await user.click(screen.getByRole('button', { name: 'AI 助手' }));
+  expect(await screen.findByRole('menuitem', { name: '继续开发' })).toBeVisible();
+  expect(screen.queryByRole('menuitem', { name: '执行开发' })).not.toBeInTheDocument();
 });

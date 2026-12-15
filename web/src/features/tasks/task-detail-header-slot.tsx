@@ -1,7 +1,6 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CopyForAiButton } from '@/components/business/copy-for-ai-button';
-import type { AiWorkItemReference } from '@/lib/ai-work-item-reference';
 
 /**
  * Detail dialogs host the title, property controls, and copy action outside their scrollable body.
@@ -59,11 +58,11 @@ export function TaskDetailHeaderRelatedItemsSlot({ children }: { children: React
   return <SlotInto container={container}>{children}</SlotInto>;
 }
 
-export function DetailHeaderCopyForAiButton({ reference }: { reference: AiWorkItemReference }) {
+export function DetailHeaderCopyForAiButton(props: ComponentProps<typeof CopyForAiButton>) {
   const container = useContext(DetailHeaderCopyForAiContext);
   return (
     <SlotInto container={container}>
-      <CopyForAiButton label="复制" successFeedback="button" reference={reference} />
+      <CopyForAiButton {...props} />
     </SlotInto>
   );
 }

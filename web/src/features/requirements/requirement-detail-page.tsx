@@ -666,7 +666,9 @@ function RequirementDetailPageBody() {
                   return;
                 if (
                   event.relatedTarget instanceof Element &&
-                  event.relatedTarget.closest('[data-unsaved-navigation-confirmation]')
+                  event.relatedTarget.closest(
+                    '[data-ai-copy], [data-unsaved-navigation-confirmation]',
+                  )
                 )
                   return;
                 if (form.title.trim() === original.title) cancelEdit();
@@ -816,8 +818,7 @@ function RequirementDetailPageBody() {
           )}
           <CopyForAiButton
             reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
-            successFeedback="button"
-            showInstructionTooltip
+            canExecute={canWrite && !archived && requirement.status !== 'cancelled'}
           />
           {(!editing || editing === 'title') && !archived && (
             <>
@@ -1159,14 +1160,16 @@ function RequirementDetailPageBody() {
           <section aria-label="待明确清单" className="space-y-2">
             <div className="flex items-center gap-2">
               <RequirementSectionTitle>待明确清单</RequirementSectionTitle>
-              {Boolean(requirement.clarifications?.length) && (
-                <CopyForAiButton
-                  intent="clarify"
-                  reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
-                  label="复制分析指令"
-                  successFeedback="button"
-                />
-              )}
+              {canWrite &&
+                !archived &&
+                requirement.status !== 'cancelled' &&
+                Boolean(requirement.clarifications?.length) && (
+                  <CopyForAiButton
+                    intent="clarify"
+                    reference={{ tenantId, projectId, type: 'requirement', id: requirement.id }}
+                    label="复制分析指令"
+                  />
+                )}
             </div>
             {requirement.clarifications?.length ? (
               <ul className="space-y-2 text-sm">

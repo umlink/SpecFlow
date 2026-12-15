@@ -1,15 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { installServer, openCreate, submit, uuid } from './requirement-create-dialog.test-support';
 afterEach(() => vi.unstubAllGlobals());
 
-it('candidate failure exposes retry and cleared assignments submit null', async () => {
+it('acknowledges candidate failure and submits cleared assignments as null', async () => {
   const server = installServer({ members: 1, trailingOpen: true, readFailure: true });
   const { onCreated } = await openCreate();
   fireEvent.click(screen.getByLabelText('负责人', { exact: true }));
-  await screen.findByText('搜索失败，请重试');
+  const feedback = await screen.findByRole('alertdialog', { name: '负责人加载失败' });
+  expect(feedback).toHaveTextContent('未能加载候选结果。');
   expect(screen.queryByText('没有匹配结果')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '重试' }));
+  expect(within(feedback).getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(within(feedback).getByRole('button', { name: '知道了' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  fireEvent.change(screen.getByPlaceholderText('搜索负责人姓名'), {
+    target: { value: '成员1' },
+  });
   fireEvent.click(await screen.findByRole('option', { name: '成员1' }));
   fireEvent.click(screen.getByLabelText('负责人', { exact: true }));
   fireEvent.click(await screen.findByRole('button', { name: '清空' }));

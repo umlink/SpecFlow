@@ -90,15 +90,16 @@ export function WorkItemSheet({
             {data?.title ?? (target.type === 'task' ? '任务详情' : '需求详情')}
           </SheetTitle>
           <div className="flex shrink-0 items-center gap-1.5">
-            <CopyForAiButton
-              reference={{
-                tenantId,
-                projectId: target.project.id,
-                type: target.type,
-                id: target.id,
-              }}
-              successFeedback="button"
-            />
+            {data && (
+              <CopyForAiButton
+                reference={{
+                  tenantId,
+                  projectId: target.project.id,
+                  type: target.type,
+                  id: target.id,
+                }}
+              />
+            )}
             <Button
               render={
                 <Link

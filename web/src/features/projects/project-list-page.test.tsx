@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '@/lib/api/client';
@@ -79,7 +79,12 @@ describe('project list', () => {
       new ApiError(409, serverErrorCodes.STATE_CONFLICT, 'Project key already exists.'),
     );
     fireEvent.click(screen.getByRole('button', { name: '创建项目' }));
-    await screen.findByText('该项目标识已被使用，请更换。');
+    const feedback = await screen.findByRole('alertdialog', { name: '创建项目未完成' });
+    expect(feedback).toHaveTextContent('该项目标识已被使用，请更换。');
+    fireEvent.click(within(feedback).getByRole('button', { name: '知道了' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(api.createProject).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText('项目名称')).toHaveValue('协作平台');
     fireEvent.change(screen.getByLabelText('项目标识'), { target: { value: 'FLOW2' } });
     vi.mocked(api.createProject).mockResolvedValueOnce(
       project({ id: '00000000-0000-4000-8000-000000000099' }),
@@ -92,13 +97,32 @@ describe('project list', () => {
       expect.any(String),
     );
   });
-  it('keeps the URL scope when the server reports a version or permission failure', async () => {
-    vi.mocked(api.listProjects).mockRejectedValueOnce(
-      new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
+  it.each([
+    {
+      title: '暂时无法访问这些项目',
+      message: '请重新确认访问资格。',
+      error: new ApiError(403, serverErrorCodes.FORBIDDEN, 'Denied'),
+    },
+    {
+      title: '项目内容加载失败',
+      message: '请刷新页面后再查看。',
+      error: new ApiError(400, serverErrorCodes.FIELD_VALIDATION, 'Invalid request'),
+    },
+  ])('keeps the list scope after acknowledging $title', async ({ title, message, error }) => {
+    vi.mocked(api.listProjects).mockRejectedValueOnce(error);
+    harness(`/organizations/${tenantA}/projects?status=archived&offset=12`);
+    const feedback = await screen.findByRole('alertdialog', { name: title });
+    expect(feedback).toHaveTextContent(message);
+    expect(within(feedback).getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(within(feedback).getByRole('button', { name: '知道了' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /重新加载|重试/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '已归档' })).toHaveAttribute('aria-selected', 'true');
+    expect(api.listProjects).toHaveBeenCalledExactlyOnceWith(
+      tenantA,
+      { status: 'archived', offset: 12, limit: 12 },
+      expect.any(AbortSignal),
     );
-    harness();
-    await screen.findByText('暂时无法访问这些项目');
-    expect(screen.getByRole('button', { name: /重新加载/ })).toBeInTheDocument();
   });
 });
 

@@ -3,7 +3,7 @@
 - 方法与路径：`POST /api/developer/requirements/update`
 - operationId：`developerUpdateRequirement`
 - 性质：幂等业务写入，`application/json`；工具注入开发者 accessToken，服务端重验组织/项目写权限及版本。
-- 执行前按 [更新流程](../../../specflow-prd/references/update.md) 确认实际差异；传输和恢复见 [通用协议](../protocol.md)。
+- 执行前按 [更新流程](../prd/update.md) 确认实际差异；传输和恢复见 [通用协议](../protocol.md)。
 
 ## 固定请求模板
 

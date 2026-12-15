@@ -549,14 +549,16 @@ function ScopedTestCasesPage({ tenantId, projectId }: { tenantId: string; projec
             <Plus data-icon="inline-start" />
             新建用例
           </Button>
-          {requirementId && requirement.data && (
-            <CopyForAiButton
-              reference={{ tenantId, projectId, type: 'requirement', id: requirementId }}
-              successFeedback="button"
-              intent="generate_cases"
-              label="复制用例生成指令"
-            />
-          )}
+          {canWrite &&
+            requirementId &&
+            requirement.data &&
+            requirement.data.status !== 'cancelled' && (
+              <CopyForAiButton
+                reference={{ tenantId, projectId, type: 'requirement', id: requirementId }}
+                intent="generate_cases"
+                label="复制用例生成指令"
+              />
+            )}
         </div>
       </header>
       {requirementId && requirement.data && (

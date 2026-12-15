@@ -1,4 +1,4 @@
-# 上传需求 PRD 或 交互稿
+# 上传需求 PRD 或 HTML/ZIP 交互稿
 
 - 方法与路径：`POST /api/developer/requirements/resource-uploads`
 - operationId：`developerUploadRequirementResource`
@@ -31,14 +31,14 @@
 
 通用变量见[固定来源](../request-building.md#常用值的固定来源)。本接口另需：
 
-| 变量                                 | 固定取值来源与缺失处理                                                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| projectId / requirementId / category | 已经成功创建的需求及当前已确认的 prd/prototype 阶段；category 显式传入 query。                 |
-| filePath / fileMime                  | 用户已确认实际文件的绝对路径与匹配的 MIME（见下文）；检查实际文件字节，不能读 Token 文件充数。 |
+| 变量                                 | 固定取值来源与缺失处理                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| projectId / requirementId / category | 已经成功创建的需求及当前已确认的 prd/prototype 阶段；category 显式传入 query。                       |
+| filePath / fileMime                  | 用户已确认实际文件的绝对路径与 text/markdown 或 text/html；检查实际文件字节，不能读 Token 文件充数。 |
 
 ## 调用前
 
-查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md（text/markdown）≤1 MiB。prototype 单份 ≤5 MiB，支持自包含 .html（text/html）、.zip（application/zip）、.7z（application/x-7z-compressed）、.rar（application/vnd.rar）、.tar.gz 或 .tgz（application/gzip）。压缩包最多 128 文件、展开合计 20 MiB、单文件 5 MiB，保留安全相对路径并至少含一个 HTML，优先使用根目录 index.html，否则自动打开唯一 HTML，多页时选择入口。不支持加密、链接或特殊文件。这是`specflow-prd` 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
+查询参数为 projectId、requirementId、category；body 为 multipart/form-data，恰好一个 file。prd 使用 UTF-8 .md ≤1 MiB，prototype 使用自包含 .html 或静态 .zip ≤5 MiB；ZIP 最多 128 文件、展开合计 20 MiB、单文件 5 MiB，保留安全相对路径并至少含一个 HTML，默认入口为根目录 index.html；这是`需求与资料` 的文件范围约束，服务器仍独立验证实际文件。文件内容/大小必须与用户确认一致。
 
 ## 请求字段
 
@@ -60,19 +60,19 @@ multipart body：
 
 HTTP 200 且业务外壳成功后读取 `data`，不直接把整个响应当业务对象。
 
-| data 字段         | 结构                                                                     |
-| ----------------- | ------------------------------------------------------------------------ |
-| `prototypeBundle` | 可选/null；压缩包含 entries（HTML 路径）和 defaultEntry（默认路径/null） |
-| `id`              | string (uuid)                                                            |
-| `originalName`    | string                                                                   |
-| `mimeType`        | string                                                                   |
-| `sizeBytes`       | integer                                                                  |
-| `uploaderId`      | string (uuid)                                                            |
-| `status`          | string                                                                   |
-| `expiresAt`       | string / null (date-time)                                                |
-| `createdAt`       | string (date-time)                                                       |
-| `contentPath`     | string                                                                   |
-| `stableReference` | string                                                                   |
+| data 字段         | 结构                                                                   |
+| ----------------- | ---------------------------------------------------------------------- |
+| `prototypeBundle` | 可选/null；ZIP 含 entries（HTML 路径）和 defaultEntry（默认路径/null） |
+| `id`              | string (uuid)                                                          |
+| `originalName`    | string                                                                 |
+| `mimeType`        | string                                                                 |
+| `sizeBytes`       | integer                                                                |
+| `uploaderId`      | string (uuid)                                                          |
+| `status`          | string                                                                 |
+| `expiresAt`       | string / null (date-time)                                              |
+| `createdAt`       | string (date-time)                                                     |
+| `contentPath`     | string                                                                 |
+| `stableReference` | string                                                                 |
 
 返回临时附件 id、sizeBytes、expiresAt 等元信息（本地文件摘要另行记录，不假设响应包含 sha256），立即私有记录，再 attach-resource 显式挂载并回读。该接口无业务 idempotencyKey，普通请求日志或文件摘要不构成服务端防重。超时/断流/5xx 后不自动重传；已知附件 ID 时可尝试合法挂载与资料树核对，无 ID 且无法判定时停在结果未知并交由用户核对。不要调用未开放的上传查询接口。
 

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { z } from 'zod';
-import { mockApi, tenantA, fixtureTaskId } from './support/api-fixture.js';
+import { mockApi, tenantA, fixtureTaskId, fixtureIterationId } from './support/api-fixture.js';
 
 const projectId = '00000000-0000-4000-8000-000000000010';
 const requirementId = '00000000-0000-4000-8000-000000000012';
@@ -88,6 +88,10 @@ for (const width of [1440, 1280, 1024]) {
         path.endsWith(`/requirements/${requirementId}/business-modules`)
       )
         return json({ items: [], version: 0 });
+      if (path.endsWith('/iterations/names'))
+        return json({
+          items: [{ id: fixtureIterationId, name: '迭代一', status: 'in_development' }],
+        });
       if (path.endsWith(`/tasks/${fixtureTaskId}/technical-plan`))
         return json({
           taskId: fixtureTaskId,
@@ -139,28 +143,31 @@ for (const width of [1440, 1280, 1024]) {
       {
         path: `${base}/requirements/${requirementId}`,
         code: 'FLOW-R-1',
-        action: '读取此需求',
+        label: '分析需求',
+        action: '只分析此需求',
         id: requirementId,
         kind: 'requirement',
       },
       {
         path: `${base}/tasks?taskId=${fixtureTaskId}&taskProjectId=${projectId}`,
         code: 'FLOW-T-1',
-        action: '执行此任务',
+        label: '验证当前实现',
+        action: '仅验证此任务',
         id: fixtureTaskId,
         kind: 'task',
       },
       {
         path: `${base}/defects/${defectId}`,
         code: 'FLOW-D-1',
-        action: '复现并修复',
+        label: '审查修复质量',
+        action: '只读审查此缺陷',
         id: defectId,
         kind: 'defect',
       },
     ];
     for (const scenario of scenarios) {
       await page.goto(scenario.path);
-      const copyLabel = scenario.kind === 'requirement' ? '复制给 AI' : '复制';
+      const copyLabel = 'AI 助手';
       const copy = page.getByRole('button', { name: copyLabel, exact: true });
       await expect(copy).toBeVisible();
       await expect(copy).toBeInViewport();
@@ -178,6 +185,9 @@ for (const width of [1440, 1280, 1024]) {
         ).toBe(true);
       }
       await copy.click();
+      if (scenario.kind === 'defect')
+        await expect(page.getByRole('menuitem', { name: '复现并修复' })).toHaveCount(0);
+      await page.getByRole('menuitem', { name: scenario.label, exact: true }).click();
       await expect(page.getByRole('button', { name: '已复制', exact: true })).toBeVisible();
       await expect(page.getByText('已复制，可粘贴到编码助手')).toHaveCount(0);
       const text: unknown = await page.evaluate((): unknown =>
@@ -186,10 +196,7 @@ for (const width of [1440, 1280, 1024]) {
       if (typeof text !== 'string') throw new Error('clipboard request missing');
       expect(text).not.toContain(scenario.code);
       expect(text).toContain(scenario.action);
-      expect(text).toContain('仅分析、仅验证、仅回写或继续某一步');
-      expect(text).toContain(
-        scenario.kind === 'requirement' ? 'specflow Skill' : `specflow-${scenario.kind} Skill`,
-      );
+      expect(text.startsWith('$specflow ')).toBe(true);
       expect(text).not.toContain('协作平台');
       expect(text).toContain(scenario.id);
       expect(text).not.toContain('afp_');
@@ -219,7 +226,7 @@ for (const width of [1440, 1280, 1024]) {
     }
     if (width === 1024) {
       await page.goto(`${base}/defects/${defectId}`);
-      const copy = page.getByRole('button', { name: '复制', exact: true });
+      const copy = page.getByRole('button', { name: 'AI 助手', exact: true });
       await expect(copy).toBeEnabled();
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', {
@@ -228,6 +235,7 @@ for (const width of [1440, 1280, 1024]) {
         });
       });
       await copy.click();
+      await page.getByRole('menuitem', { name: '审查修复质量' }).click();
       const fallback = page.getByRole('dialog', { name: '手动复制给 AI' });
       await expect(fallback).toBeVisible();
       await expect(fallback.getByRole('textbox', { name: 'AI 执行指令' })).toContainText(defectId);

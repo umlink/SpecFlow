@@ -107,6 +107,8 @@ describe('task declaration HTTP and OpenAPI contract', () => {
       transitionTask: 200,
       cancelTask: 200,
       reopenTask: 200,
+      getTaskTechnicalPlan: 200,
+      saveTaskTechnicalPlan: 200,
     };
     const seen: string[] = [];
     let keys = 0;
@@ -122,7 +124,9 @@ describe('task declaration HTTP and OpenAPI contract', () => {
           String(status),
         ]);
         expect(operation.security).toEqual([{ bearer: [] }]);
-        expect(operation.tags).toEqual(['tasks']);
+        expect(operation.tags).toEqual([
+          path.endsWith('/technical-plan') ? 'task-technical-plans' : 'tasks',
+        ]);
         const params = (operation.parameters ?? []).flatMap((param) =>
           '$ref' in param ? [] : [param],
         );
@@ -136,9 +140,14 @@ describe('task declaration HTTP and OpenAPI contract', () => {
           (p) => p.in === 'header' && p.name.toLowerCase() === 'idempotency-key',
         );
         if (
-          ['createTask', 'deleteTask', 'transitionTask', 'cancelTask', 'reopenTask'].includes(
-            operation.operationId,
-          )
+          [
+            'createTask',
+            'deleteTask',
+            'transitionTask',
+            'cancelTask',
+            'reopenTask',
+            'saveTaskTechnicalPlan',
+          ].includes(operation.operationId)
         ) {
           keys++;
           expect(key).toHaveLength(1);
@@ -158,7 +167,7 @@ describe('task declaration HTTP and OpenAPI contract', () => {
       }
     }
     expect(seen.sort()).toEqual(Object.keys(expected).sort());
-    expect(keys).toBe(5);
+    expect(keys).toBe(6);
     expect(document.components?.schemas?.Problem).toMatchObject({
       type: 'object',
       additionalProperties: false,

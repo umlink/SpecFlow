@@ -18,10 +18,9 @@ it('offers the complete document package without runtime scripts or embedded cre
   expect(text).toContain('specflow version');
   expect(text).toContain('每个会话最多检查一次');
   expect(text).toContain('https://example.test/skills/specflow.zip');
-  expect(text).toContain('specflow-init');
-  expect(text).toContain('specflow-login');
-  expect(text).toContain('specflow-prd');
-  expect(text).toContain('specflow-review');
+  expect(text).toContain('$specflow 登录');
+  expect(text).toContain('$specflow 填报工时');
+  expect(text).not.toMatch(/specflow-(init|login|task|prd|test|review|plan|defect|dailyrpt)\b/);
   expect(text).toContain('.specflow/config.json');
   expect(text).toContain('.gitignore');
   expect(text).toContain('### 人工接入');
@@ -38,7 +37,7 @@ it('offers all skills through the current platform ZIP while leaving agent selec
   const text = specflowSetupMarkdown(context);
   const command = text.split('\n').find((line) => line.startsWith('npx '));
   expect(command).toBe(
-    'npx skills@latest add "https://example.test/skills/specflow.zip" --skill "*" --copy',
+    'npx skills@latest add "https://example.test/skills/specflow.zip" --skill specflow --copy',
   );
   expect(command).not.toMatch(/--agent|--all|--yes|--global|--token/);
   expect(text).toContain('默认安装到当前项目');

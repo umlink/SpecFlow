@@ -165,7 +165,7 @@ it('keeps only setup essentials and does not put the token into instructions', a
     'href',
     window.location.origin + '/skills/specflow.zip',
   );
-  expect(screen.getByRole('document', { name: '正文预览' })).toHaveTextContent('specflow-login');
+  expect(screen.getByRole('document', { name: '正文预览' })).toHaveTextContent('$specflow 登录');
   expect(screen.getByRole('document', { name: '正文预览' })).toHaveTextContent(
     '.specflow/config.json',
   );

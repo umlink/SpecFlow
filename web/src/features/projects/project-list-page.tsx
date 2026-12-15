@@ -144,7 +144,7 @@ export function ProjectListPage() {
       {query.isPending ? (
         <ProjectsLoading />
       ) : query.isError ? (
-        <ProjectError error={query.error} onRetry={() => void query.refetch()} />
+        <ProjectError error={query.error} />
       ) : query.data.items.length ? (
         <>
           <ul className="grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">

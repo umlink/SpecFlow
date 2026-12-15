@@ -266,19 +266,15 @@ describe('task detail page', () => {
     },
   );
   it('copies only the selected task locator and excludes saved and unsaved display content', async () => {
-    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', {
-      platform: navigator.platform,
-      userAgent: navigator.userAgent,
-      maxTouchPoints: navigator.maxTouchPoints,
-      clipboard: { writeText },
-    });
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     try {
       harness();
       await screen.findByText('实现登录表单校验');
       fireEvent.click(screen.getByRole('button', { name: '实现登录表单校验' }));
       fireEvent.change(screen.getByLabelText('任务标题'), { target: { value: '未保存草稿' } });
-      fireEvent.click(screen.getByRole('button', { name: '复制' }));
+      await user.click(screen.getByRole('button', { name: 'AI 助手' }));
+      await user.click(await screen.findByRole('menuitem', { name: '执行开发' }));
       await screen.findByRole('button', { name: '已复制' });
       const text = writeText.mock.calls[0]?.[0];
       expect(text).toContain(`"tenantId": "${tenantA}"`);
@@ -290,7 +286,7 @@ describe('task detail page', () => {
       expect(api.updateTask).not.toHaveBeenCalled();
       expect(api.transitionTask).not.toHaveBeenCalled();
     } finally {
-      vi.unstubAllGlobals();
+      writeText.mockRestore();
     }
   });
   it('preserves the original content version and local input when background data changes', async () => {

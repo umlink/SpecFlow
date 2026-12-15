@@ -24,8 +24,11 @@ if not isinstance(release['changes'], list) or not release['changes'] or not all
     raise SystemExit('Release changes must contain nonempty summaries of at most 200 characters.')
 
 files = sorted(p for d in public.glob('specflow*') if d.is_dir() for p in d.rglob('*.md'))
-if not files:
-    raise SystemExit('No Skill documents found.')
+root = public / 'specflow'
+if ([p for p in files if p.name == 'SKILL.md'] != [root / 'SKILL.md']
+        or any(root not in p.parents for p in files)):
+    raise SystemExit('Expected exactly one Skill under specflow/SKILL.md.')
+
 expected = {}
 for path in files:
     content = path.read_text(encoding='utf-8')
@@ -33,6 +36,8 @@ for path in files:
         if not content.startswith('---\n'):
             raise SystemExit(f'Missing frontmatter: {path}')
         header, body = content[4:].split('\n---\n', 1)
+        if not re.search(r'^name: specflow$', header, re.M):
+            raise SystemExit('Expected Skill name specflow.')
         if re.search(r'^metadata:\s*$', header, re.M):
             if re.search(r'^  version:.*$', header, re.M):
                 header = re.sub(r'^  version:.*$', f'  version: {version}', header, flags=re.M)
@@ -49,6 +54,26 @@ for path in files:
             raise SystemExit(f'Outdated Skill version: {path}')
     elif path.read_bytes() != expected[archive_name]:
         path.write_bytes(expected[archive_name])
+
+# Every local guide must be reachable from the installed entry, including after a move.
+seen = set()
+pending = [root / 'SKILL.md']
+while pending:
+    path = pending.pop()
+    name = path.relative_to(public).as_posix()
+    if name in seen:
+        continue
+    seen.add(name)
+    for link in re.findall(r'\]\(([^)#\s]+)(?:#[^)]*)?\)', expected[name].decode('utf-8')):
+        if not link.endswith('.md') or link.startswith(('http://', 'https://')):
+            continue
+        target = (path.parent / link).resolve()
+        if root not in target.parents or target.relative_to(public).as_posix() not in expected:
+            raise SystemExit(f'Broken or external Skill reference: {name} -> {link}')
+        pending.append(target)
+if expected.keys() - seen:
+    raise SystemExit(f'Unreachable Skill documents: {sorted(expected.keys() - seen)}')
+
 
 def check_template_fields(body, schema, guide_name, *, location='body'):
     # Whole-value placeholders are filled from the field guide at runtime.

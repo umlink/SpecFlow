@@ -46,7 +46,13 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill s
 └── .specflow/
     ├── config.json               # origin 与长期授权 PAT token，UTF-8 JSON
     ├── project-map.md            # 本地项目地图，由 init 准备
-    └── temp/                     # Git 忽略的临时目录，编码时缓存项目规则
+    ├── drafts/                   # 草稿及下载的资料原稿
+    ├── records/                  # 写入和恢复记录
+    ├── .transport/               # 终端传输临时文件，用完即清理
+    └── temp/
+        ├── cache/                # 按需求隔离的需求正文、目录、任务摘要和采用的 PRD
+        ├── coding-rules/         # 项目 AI 引导词
+        └── dailyrpt/             # 工时草稿、事项键和未决请求，清缓存时保留
 ```
 
 配置缺失、字段不完整或 JSON 无效时，提示重新复制完整 JSON，并保留原有效文件。用户提交新的完整配置即授权成对替换。Git 工作树写入前确认 `.specflow/config.json` 未被跟踪且已被忽略，再以 UTF-8 无 BOM 原子保存。取消、空输入或任一步失败时保留旧配置。详见 [本地认证](../public/skills/specflow/references/local-auth.md#校验目录与保存)。
@@ -65,7 +71,7 @@ origin 与 token 只从同一份配置成对使用。仅接受无账号密码、
 
 PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 PAT 剩余期限，无 refreshToken。每次请求重验父 PAT、账号、组织及项目资格；明确短期过期最多重新兑换一次，失权停止。工具须支持文件、请求头、JSON、multipart 和秘密脱敏，纯网页读取工具不足以完成写入。
 
-`specflow logout` 从当前项目配置移除 token 并清除短期会话，保留 origin、草稿和未决记录；下次登录需完整 JSON。远端立即失效需在网页撤销，不清理其他项目。
+`specflow logout` 从当前项目配置移除 token，清理短期会话及当前身份可识别的开发缓存，保留 origin、可选的 webhookUrl、草稿和未决记录。下次登录需完整 JSON。远端立即失效需在网页撤销，不清理其他项目。
 
 ## 按工作场景使用
 
@@ -98,7 +104,7 @@ PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 
 
 完整创建向导中，基本字段确认后立即创建需求并回读，**先创建需求，再生成资料**。PRD 初稿自动生成，用户确认实际 `.md` 内容后上传并挂载同一需求。需要交互稿时，提供当前产品 UI 截图或文字风格说明，生成自包含 `.html` 或带相对依赖的 `.zip` 静态交互稿。业务模块移到首次生成用例时提取并确认为必经步骤，资料变化时复核是否需增补模块。
 
-PRD 为 UTF-8 `.md` ≤1 MiB，交互稿 ≤20 MiB。HTML 自包含；ZIP、7z、RAR、tar.gz 和 tgz 保留相对依赖，最多 128 文件、解压后合计不超过 20 MiB，优先打开根目录 index.html，否则自动打开唯一 HTML，多页时选择入口。不依赖外部网络或真实后端接口，工程构建由宿主本地完成。生成文件及分阶段记录放在已忽略的项目 `.specflow/`，保留真实需求/附件/节点 ID，失败继续缺失步骤；不重新创建已成功需求，不自动创建任务或推进需求状态。Markdown 与 Mermaid 支持范围见 [规范](../public/skills/specflow/references/markdown.md)。
+PRD 为 UTF-8 `.md` ≤1 MiB，交互稿 ≤20 MiB。HTML 自包含；ZIP、7z、RAR、tar.gz 和 tgz 保留相对依赖，最多 128 文件、解压后合计不超过 20 MiB。优先打开根目录 `index.html`，其次打开根目录唯一的 HTML。根目录没有 HTML 时，打开最浅层唯一的 `index.html`。全包仅有一个 HTML 时直接打开，仍有歧义时手动选择。不依赖外部网络或真实后端接口，工程构建由宿主本地完成。生成文件及分阶段记录放在已忽略的项目 `.specflow/`，保留真实需求/附件/节点 ID，失败继续缺失步骤；不重新创建已成功需求，不自动创建任务或推进需求状态。Markdown 与 Mermaid 支持范围见 [规范](../public/skills/specflow/references/markdown.md)。
 
 ### 更新已有需求
 
@@ -145,6 +151,8 @@ Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源
 
 所有项目及网页分发的 SpecFlow Skill 按 [共享执行边界](../public/skills/specflow/references/execution.md) 澄清未决规则，只暂停依赖该结论的步骤。身份、对象范围或权限无法核实时，停止该对象的操作。业务模块、普通任务规划和用例清单按具体确认写入；自动开发按本轮指定需求授权。
 
+SpecFlow 2.3.0 先部署服务端，再发布 Skill。整项规划及自动开发使用 [需求同步](../public/skills/specflow/references/api/sync-requirement.md)（`POST /api/developer/requirements/sync`），同一数据库快照内实时授权，按版本或任务集合指纹返回变化模块，删除和清空同步生效。任务上限 1000 项，响应上限 1 MiB。开发时宿主按[缓存约定](../public/skills/specflow/references/cache.md)在 `.specflow/temp/cache/` 分需求保存本地副本，仅在在线校验后复用。普通查询、纯拆解和独立审查不写磁盘。退出或失权只清理对应范围的开发缓存。手动清理请在执行结束后仅清理 `temp/cache/` 和 `temp/coding-rules/`。不要清空整个 `temp/`，其中的 [工时记录](../public/skills/specflow/references/dailyrpt.md) 可能仍需用于恢复未决请求。
+
 自动开发及关联任务开发按[需求变更规则](../public/skills/specflow/references/requirement-changes.md)复用已有回读。距上次有效核对满 10 分钟时，在下一个可操作节点检查，验证前满 5 分钟也检查。长命令期间不后台轮询。实质变化在聊天中合并说明影响和处理结果，仅需用户介入时发送已配置的卡点通知。完成前仍须核对当前任务、需求、采用资料、方案与代码。
 
 需求引用可直接选择任务拆解或 [测试用例](../public/skills/specflow/references/test.md) 生成用例；已有需求可单独整理 PRD/交互稿/模块，不强制从新建走完整流程。本人任务/缺陷支持独立新建或字段更新，保留原状态和交付流程。资料更新替换原节点，不增加重复文件。
@@ -161,7 +169,7 @@ Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源
 
 用例的冒烟自测使用[独立回写接口](../public/skills/specflow/references/api/record-test-case-smoke.md)。保留验证起点的用例版本及采用资料，获得写回授权后提交当前结论，再回读核对。Mock 通过、自测失败和验证受阻必须附简短说明。
 
-编码任务和需要改代码的缺陷修复在开始或恢复时，通过当前开发者会话核对项目规则版本。目标仓库的 `.specflow/temp/` 按平台、组织和项目隔离缓存，由已有的 `/.specflow/` 规则整体排除。缓存命中复用正文，有变化时替换为项目页保存的 Markdown，清空也同步。详见[项目规则同步](../public/skills/specflow/references/api/get-project-coding-rules.md)。
+平台需求拆解、任务开发、缺陷修复和独立代码审查按需读取项目 AI 引导词。开发开始或恢复时简报版本，交付前核对当前版本及遵循情况。连续拆解与开发、交付复核与紧接的回写共享核对结果。规则变化时一次评估本轮已完成和未完成任务，只补审受影响项。接续记录保留版本、正文摘要和未解决影响项，恢复时共用一次版本核对。明确项目与代码差异即可独立审查，无需查询业务对象。纯拆解和只读审查仅在会话内使用规则。目标仓库的 `.specflow/temp/` 按平台、组织、用户、凭据和项目隔离缓存，由已有的 `/.specflow/` 规则整体排除。缓存命中复用正文，有变化时替换为项目页保存的 Markdown，清空也同步。详见[项目规则同步](../public/skills/specflow/references/api/get-project-coding-rules.md)。
 
 ## Skill 版本与发布
 

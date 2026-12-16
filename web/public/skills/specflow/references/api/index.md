@@ -8,7 +8,7 @@
 
 ## 只读
 
-[核对本人和组织](get-context.md)、[查询本人有权项目](list-projects.md)、[同步项目 AI 编程规则](get-project-coding-rules.md)、[查询项目可选迭代](list-iterations.md)、[查询项目需求](list-requirements.md)、[读取需求、PRD 和关联任务](get-requirement.md)、[查询需求业务模块](list-business-modules.md)、[读取任务上下文](get-task.md)、[查询本人项目任务](list-my-tasks.md)、[按对象读取评论](list-comments.md)、[按对象读取状态历史](list-status-history.md)、[跨项目查询本人待处理缺陷](list-my-defects.md)、[读取缺陷上下文](get-defect.md)、[读取任务独立技术方案](get-technical-plan.md)、[查询测试用例](query-test-cases.md)、[读取测试用例](get-test-case.md)、[读取需求来源清单](get-source-snapshot.md)、[分页读取需求变更](list-source-changes.md)、[读取指定资料静态文本](read-resource-text.md)、[查询本人当天工时](query-time-report-day.md)
+[核对本人和组织](get-context.md)、[查询本人有权项目](list-projects.md)、[同步项目 AI 编程规则](get-project-coding-rules.md)、[查询项目可选迭代](list-iterations.md)、[查询项目需求](list-requirements.md)、[按需同步需求](sync-requirement.md)、[读取需求、PRD 和关联任务](get-requirement.md)、[查询需求业务模块](list-business-modules.md)、[读取任务上下文](get-task.md)、[查询本人项目任务](list-my-tasks.md)、[按对象读取评论](list-comments.md)、[按对象读取状态历史](list-status-history.md)、[跨项目查询本人待处理缺陷](list-my-defects.md)、[读取缺陷上下文](get-defect.md)、[读取任务独立技术方案](get-technical-plan.md)、[查询测试用例](query-test-cases.md)、[读取测试用例](get-test-case.md)、[读取需求来源清单](get-source-snapshot.md)、[分页读取需求变更](list-source-changes.md)、[读取指定资料静态文本](read-resource-text.md)、[查询本人当天工时](query-time-report-day.md)
 
 ## 幂等业务写入
 

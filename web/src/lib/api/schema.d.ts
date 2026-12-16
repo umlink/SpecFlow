@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 857c041b335cb872ea9f6f0af82df7a29c9df5727250d840237e5148003f078e
+// Generated from web/openapi.json; SHA-256: 2b06f8442fd2b3b23fa425197a386cd5714bab069e31d145d9fe6faea7090aab
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -2178,6 +2178,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["developerRequirements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/developer/requirements/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Read a consistent requirement snapshot. Only changed sections are returned. Task and resource arrays replace the entire cached section. */
+        post: operations["developerRequirementSync"];
         delete?: never;
         options?: never;
         head?: never;
@@ -29486,6 +29503,248 @@ export interface operations {
                             pageInfo: {
                                 nextCursor: string | null;
                                 hasMore: boolean;
+                            };
+                        };
+                        message: string;
+                        /** @enum {boolean} */
+                        success: true;
+                        requestId: string;
+                    };
+                };
+            };
+            /** @description Error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            429: {
+                headers: {
+                    /** @description Seconds before explicitly retrying after a rate/capacity rejection. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error envelope */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    developerRequirementSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    projectId: string;
+                    /** Format: uuid */
+                    requirementId: string;
+                    known?: {
+                        requirementVersion?: number;
+                        contentChangeRevision?: number;
+                        treeVersion?: number;
+                        taskSetHash?: string;
+                        codingRulesVersion?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {integer} */
+                        code: 0;
+                        data: {
+                            /** Format: uuid */
+                            projectId: string;
+                            /** Format: uuid */
+                            requirementId: string;
+                            /** @enum {string} */
+                            projectStatus: "active" | "archived";
+                            current: {
+                                requirementVersion: number;
+                                contentChangeRevision: number;
+                                treeVersion: number;
+                                taskSetHash: string;
+                                codingRulesVersion: number;
+                            };
+                            changed: boolean;
+                            changes: {
+                                requirement?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    title: string;
+                                    /** @enum {string} */
+                                    status: "draft" | "confirmed" | "in_progress" | "done" | "cancelled";
+                                    /** @enum {string} */
+                                    priority: "P0" | "P1" | "P2" | "P3";
+                                    version: number;
+                                    /** Format: uuid */
+                                    iterationId: string | null;
+                                    descriptionMd: string | null;
+                                    /** @default null */
+                                    acceptanceCriteriaMd: string | null;
+                                    clarifications: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        question: string;
+                                        /** @enum {string} */
+                                        source: "development" | "testing";
+                                        /** Format: uuid */
+                                        raisedBy: string;
+                                        /** Format: date-time */
+                                        raisedAt: string;
+                                        decision: string | null;
+                                        /** Format: uuid */
+                                        confirmedBy: string | null;
+                                        /** Format: date-time */
+                                        confirmedAt: string | null;
+                                        prdVersion: number | null;
+                                    }[];
+                                    /** Format: uuid */
+                                    assigneeId: string | null;
+                                };
+                                resources?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    category: "prd" | "prototype";
+                                    /** @enum {string} */
+                                    nodeType: "folder" | "file";
+                                    /** Format: uuid */
+                                    parentId: string | null;
+                                    name: string;
+                                    sortOrder: number;
+                                    /** Format: uuid */
+                                    attachmentId: string | null;
+                                    contentRevision: number;
+                                    version: number;
+                                }[];
+                                tasks?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    title: string;
+                                    /** @enum {string} */
+                                    status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
+                                    /** @enum {string} */
+                                    priority: "P0" | "P1" | "P2" | "P3";
+                                    version: number;
+                                    /** Format: uuid */
+                                    parentTaskId: string | null;
+                                    /** Format: uuid */
+                                    iterationId: string | null;
+                                    /** Format: uuid */
+                                    assigneeId: string | null;
+                                }[];
+                                codingRules?: {
+                                    version: number;
+                                    contentMd: string;
+                                };
                             };
                         };
                         message: string;

@@ -20,7 +20,7 @@
 
 参数来源
 
-- `includeRelatedTasks` 默认 false；需要全量规划时改走 get-requirement 的任务分页，避免单任务读取加载无关任务。
+- `includeRelatedTasks` 默认 false；需要全量规划时按[需求缓存](../cache.md)同步，避免单任务读取加载无关任务。
 
 ## 调用前
 

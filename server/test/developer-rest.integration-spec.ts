@@ -10,6 +10,7 @@ import { fixtureCode } from './support/business-code.js';
 import { DeveloperTokensService } from '../src/modules/developer-access/developer-tokens.service.js';
 import { AuthService } from '../src/modules/identity/auth.service.js';
 import { technicalPlanResponse } from '../src/modules/tasks/dto/task-technical-plans.dto.js';
+import { requirementSyncResponse } from '../src/modules/developer-access/developer-requirement-sync.service.js';
 import {
   sessionResponse,
   requirementContextResponse,
@@ -95,6 +96,126 @@ describe('SpecFlow dedicated developer REST', () => {
     expect((await post(path, { projectId: other.projectId, knownVersion: 0 })).statusCode).toBe(
       404,
     );
+  });
+
+  it('syncs requirement sections independently and reauthorizes even on cache hits', async () => {
+    const path = 'requirements/sync';
+    const target = { projectId: f.projectId, requirementId: newId() };
+    const base = {
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      createdBy: f.leader.userId,
+      priority: 'P2',
+    };
+    await f.db.requirements.create({
+      data: {
+        ...base,
+        id: target.requirementId,
+        code: fixtureCode('R'),
+        title: 'Sync',
+        descriptionMd: 'Original',
+      },
+    });
+    const sync = async (known?: Partial<z.infer<typeof requirementSyncResponse>['current']>) => {
+      const response = await post(path, { ...target, known });
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.headers['cache-control']).toContain('no-store');
+      return requirementSyncResponse.parse(response.json<unknown>());
+    };
+    const first = await sync();
+    expect(first.changes).toMatchObject({
+      requirement: { descriptionMd: 'Original', clarifications: [] },
+      tasks: [],
+      resources: [],
+      codingRules: { version: first.current.codingRulesVersion },
+    });
+    expect(await sync(first.current)).toMatchObject({ changed: false, changes: {} });
+    expect((await sync({ ...first.current, taskSetHash: undefined })).changes).toEqual({
+      tasks: [],
+    });
+    const task = await f.db.tasks.create({
+      data: {
+        ...base,
+        ...target,
+        code: fixtureCode('T'),
+        id: newId(),
+        title: 'New task',
+        assigneeId: f.member.userId,
+      },
+    });
+    const added = await sync(first.current);
+    expect(Object.keys(added.changes)).toEqual(['tasks']);
+    expect(added.changes.tasks).toMatchObject([{ id: task.id, assigneeId: f.member.userId }]);
+    await f.db.tasks.update({
+      where: { id: task.id },
+      data: { assigneeId: f.leader.userId },
+    });
+    const reassigned = await sync(added.current);
+    expect(reassigned.changes.tasks).toMatchObject([{ id: task.id, assigneeId: f.leader.userId }]);
+    await f.db.tasks.update({
+      where: { id: task.id },
+      data: { status: 'cancelled', version: { increment: 1 } },
+    });
+    const updated = await sync(reassigned.current);
+    expect(updated.changes.tasks).toMatchObject([
+      { id: task.id, assigneeId: f.leader.userId, status: 'cancelled' },
+    ]);
+    await f.db.tasks.update({ where: { id: task.id }, data: { requirementId: null } });
+    expect((await sync(updated.current)).changes).toEqual({ tasks: [] });
+    await f.db.requirements.update({
+      where: { id: target.requirementId },
+      data: {
+        descriptionMd: null,
+        version: { increment: 1 },
+        contentChangeRevision: { increment: 1 },
+      },
+    });
+    const cleared = await sync(first.current);
+    expect(Object.keys(cleared.changes)).toEqual(['requirement']);
+    expect(cleared.changes.requirement?.descriptionMd).toBeNull();
+    expect(cleared.current.contentChangeRevision).toBe(1);
+    await f.db.requirements.update({
+      where: { id: target.requirementId },
+      data: { contentChangeRevision: { increment: 1 } },
+    });
+    const revisionOnly = await sync(cleared.current);
+    expect(revisionOnly).toMatchObject({
+      changed: true,
+      changes: {},
+      current: { ...cleared.current, contentChangeRevision: 2 },
+    });
+    const ruleVersion = cleared.current.codingRulesVersion;
+    const saved = await f.request(f.leader, 'PATCH', '/coding-rules', {
+      version: ruleVersion,
+      contentMd: 'Check the cache scope.',
+    });
+    expect(saved.statusCode).toBe(200);
+    const rules = await sync(revisionOnly.current);
+    expect(rules.changes).toEqual({
+      codingRules: { version: ruleVersion + 1, contentMd: 'Check the cache scope.' },
+    });
+    await f.request(f.leader, 'PATCH', '/coding-rules', {
+      version: ruleVersion + 1,
+      contentMd: '',
+    });
+    const reset = await sync(rules.current);
+    expect(reset.changes).toEqual({ codingRules: { version: ruleVersion + 2, contentMd: '' } });
+    expect(
+      (await post(path, { ...target, projectId: other.projectId, known: cleared.current }))
+        .statusCode,
+    ).toBe(404);
+    expect((await post(path, { ...target, known: { taskSetHash: 'bad' } })).statusCode).toBe(400);
+    await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
+    expect(await sync(reset.current)).toMatchObject({
+      projectStatus: 'archived',
+      changed: false,
+      changes: {},
+    });
+    await f.db.projectMembers.updateMany({
+      where: { projectId: f.projectId, userId: f.member.userId },
+      data: { status: 'removed' },
+    });
+    expect((await post(path, { ...target, known: reset.current })).statusCode).toBe(404);
   });
 
   it('pages only selectable iterations with stable scoped cursors and blocks foreign projects', async () => {

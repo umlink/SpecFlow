@@ -21,7 +21,7 @@
 
 前后端模块名称并非逐一对应，跨应用修改时沿 Controller/Service 与前端 API 调用核对实际归属。
 
-项目规则读写与并发版本校验由 [ProjectCodingRulesService](src/modules/projects/project-coding-rules.service.ts) 统一处理，开发者 REST 复用该服务。本人任务和缺陷的编号筛选属于开发者上下文查询，保留项目访问、负责人和游标作用域。
+项目规则读写与并发版本校验由 [ProjectCodingRulesService](src/modules/projects/project-coding-rules.service.ts) 统一处理，开发者 REST 复用该服务。[需求同步](src/modules/developer-access/developer-requirement-sync.service.ts)在同一事务内按项目权限读取需求、目录、关联任务和规则版本。本人任务和缺陷的编号筛选属于开发者上下文查询，保留项目访问、负责人和游标作用域。
 
 工作日历由 `timesheets/work-calendar.service.ts` 读取同模块 `data/cn-work-calendar.rules.json`，按可见日期范围计算节日及农历；网页日历与日报当天查询共用结果，组织工作周独立判断。
 

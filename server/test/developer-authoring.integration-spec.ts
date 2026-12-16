@@ -12,6 +12,7 @@ import {
 } from '../src/modules/developer-access/developer-authoring.dto.js';
 import { attachmentSchema } from '../src/modules/attachments/dto/attachments.dto.js';
 import { requirementContextResponse } from '../src/modules/developer-access/developer-rest.dto.js';
+import { requirementSyncResponse } from '../src/modules/developer-access/developer-requirement-sync.service.js';
 
 let f: ScopedFixture, storage: FakeStorage, member: string, outsider: string;
 const sessionEnvelope = sessionResponse;
@@ -226,6 +227,13 @@ describe('developer requirement authoring', () => {
     );
     tree = await context(created.id);
     expect(tree.prds.treeVersion).toBe(1);
+    const target = { projectId: f.projectId, requirementId: created.id };
+    const initial = requirementSyncResponse.parse(
+      (await post('requirements/sync', target)).json<unknown>(),
+    );
+    expect(initial.changes.resources).toMatchObject([
+      { id: prdNode.node.id, contentRevision: prdNode.node.contentRevision, category: 'prd' },
+    ]);
     const prototypeNode = resourceEnvelope.parse(
       (
         await post('requirements/resources', {
@@ -255,6 +263,14 @@ describe('developer requirement authoring', () => {
     });
     expect(read.statusCode, read.body).toBe(200);
     const snapshot = contextEnvelope.parse(read.json<unknown>());
+    const update = requirementSyncResponse.parse(
+      (await post('requirements/sync', { ...target, known: initial.current })).json<unknown>(),
+    );
+    expect(Object.keys(update.changes)).toEqual(['resources']);
+    expect(update.current.treeVersion).toBe(snapshot.prds.treeVersion);
+    expect(update.changes.resources?.map((node) => node.id).sort()).toEqual(
+      [prdNode.node.id, prototypeNode.node.id].sort(),
+    );
     expect(snapshot.prds.document?.markdown).toContain('成员可以创建需求');
     expect(snapshot.prds.treeVersion).toBe(prototypeNode.treeVersion);
     expect(snapshot.prds.items).toMatchObject([{ id: prdNode.node.id, contentRead: true }]);

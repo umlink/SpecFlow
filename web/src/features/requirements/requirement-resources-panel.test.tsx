@@ -696,8 +696,8 @@ it('shows batch progress through validation and mounting, then reports the faile
   expect(api.createResource).toHaveBeenCalledOnce();
 });
 
-it.each(['index.html', '原型/index.html'])(
-  'opens the ZIP at %s before other pages',
+it.each(['index.html', '原型预览入口.html'])(
+  'opens the server-selected ZIP entry %s and allows switching pages',
   async (entry) => {
     const other = '原型/详情/index.html';
     vi.mocked(api.getResourceTree).mockResolvedValue({
@@ -709,7 +709,7 @@ it.each(['index.html', '原型/index.html'])(
           category: 'prototype',
           name: 'prototype.zip',
           mimeType: 'application/zip',
-          prototypeBundle: { entries: ['入口.html', other, entry], defaultEntry: null },
+          prototypeBundle: { entries: ['原型/index.html', other, entry], defaultEntry: entry },
         },
       ],
       previewAvailable: true,

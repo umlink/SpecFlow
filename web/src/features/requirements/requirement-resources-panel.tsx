@@ -322,18 +322,6 @@ function PrdReader({
   );
 }
 
-function defaultPreviewEntry(node: ResourceNode) {
-  const bundle = node.prototypeBundle;
-  if (!bundle || node.mimeType !== 'application/zip') return bundle?.defaultEntry ?? undefined;
-  if (bundle.entries.includes('index.html')) return 'index.html';
-
-  const indexes = bundle.entries.filter((path) => /(^|\/)index\.html$/i.test(path));
-  if (!indexes.length) return bundle.defaultEntry ?? undefined;
-  const depth = Math.min(...indexes.map((path) => path.split('/').length));
-  const candidates = indexes.filter((path) => path.split('/').length === depth);
-  return candidates.length === 1 ? candidates[0] : undefined;
-}
-
 function PrototypeReader({
   scope,
   node,
@@ -383,7 +371,7 @@ function PrototypeReader({
   const entryPath =
     entryChoice?.id === node.id && entryChoice.revision === node.contentRevision
       ? entryChoice.path
-      : defaultPreviewEntry(node);
+      : (bundle?.defaultEntry ?? undefined);
   const entryReady = !bundle || Boolean(entryPath);
   const previewQuery = useQuery({
     queryKey: [
@@ -501,10 +489,7 @@ function PrototypeReader({
             title={`交互稿：${node.name}`}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
-            className={cn(
-              'w-full flex-1 border-0 bg-white',
-              fullscreen ? 'min-h-0' : 'min-h-64',
-            )}
+            className={cn('w-full flex-1 border-0 bg-white', fullscreen ? 'min-h-0' : 'min-h-64')}
           />
         </>
       )}

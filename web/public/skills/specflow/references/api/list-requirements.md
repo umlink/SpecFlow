@@ -12,7 +12,7 @@
   "format": "json",
   "body": {
     "projectId": "{{projectId}}",
-    "limit": 20,
+    "limit": "{{limit}}",
     "cursor": "{{cursor}}",
     "q": "{{q}}",
     "code": "{{code}}",
@@ -28,6 +28,7 @@
 
 参数来源
 
+- `limit` 默认 20，明确全量时用 100，优先采用用户指定的合法值。
 - `q / code / status / priority / assigneeId / iterationId` 本次用户已明确筛选，未指定各自删除；code 是业务编码，其他 ID 不从名称猜测。
 - `unassigned / unplanned` 此接口需要字符串 "true"/"false"，不是 JSON 布尔。unassigned 与 assigneeId、unplanned 与 iterationId 不能同时启用；无过滤时删除。
 

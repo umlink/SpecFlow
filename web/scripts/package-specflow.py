@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import unicodedata
 import zipfile
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -48,14 +49,56 @@ for path in files:
         body = re.sub(r'^版本：`[^`]+`。\n\n', '', body.lstrip('\n'), count=1)
         content = f'---\n{header}\n---\n\n版本：`{version}`。\n\n{body}'
     archive_name = path.relative_to(public).as_posix()
+    # read_text normalizes CRLF/CR to LF. ZIP bytes must be checkout-independent.
     expected[archive_name] = content.encode('utf-8')
     if args.check:
         if path.read_text(encoding='utf-8') != content:
             raise SystemExit(f'Outdated Skill version: {path}')
-    elif path.read_bytes() != expected[archive_name]:
+    elif path.name == 'SKILL.md' and path.read_text(encoding='utf-8') != content:
         path.write_bytes(expected[archive_name])
 
+
+def outside_fences(markdown):
+    """Only prose can define headings and links. Keep diagram validation separate."""
+    fence = None
+    for line in markdown.split('\n'):
+        if fence:
+            if fence.fullmatch(line):
+                fence = None
+            continue
+        start = re.match(r'^ {0,3}(`{3,}|~{3,})', line)
+        if start:
+            marker = start[1]
+            fence = re.compile(r' {0,3}%s{%d,}[ \t]*' % (marker[0], len(marker)))
+        else:
+            yield line
+
+
+def heading_ids(markdown):
+    ids = set()
+    for heading in re.findall(r'^#{1,6} +(.+)$', markdown, re.M):
+        base = ''.join(c for c in heading.strip().lower()
+                       if c in '-_' or not unicodedata.category(c).startswith('P')).replace(' ', '-')
+        anchor = base
+        suffix = 0
+        while anchor in ids:
+            suffix += 1
+            anchor = f'{base}-{suffix}'
+        ids.add(anchor)
+    return ids
+
+
+def check_diagrams(name, content):
+    for diagram in re.findall(r'^```mermaid\n(.*?)^```$', content, re.M | re.S):
+        actors = re.findall(r'^\s*(?:actor|participant) +(\S+) +as +(.+)$', diagram, re.M)
+        for column in zip(*actors):
+            if len(set(column)) != len(column):
+                raise SystemExit(f'Duplicate sequence diagram participant or label in {name}')
+
+
 # Every local guide must be reachable from the installed entry, including after a move.
+prose = {name: '\n'.join(outside_fences(data.decode('utf-8'))) for name, data in expected.items()}
+headings = {name: heading_ids(text) for name, text in prose.items()}
 seen = set()
 pending = [root / 'SKILL.md']
 while pending:
@@ -64,15 +107,27 @@ while pending:
     if name in seen:
         continue
     seen.add(name)
-    for link in re.findall(r'\]\(([^)#\s]+)(?:#[^)]*)?\)', expected[name].decode('utf-8')):
-        if not link.endswith('.md') or link.startswith(('http://', 'https://')):
+    check_diagrams(name, expected[name].decode('utf-8'))
+    content = prose[name]
+    for link, anchor in re.findall(r'\]\(([^)#\s]*)(?:#([^)]*))?\)', content):
+        if link and (not link.endswith('.md') or link.startswith(('http://', 'https://'))):
             continue
-        target = (path.parent / link).resolve()
+        target = (path.parent / link).resolve() if link else path
         if root not in target.parents or target.relative_to(public).as_posix() not in expected:
             raise SystemExit(f'Broken or external Skill reference: {name} -> {link}')
+        if anchor and anchor not in headings[target.relative_to(public).as_posix()]:
+            raise SystemExit(f'Broken Skill heading: {name} -> {link}#{anchor}')
         pending.append(target)
 if expected.keys() - seen:
     raise SystemExit(f'Unreachable Skill documents: {sorted(expected.keys() - seen)}')
+
+
+# The query shortcut must enforce the same credential destination without another guide read.
+auth = expected['specflow/references/local-auth.md'].decode('utf-8')
+query = expected['specflow/references/query.md'].decode('utf-8')
+origin_rule = re.search(r'只允许无账号密码[^\n]+?规范化为 URL 的 origin。', auth)
+if not origin_rule or 'HTTP 或 HTTPS origin' not in origin_rule[0] or origin_rule[0] not in query:
+    raise SystemExit('Skill query and login origin checks differ.')
 
 
 def check_template_fields(body, schema, guide_name, *, location='body'):
@@ -85,6 +140,8 @@ def check_template_fields(body, schema, guide_name, *, location='body'):
     expected_fields = set(properties)
     if guide_name == 'download-resource.md' and location == 'body':
         # entryPath selects HTML for text extraction. Download always returns the original file.
+        if 'entryPath' in schema.get('required', []):
+            raise SystemExit('Download template must include required entryPath')
         expected_fields.discard('entryPath')
     differences = expected_fields ^ body.keys()
     if differences:
@@ -92,6 +149,38 @@ def check_template_fields(body, schema, guide_name, *, location='body'):
     for key, value in body.items():
         if isinstance(value, dict):
             check_template_fields(value, properties[key], guide_name, location=f'{location}.{key}')
+        elif not (isinstance(value, str) and re.fullmatch(r'\{\{\w+\}\}', value)):
+            field = properties[key]
+            kind = {str: 'string', bool: 'boolean', int: 'integer', float: 'number',
+                    list: 'array', type(None): 'null'}[type(value)]
+            types = field.get('type', [])
+            if isinstance(types, str):
+                types = [types]
+            if (types and kind not in types) or ('enum' in field and value not in field['enum']):
+                raise SystemExit(f'Invalid template literal: {guide_name} {location}.{key}')
+
+
+def check_field_notes(content, schema, name):
+    # Only structured request sections declare type/requiredness. Free prose is reviewed separately.
+    if '## 请求字段\n' not in content:
+        return
+    section = content.split('## 请求字段\n', 1)[1].split('\n## ', 1)[0]
+    notes = dict(re.findall(r'^- `(\w+)` (.+)$', section, re.M))
+    for key, field in schema.get('properties', {}).items():
+        note = notes.get(key, '')
+        required = '必填' if key in schema.get('required', []) else '可选'
+        types = field.get('type')
+        if not types or any(tag in field for tag in ('$ref', 'oneOf', 'anyOf', 'allOf')):
+            raise SystemExit(f'Cannot verify field notes: {name} {key} needs an explicit type '
+                             'or support for resolving schema references/composition.')
+        kind = ' / '.join(types) if isinstance(types, list) else types
+        declared = note.replace('`', '').split('，')[0].split(' (')[0].split('<')[0]
+        if declared != f'{required} {kind}':
+            raise SystemExit(f'Check requiredness/type: {name} {key} (expected {required} {kind})')
+        if 'enum' in field or '枚举 ' in note:
+            values = note.partition('枚举 ')[2].split('；')[0]
+            if json.loads(f'[{values}]') != field.get('enum'):
+                raise SystemExit(f'Check enum: {name} {key}')
 
 
 def check_api_contracts():
@@ -128,6 +217,7 @@ def check_api_contracts():
         json_input = content_types.get('application/json')
         if json_input is not None:
             check_template_fields(request.get('body'), json_input['schema'], guide.name)
+            check_field_notes(content, json_input['schema'], guide.name)
         # The template includes method/path, value sources, defaults and multipart fields.
         contract = {'operation': operation, 'request': request}
         canonical = json.dumps(contract, ensure_ascii=False, sort_keys=True, separators=(',', ':'))

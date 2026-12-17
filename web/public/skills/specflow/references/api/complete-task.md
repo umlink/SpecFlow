@@ -1,6 +1,6 @@
 # 完成本人任务
 
-幂等业务写入。
+幂等业务写入。**首次完成必须提交 `checks`，包含 1～20 项实际检查，全部为 `passed`。** 恢复原请求时保持原参数。
 
 ## 固定请求模板
 
@@ -48,7 +48,7 @@
 - `sources[].contentRevision` 必填 integer，最小 0；不含最小值
 - `idempotencyKey` 必填 string，正则 `^[\x21-\x7e]{1,64}$`
 - `summary` 必填 string，最少字符 1；最多字符 4000
-- `checks` 必填 `array<object>`，首次完成 1～20 项，全部 passed
+- `checks` 可选 `array<object>`，**首次完成必填**。仅接口结构允许省略，恢复时不得增删原检查项
 - `checks[].name` 必填 string，最少字符 1；最多字符 200
 - `checks[].command` 可选 string / null，最少字符 1；最多字符 1000；默认 `null`
 - `checks[].status` 必填 string，枚举 "passed", "failed", "not_run"

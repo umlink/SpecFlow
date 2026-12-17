@@ -50961,6 +50961,12 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "capabilities": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -50970,7 +50976,8 @@
                         "expiresAt",
                         "userId",
                         "tenantId",
-                        "personalTokenId"
+                        "personalTokenId",
+                        "capabilities"
                       ],
                       "additionalProperties": false
                     },
@@ -56938,6 +56945,22 @@
                   },
                   "includeRelatedTasks": {
                     "type": "boolean"
+                  },
+                  "execution": {
+                    "type": "object",
+                    "properties": {
+                      "includePlan": {
+                        "type": "boolean"
+                      },
+                      "includeCodingRules": {
+                        "type": "boolean"
+                      },
+                      "knownRequirementHash": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -57163,6 +57186,93 @@
                             "blockedReason"
                           ],
                           "additionalProperties": false
+                        },
+                        "plan": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "missing",
+                                "ready",
+                                "stale"
+                              ]
+                            },
+                            "revision": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "updatedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "updatedBy": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "taskId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "taskVersion": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "contextHash": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "bodyMd": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "revision",
+                            "updatedAt",
+                            "updatedBy",
+                            "taskId",
+                            "taskVersion",
+                            "contextHash",
+                            "bodyMd"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "codingRules": {
+                          "type": "object",
+                          "properties": {
+                            "version": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "contentMd": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 20000
+                            }
+                          },
+                          "required": [
+                            "version",
+                            "contentMd"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "requirementHash": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
                         },
                         "requirement": {
                           "type": [
@@ -58398,7 +58508,9 @@
                       "in_progress",
                       "blocked",
                       "done",
-                      "cancelled"
+                      "cancelled",
+                      "all",
+                      "unfinished"
                     ]
                   },
                   "limit": {

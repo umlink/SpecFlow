@@ -20,6 +20,10 @@ $sfClient.MaxResponseContentBufferSize = 1048576
 
 ## JSON 请求：固定构造，不拼正文
 
+Windows PowerShell 5.1 的 `ConvertTo-Json` 处理长篇中文 Markdown 时可能很慢。`-ErrorAction Stop` 仅处理错误，不限制耗时。构造长正文前优先选宿主原生 JSON 请求，或用已有独立序列化器配合 [curl.exe](http-curl.md) 发送文件。仍使用本模板时，等待序列化完成，避免重复构造或并发发送。
+
+仅序列化模板声明的原生字段，不传入文件、响应对象或整个宿主上下文。在发送前完成序列化，失败立即停止。确认尚未调用 SendAsync 才能改用[已支持的工具](request-building.md#一次选择当前会话复用)构造同一请求。已调用或无法判断发送进度时，按[写入恢复](protocol.md#写入记录与恢复)处理写请求，禁止切换工具盲重发。
+
 ```powershell
 $sfRequest = $null
 $sfResponse = $null
@@ -29,7 +33,7 @@ try {
   $sfRequest = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, $sfUrl)
   $sfRequest.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $sfToken)
   $sfRequest.Headers.Accept.ParseAdd('application/json')
-  $sfJson = ConvertTo-Json -InputObject $sfBody -Depth 100 -Compress
+  $sfJson = ConvertTo-Json -InputObject $sfBody -Depth 100 -Compress -ErrorAction Stop
   $sfRequest.Content = [System.Net.Http.StringContent]::new($sfJson, [System.Text.Encoding]::UTF8, 'application/json')
   $sfResponse = $sfClient.SendAsync($sfRequest).GetAwaiter().GetResult()
   $sfHttpStatus = [int]$sfResponse.StatusCode

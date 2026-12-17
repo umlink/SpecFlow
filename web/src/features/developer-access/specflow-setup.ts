@@ -7,6 +7,17 @@ export function isLegacySpecflowGuide(source: string): boolean {
   );
 }
 
+// Only accept a browser-normalized origin, never a URL supplied by a guide.
+export function isSpecflowOrigin(origin: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  return url.origin === origin && (url.protocol === 'http:' || url.protocol === 'https:');
+}
+
 /** Keep the displayed and copied configuration identical; credentials never enter tutorials. */
 export function specflowConfigJson(origin: string, token: string): string {
   return JSON.stringify({ origin, token }, null, 2);

@@ -1,5 +1,7 @@
 # 需求缓存
 
+缓存保存最近读取的数据，可丢弃。来源快照是平台在特定修订下的历史内容。开发基线是本轮已分析并采用的版本，只有核对影响后才推进。[接续记录](interaction.md#中断后继续)保存进度和基线，[未决请求](protocol.md#写入记录与恢复)用于核实写入结果。后两者独立于缓存。
+
 ## 什么时候读
 
 - 整项拆解、自动开发开始或恢复、导入批次回读和整项收尾，在原本需要完整需求和关联任务时用一次[同步](api/sync-requirement.md)替代需求详情、任务分页及同节点引导词查询。上批回读核对差异后复用于下批。先恢复未决写入。普通查询、独立审查和测试沿用原入口。
@@ -8,10 +10,10 @@
 
 ## 读写步骤
 
-1. 只有已授权开发且已确定目标仓库时才使用磁盘。沿用[本地认证](local-auth.md)的忽略要求，确认目录未跟踪、已忽略、无链接跳转且限本人访问。其余情况只用内存。路径为 `.specflow/temp/cache/<scope>/<projectId>/<requirementId>/`。scope 是规范化 origin、tenantId、userId、personalTokenId 依次组成的紧凑 JSON 数组的 UTF-8 SHA-256 小写十六进制。只用已认证标识和已验证 UUID 生成路径。禁止按业务名称拼路径或从文件读取任意路径。
-2. 整项同步只读当前需求的 `manifest.json`，单任务直接到第 4 步。清单含 schema=1、scope、projectId、requirementId、current 和 requirement、resources、tasks 各自的数据与摘要。统一用 UTF-8 紧凑 JSON 数组计算 SHA-256，模块输入为 `[scope,projectId,requirementId,模块名,对应版本或集合指纹,数据]`。校验格式、归属、版本和摘要后才填对应 known。文件损坏或范围不符则丢弃，单个模块失效只省略该项。需求模块的摘要还须在数组末尾附加 contentChangeRevision 参与计算，仅需求和目录均有效时传此修订，差异比较仍用已采用修订。规则版本只取自[有效正文](api/get-project-coding-rules.md#缓存与响应)。在线授权前只在工具侧校验，不输出或使用缓存正文。
+1. 只有已授权开发且已确定目标仓库时才使用磁盘。沿用[本地认证](local-auth.md)的忽略要求，确认目录未跟踪、已忽略、无链接跳转且限本人访问。其余情况只用内存。路径为 `.specflow/temp/cache/<scope>/<projectId>/<requirementId>/`。scope 是规范化 origin、tenantId、userId、personalTokenId 组成的[固定数组摘要](cache-digest.md)。只用已认证标识和已验证 UUID 生成路径。禁止按业务名称拼路径或从文件读取任意路径。
+2. 整项同步只读当前需求的 `manifest.json`，单任务直接到第 4 步。清单含 schema=2、scope、projectId、requirementId、current 和 requirement、resources、tasks 各自的 `{payloadJson, sha256}`，payloadJson 为字符串。三项摘要使用同一清单 current 中的版本和指纹。按[摘要模板](cache-digest.md)校验原文后解析。校验格式、归属、版本和摘要后才填对应 known。文件损坏或范围不符则丢弃，单个模块失效只省略该项。仅需求和目录均有效时才发送 known.contentChangeRevision。若仅需求有效，仍用 current.contentChangeRevision 校验需求摘要，发送 known.requirementVersion，省略 known.treeVersion 和 known.contentChangeRevision。差异比较仍用已采用修订。规则版本只取自[有效正文](api/get-project-coding-rules.md#缓存与响应)。在线授权前只在工具侧校验，不输出或使用缓存正文。
 3. 按接口将同步结果与请求发出时的副本合并，采用和写入前执行下方[并发检查](#并发与发布)。只保存已核实的业务字段，不保存原始响应、凭据、权限结论、写请求或验证证据。缺少完整集合时禁止用详情、单条回执或分页结果改写清单。
-4. 只对采用的当前 PRD 读取 `prd/<resourceId>.json`。用上述算法校验 `[scope,projectId,requirementId,resourceId,attachmentId,contentRevision,原文件sha256,Markdown]`，与最新授权目录中的 prd 文件节点核对。目录已移除该节点时停止使用并核对影响。节点仍在但副本缺失，或范围、附件、修订、摘要不符，只补读该文件的[实际正文](api/read-resource-text.md)，核对返回 ID、修订和格式。原文件哈希与解码后的文本摘要分开。更名、排序和无关节点变化不重取相同正文。目录更新时淘汰移除或替换的旧副本，历史快照及交互稿不混用此缓存。
+4. 只对采用的当前 PRD 读取 `prd/<resourceId>.json`。按[摘要模板](cache-digest.md)校验 schema=2 的元数据与 Markdown 原文，与最新授权目录中的 prd 文件节点核对。目录已移除该节点时停止使用并核对影响。节点仍在但副本缺失，或范围、附件、修订、摘要不符，只补读该文件的[实际正文](api/read-resource-text.md)，核对返回 ID、修订和格式。原文件哈希与解码后的文本摘要分开。更名、排序和无关节点变化不重取相同正文。目录更新时淘汰移除或替换的旧副本，历史快照及交互稿不混用此缓存。
 
 ## 并发与发布
 

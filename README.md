@@ -112,7 +112,7 @@ $specflow 填报工时 DEMO-T-23 完成导入异常处理 1.5小时
 
    一键安装使用 Node.js 22.20 或更高版本。也可以[下载完整 Skill 包](web/public/skills/specflow.zip)，将包内唯一的 `specflow/` 目录完整复制到宿主的 Skills 目录。[安装方式与宿主目录](web/docs/developer-access.md#安装-specflow)
 
-2. **创建个人组织授权 Token。** 由组织 Owner 或 Admin 开启「允许 SpecFlow 接入」。在接入页创建 PAT，点击「复制配置」取得包含 `origin` 和 `token` 的完整 JSON。远程实例使用 HTTPS，本机回环地址可以使用 HTTP。
+2. **创建个人组织授权 Token。** 由组织 Owner 或 Admin 开启「允许 SpecFlow 接入」。在接入页创建 PAT，点击「复制配置」取得包含 `origin` 和 `token` 的完整 JSON。平台支持 HTTP 和 HTTPS。HTTP 明文传输凭据，建议优先使用 HTTPS。
 3. **在助手中调用 `$specflow 初始化`。** 用隐藏输入提供完整配置，或按接入文档在目标仓库本地保存配置文件。初始化准备被 Git 忽略的 `.specflow/config.json` 和 `.specflow/project-map.md`。项目地图记录模块入口和验证命令，供后续执行按需定位。
 4. **调用 `$specflow 登录`。** 助手用配置兑换短期会话，成功后可核对登录用户和组织。之后从网页复制业务指令即可继续。网页复制的业务引用只携带对象定位，授权配置通过宿主私有输入或本地文件提供。[认证、会话与恢复](web/docs/developer-access.md#初始化与登录)
 
@@ -135,7 +135,7 @@ Skill 安装在编码助手的 Skills 目录中。`.specflow/` 位于**目标代
 
 1. **初始化和登录** 初始化在本地准备配置和项目地图。登录时核对本人和组织，短期访问令牌由宿主保管。普通查询、纯拆解和独立审查不写开发缓存。
 2. **开发和复用** 从 Skill 2.3.0 起，整项开发在同一核对节点用[一次同步](web/public/skills/specflow/references/api/sync-requirement.md)核对需求、资料目录、任务摘要和项目引导词。变化的模块整体替换，删除和清空也生效。PRD 按需读取，只有文件身份、修订和本地摘要均匹配才复用。单任务直接用任务详情里的目录核对 PRD。
-3. **恢复和更新** 缓存按平台、组织、用户、授权凭据和项目隔离。恢复时先核对未决写入，再在线验证当前来源。开发中距上次有效核对满 10 分钟，在下一个操作节点检查需求变更，验证前满 5 分钟也检查。已采用资料时同时核对目录和文件修订。已有等效回读就复用，无后台轮询。失权或无法核实最新数据时，暂停依赖该数据的操作。
+3. **恢复和更新** 缓存按平台、组织、用户、授权凭据和项目隔离。恢复时先核对未决写入，再在线验证当前来源。2.4.0 按[保存的原文](web/public/skills/specflow/references/cache-digest.md)校验本地摘要，旧格式首次使用时按需重建。开始、恢复、验证前、完成前及收尾核对需求，长时间开发满 10 分钟在下一个操作节点补查。已采用资料时同时核对目录和文件修订。已有等效回读就复用，无后台轮询。失权或无法核实最新数据时，暂停依赖该数据的操作。
 4. **退出和清理** `$specflow logout` 移除本地 token，清理短期会话和当前身份可识别的开发缓存，保留草稿和未决记录。远端撤销需在网页操作。手动清缓存请在没有执行中的任务时只清理 `temp/cache/` 和 `temp/coding-rules/`，下次在线重建。**不要直接清空整个 `temp/`**，以免丢失[工时恢复记录](web/public/skills/specflow/references/dailyrpt.md)。
 
 具体规则见[本地认证](web/public/skills/specflow/references/local-auth.md)、[缓存读写](web/public/skills/specflow/references/cache.md)和[中断后继续](web/public/skills/specflow/references/interaction.md#中断后继续)。

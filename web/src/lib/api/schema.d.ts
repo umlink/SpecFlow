@@ -1,4 +1,4 @@
-// Generated from web/openapi.json; SHA-256: 2b06f8442fd2b3b23fa425197a386cd5714bab069e31d145d9fe6faea7090aab
+// Generated from web/openapi.json; SHA-256: 112a2d6818f410c020cca342207ab987ddecbc3ebb4adf9bb2eb524eaa687d43
 export interface paths {
     "/api/health/ready": {
         parameters: {
@@ -28671,6 +28671,7 @@ export interface operations {
                             tenantId: string;
                             /** Format: uuid */
                             personalTokenId: string;
+                            capabilities: string[];
                         };
                         message: string;
                         /** @enum {boolean} */
@@ -31467,6 +31468,11 @@ export interface operations {
                     /** Format: uuid */
                     taskId: string;
                     includeRelatedTasks?: boolean;
+                    execution?: {
+                        includePlan?: boolean;
+                        includeCodingRules?: boolean;
+                        knownRequirementHash?: string;
+                    };
                 };
             };
         };
@@ -31526,6 +31532,23 @@ export interface operations {
                                 descriptionMd: string | null;
                                 blockedReason: string | null;
                             };
+                            plan?: {
+                                /** @enum {string} */
+                                status: "missing" | "ready" | "stale";
+                                revision: number;
+                                updatedAt: string | null;
+                                updatedBy: string | null;
+                                /** Format: uuid */
+                                taskId: string;
+                                taskVersion: number;
+                                contextHash: string;
+                                bodyMd: string | null;
+                            };
+                            codingRules?: {
+                                version: number;
+                                contentMd: string | null;
+                            };
+                            requirementHash?: string;
                             requirement: {
                                 requirement: {
                                     /** Format: uuid */
@@ -31887,7 +31910,7 @@ export interface operations {
                     /** Format: uuid */
                     requirementId?: string;
                     /** @enum {string} */
-                    status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
+                    status?: "todo" | "in_progress" | "blocked" | "done" | "cancelled" | "all" | "unfinished";
                     /** @default 20 */
                     limit?: number;
                     cursor?: string;

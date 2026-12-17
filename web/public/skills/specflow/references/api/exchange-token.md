@@ -37,6 +37,7 @@ JSON body 为 `{}`，不添加组织或其他参数。
 - `userId` string (uuid)
 - `tenantId` string (uuid)
 - `personalTokenId` string (uuid)
+- `capabilities` string[]，仅在工具侧随本次会话保留，续期整体替换。requirementSync 用于需求同步，taskContextSync 用于任务合并读取，taskStatusScopes 用于本人任务状态范围。忽略未知名称。旧服务未返回此字段时能力未知，不根据 Skill 发布版本猜测。
 
 响应 accessToken、tokenType、expiresIn、expiresAt、userId、tenantId、personalTokenId。Token 留在工具侧，模型只读取脱敏身份/期限。接着调用 get-context。未知响应不视为已登录；最多一次重新兑换，保留已有未决业务请求。
 

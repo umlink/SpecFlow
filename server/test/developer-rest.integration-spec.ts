@@ -15,6 +15,7 @@ import {
   sessionResponse,
   requirementContextResponse,
   taskContextResponse,
+  myTasksResponse,
   availableIterationsResponse,
 } from '../src/modules/developer-access/developer-rest.dto.js';
 
@@ -305,6 +306,9 @@ describe('SpecFlow dedicated developer REST', () => {
     expect(issued.expiresIn).toBeGreaterThan(880);
     expect(issued.expiresIn).toBeLessThanOrEqual(900);
     expect(issued.personalTokenId).toBe(patId);
+    expect(issued.capabilities).toEqual(
+      expect.arrayContaining(['requirementSync', 'taskContextSync', 'taskStatusScopes']),
+    );
     expect((await post('context')).headers['cache-control']).toContain('no-store');
     expect((await post('context', {}, pat)).statusCode).toBe(401);
     expect((await post('token', { tenantId: other.tenantId }, pat)).statusCode).toBe(400);
@@ -389,6 +393,66 @@ describe('SpecFlow dedicated developer REST', () => {
     });
     await f.db.tenants.update({ where: { id: f.tenantId }, data: { status: 'disabled' } });
     expect((await post('context')).statusCode).toBe(403);
+  });
+  it('keeps recommendations, explicit scopes and page cursors separate for my tasks', async () => {
+    const base = {
+      tenantId: f.tenantId,
+      projectId: f.projectId,
+      priority: 'P2' as const,
+      createdBy: f.leader.userId,
+    };
+    const requirementId = newId();
+    await f.db.requirements.create({
+      data: { ...base, id: requirementId, code: fixtureCode('R'), title: 'Draft', status: 'draft' },
+    });
+    const statuses = ['todo', 'in_progress', 'blocked', 'done', 'cancelled'] as const;
+    const rows = statuses.map((status) => ({
+      ...base,
+      requirementId,
+      id: newId(),
+      code: fixtureCode('T'),
+      title: status,
+      status,
+      assigneeId: f.member.userId,
+    }));
+    await f.db.tasks.createMany({
+      data: [
+        ...rows,
+        {
+          ...base,
+          requirementId,
+          id: newId(),
+          code: fixtureCode('T'),
+          title: 'Other',
+          status: 'todo',
+          assigneeId: f.leader.userId,
+        },
+      ],
+    });
+    const filters = { projectId: f.projectId, requirementId };
+    const query = async (options: object) => {
+      const response = await post('tasks/query', { ...filters, ...options });
+      expect(response.statusCode, response.body).toBe(200);
+      return myTasksResponse.parse(response.json<unknown>());
+    };
+    expect((await query({})).items.map((t) => t.status).sort()).toEqual(['blocked', 'in_progress']);
+    expect((await query({ status: 'unfinished' })).items.map((t) => t.status).sort()).toEqual([
+      'blocked',
+      'in_progress',
+      'todo',
+    ]);
+    const first = await query({ status: 'all', limit: 3 });
+    expect(first.total).toBe(5);
+    const cursor = first.pageInfo.nextCursor;
+    expect(cursor).toBeTruthy();
+    const second = await query({ status: 'all', limit: 3, cursor });
+    expect([...first.items, ...second.items].map((t) => t.id).sort()).toEqual(
+      rows.map((t) => t.id).sort(),
+    );
+    expect(
+      (await post('tasks/query', { ...filters, status: 'unfinished', limit: 3, cursor }))
+        .statusCode,
+    ).toBe(400);
   });
   it('keeps cancelled parent tasks readable and replays plans without accepting revisions', async () => {
     const projectId = f.projectId;
@@ -514,6 +578,47 @@ describe('SpecFlow dedicated developer REST', () => {
     expect(context.availableActions).toEqual(['update_my_task_state']);
     expect(context.requirement?.relatedTasksIncluded).toBe(false);
     expect(context.requirement?.tasks).toBeNull();
+    expect(context).not.toHaveProperty('plan');
+    expect(context).not.toHaveProperty('requirementHash');
+    const target = { projectId: f.projectId, taskId: id };
+    const readExecution = async (execution: object) => {
+      const response = await post('tasks/context', { ...target, execution });
+      expect(response.statusCode, response.body).toBe(200);
+      return z.object({ data: taskContextResponse }).parse(rawJson<unknown>(response)).data;
+    };
+    const initial = await readExecution({ includePlan: true, includeCodingRules: true });
+    expect(initial.requirement).toEqual(context.requirement);
+    expect(initial.plan).toMatchObject({
+      taskId: id,
+      taskVersion: context.task.version,
+      status: 'missing',
+    });
+    expect(initial.codingRules).toEqual(
+      (await post('projects/coding-rules/query', { projectId: f.projectId })).json<unknown>(),
+    );
+    expect(initial.requirementHash).toMatch(/^[a-f0-9]{64}$/);
+    const known = { knownRequirementHash: initial.requirementHash };
+    const hit = await readExecution(known);
+    expect(hit.requirementHash).toBe(initial.requirementHash);
+    expect(hit.requirement).toBeNull();
+    expect(hit.task.requirementId).toBe(input.requirementId);
+    expect(hit).not.toHaveProperty('codingRules');
+    expect(hit).not.toHaveProperty('plan');
+    expect(
+      (await post('tasks/context', { ...target, execution: { knownRequirementHash: 'invalid' } }))
+        .statusCode,
+    ).toBe(400);
+    const unfinished = {
+      projectId: f.projectId,
+      requirementId: input.requirementId,
+      status: 'unfinished',
+    };
+    const listIds = async (scope: object) => {
+      const response = await post('tasks/query', scope);
+      expect(response.statusCode).toBe(200);
+      return response.json<{ items: { id: string }[] }>().items.map((item) => item.id);
+    };
+    expect(await listIds(unfinished)).toEqual([id]);
     const openQuestion = {
       id: newId(),
       question: '需要确认验收范围',
@@ -529,6 +634,11 @@ describe('SpecFlow dedicated developer REST', () => {
       where: { id: input.requirementId },
       data: { clarifications: [openQuestion] },
     });
+    const changed = await readExecution(known);
+    expect(changed.requirementHash).not.toBe(initial.requirementHash);
+    expect(changed.requirement?.requirement.clarifications).toContainEqual(
+      expect.objectContaining({ id: openQuestion.id }),
+    );
     const myTasks = await post('tasks/query', { projectId: f.projectId });
     expect(
       myTasks
@@ -562,6 +672,9 @@ describe('SpecFlow dedicated developer REST', () => {
       to: 'in_progress',
     };
     expect((await post('tasks/state', state)).statusCode).toBe(200);
+    const active = await readExecution({ ...known, includePlan: true });
+    expect(active.plan).toMatchObject({ status: 'ready', taskVersion: active.task.version });
+    expect(active.availableActions).toContain('complete_my_task');
     const started = await post('tasks/context', { projectId: f.projectId, taskId: id });
     expect(
       z.object({ data: taskContextResponse }).parse(rawJson<unknown>(started)).data
@@ -600,6 +713,11 @@ describe('SpecFlow dedicated developer REST', () => {
       (await f.db.requirements.findUniqueOrThrow({ where: { id: requirement.id } })).status,
     ).toBe('confirmed');
     expect((await post('projects/query')).statusCode).toBe(200);
+    expect(await listIds(unfinished)).toEqual([]);
+    expect(await listIds({ ...unfinished, status: 'all' })).toEqual([id]);
+    expect(await listIds({ projectId: f.projectId, requirementId: input.requirementId })).toEqual(
+      [],
+    );
     const lookup = { projectId: f.projectId, code: context.task.code };
     for (const [filter, expected] of [
       [lookup, [id]],
@@ -623,6 +741,7 @@ describe('SpecFlow dedicated developer REST', () => {
       (await post('tasks/context', { projectId: other.projectId, taskId: id })).statusCode,
     ).toBe(404);
     await f.db.projects.update({ where: { id: f.projectId }, data: { status: 'archived' } });
+    expect((await readExecution(known)).readOnly).toBe(true);
     expect((await post('requirements/tasks', input)).statusCode).toBe(409);
     expect((await post('tasks/context', { projectId: f.projectId, taskId: id })).statusCode).toBe(
       200,
@@ -634,5 +753,10 @@ describe('SpecFlow dedicated developer REST', () => {
     expect((await post('tasks/context', { projectId: f.projectId, taskId: id })).statusCode).toBe(
       404,
     );
+    expect(
+      (await post('tasks/context', { ...target, execution: { ...known, includePlan: true } }))
+        .statusCode,
+    ).toBe(404);
+    expect((await post('tasks/query', { ...unfinished, status: 'all' })).statusCode).toBe(404);
   });
 });

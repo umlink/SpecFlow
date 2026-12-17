@@ -29,7 +29,7 @@ import { ApiError, retryReadFailure } from '@/lib/api/client';
 import { useSession } from '@/lib/auth/session';
 import { UnsavedNavigation } from '@/hooks/use-unsaved-navigation';
 import { DeveloperClientSetup } from './developer-client-setup';
-import { specflowConfigJson } from './specflow-setup';
+import { isSpecflowOrigin, specflowConfigJson } from './specflow-setup';
 import {
   createDeveloperToken,
   listDeveloperTokens,
@@ -42,6 +42,17 @@ export function DeveloperAccessPage() {
   const { tenantId = '' } = useParams();
   const session = useSession();
   const tenant = session.tenants.find((item) => item.id === tenantId);
+  if (!isSpecflowOrigin(window.location.origin)) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className={detailTitleClassName}>SpecFlow Skill 接入</h1>
+        <Alert>
+          <AlertTitle>平台地址无效</AlertTitle>
+          <AlertDescription>请使用 HTTP 或 HTTPS 地址打开平台。</AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
   return (
     <DeveloperAccessContent
       key={tenantId}

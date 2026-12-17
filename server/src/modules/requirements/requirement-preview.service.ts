@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import { BusinessError } from '../../common/errors/business-error.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
@@ -89,48 +90,71 @@ export class RequirementPreviewService {
       throw new BusinessError(403, 'PREVIEW_TICKET_INVALID');
     return { location: null, html: text.markdown };
   }
+  private async authorizeAsset(tx: Prisma.TransactionClient, tokenHash: string) {
+    const row = await tx.requirementPreviewTickets.findUnique({
+      where: { previewTokenHash: tokenHash },
+    });
+    if (!row || !row.consumedAt || row.expiresAt <= new Date())
+      throw new BusinessError(403, 'PREVIEW_TICKET_INVALID');
+    const actor: Actor = {
+      userId: row.actorId,
+      sessionId: row.sessionId,
+      tokenVersion: row.tokenVersion,
+      tenantId: row.tenantId,
+      platformRole: 'none',
+    };
+    const scope = {
+      tenantId: row.tenantId,
+      projectId: row.projectId,
+      requirementId: row.requirementId,
+    };
+    const parent = await this.resources.parent(tx, actor, scope);
+    const node = await this.resources.node(tx, scope, row.resourceId);
+    if (node.contentRevision !== row.contentRevision || !node.attachmentId)
+      throw new BusinessError(403, 'PREVIEW_TICKET_INVALID');
+    return {
+      actor,
+      scope,
+      attachmentId: node.attachmentId,
+      context: parent.context,
+    };
+  }
   async asset(session: string, path: string, signal: AbortSignal) {
     const tokenHash = createHash('sha256').update(session).digest('hex');
-    const authorize = () =>
-      this.db.$transaction(async (tx) => {
-        const row = await tx.requirementPreviewTickets.findUnique({
-          where: { previewTokenHash: tokenHash },
-        });
-        if (!row || !row.consumedAt || row.expiresAt <= new Date())
-          throw new BusinessError(403, 'PREVIEW_TICKET_INVALID');
-        const actor: Actor = {
-          userId: row.actorId,
-          sessionId: row.sessionId,
-          tokenVersion: row.tokenVersion,
-          tenantId: row.tenantId,
-          platformRole: 'none',
-        };
-        const scope = {
-          tenantId: row.tenantId,
-          projectId: row.projectId,
-          requirementId: row.requirementId,
-        };
-        await this.resources.parent(tx, actor, scope);
-        const node = await this.resources.node(tx, scope, row.resourceId);
-        if (node.contentRevision !== row.contentRevision || !node.attachmentId)
-          throw new BusinessError(403, 'PREVIEW_TICKET_INVALID');
-        return { actor, scope, attachmentId: node.attachmentId };
-      });
-    const { actor, scope, attachmentId } = await authorize();
-    const file = await this.attachments.prototypeAsset(
-      actor,
-      scope.tenantId,
-      scope.projectId,
-      attachmentId,
-      path,
+    const target = await this.db.$transaction(async (tx) => {
+      const authorized = await this.authorizeAsset(tx, tokenHash);
+      const file = await this.attachments.prototypeAssetTarget(
+        tx,
+        authorized.actor,
+        authorized.scope.tenantId,
+        authorized.scope.projectId,
+        authorized.attachmentId,
+        path,
+        false,
+        authorized.context,
+      );
+      return { ...authorized, file };
+    });
+    const stream = await this.attachments.prototypeStream(
+      target.scope.tenantId,
+      target.file,
       signal,
     );
     try {
-      await authorize();
+      await this.db.$transaction(async (tx) => {
+        await this.attachments.readableInTransaction(
+          tx,
+          target.actor,
+          target.scope.tenantId,
+          target.scope.projectId,
+          target.attachmentId,
+        );
+        await this.authorizeAsset(tx, tokenHash);
+      });
     } catch (error) {
-      file.stream.destroy();
+      stream.destroy();
       throw error;
     }
-    return file;
+    return { stream, ...target.file };
   }
 }

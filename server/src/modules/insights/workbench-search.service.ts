@@ -108,10 +108,19 @@ const defectDto = (row: z.infer<typeof defectRow>) => ({
 const taskSelect = Prisma.sql`t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.priority,t.due_date AS dueDate,t.updated_at AS updatedAt`;
 @Injectable()
 export class WorkbenchSearchService {
+  private ngramTokenSize: number | undefined;
   constructor(
     private readonly db: PrismaService,
     private readonly access: AccessService,
   ) {}
+  private async tokenSize(tx: Prisma.TransactionClient) {
+    if (this.ngramTokenSize !== undefined) return this.ngramTokenSize;
+    const size =
+      z.array(z.object({ size: n })).parse(await tx.$queryRaw`SELECT @@ngram_token_size AS size`)[0]
+        ?.size ?? 2;
+    this.ngramTokenSize = size;
+    return size;
+  }
   private currentProjects(actor: Actor, tid: string, activeOnly: boolean): Prisma.Sql {
     return Prisma.sql`p.tenant_id=${tid} ${activeOnly ? Prisma.sql`AND p.status='active'` : Prisma.empty} AND EXISTS(SELECT 1 FROM project_members pm WHERE pm.tenant_id=${tid} AND pm.project_id=p.id AND pm.user_id=${actor.userId} AND pm.status='active')`;
   }
@@ -492,7 +501,7 @@ export class WorkbenchSearchService {
       };
     });
   }
-  private fullTextSearchSql(
+  private fullTextMatchesSql(
     actor: Actor,
     tid: string,
     input: SearchQuery,
@@ -508,26 +517,47 @@ export class WorkbenchSearchService {
     const branches: Prisma.Sql[] = [];
     if (!input.type || input.type === 'task')
       branches.push(
-        Prisma.sql`SELECT t.id,t.code,'task' AS type,t.project_id AS projectId,p.name AS projectName,t.title,t.status,LEFT(COALESCE(t.description_md,''),600) AS excerpt,t.updated_at AS updatedAt,'task' AS documentType,t.id AS documentId FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${taskMatch}`,
+        Prisma.sql`SELECT t.id,'task' AS type,t.project_id AS projectId,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${taskMatch}`,
       );
     if (!input.type || input.type === 'requirement')
       branches.push(
-        Prisma.sql`SELECT r.id,r.code,'requirement' AS type,r.project_id AS projectId,p.name AS projectName,r.title,r.status,LEFT(COALESCE(r.description_md,''),600) AS excerpt,r.updated_at AS updatedAt,'requirement' AS documentType,r.id AS documentId FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${requirementMatch}`,
+        Prisma.sql`SELECT r.id,'requirement' AS type,r.project_id AS projectId,r.updated_at AS updatedAt FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${requirementMatch}`,
       );
     if (!input.type || input.type === 'comment')
       branches.push(
-        Prisma.sql`SELECT c.id,COALESCE(t.code,r.code) AS code,'comment' AS type,c.project_id AS projectId,p.name AS projectName,COALESCE(t.title,r.title) AS title,COALESCE(t.status,r.status) AS status,LEFT(c.body_md,600) AS excerpt,c.updated_at AS updatedAt,c.document_type AS documentType,c.document_id AS documentId FROM comments c INNER JOIN projects p ON p.id=c.project_id LEFT JOIN tasks t ON c.document_type='task' AND t.id=c.document_id AND t.tenant_id=${tid} AND t.project_id=c.project_id LEFT JOIN requirements r ON c.document_type='requirement' AND r.id=c.document_id AND r.tenant_id=${tid} AND r.project_id=c.project_id WHERE c.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND c.deleted_at IS NULL AND (t.id IS NOT NULL OR r.id IS NOT NULL) AND ${exactCode ? Prisma.sql`FALSE` : commentMatch}`,
+        Prisma.sql`SELECT c.id,'comment' AS type,c.project_id AS projectId,c.updated_at AS updatedAt FROM comments c INNER JOIN projects p ON p.id=c.project_id LEFT JOIN tasks t ON c.document_type='task' AND t.id=c.document_id AND t.tenant_id=${tid} AND t.project_id=c.project_id LEFT JOIN requirements r ON c.document_type='requirement' AND r.id=c.document_id AND r.tenant_id=${tid} AND r.project_id=c.project_id WHERE c.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND c.deleted_at IS NULL AND (t.id IS NOT NULL OR r.id IS NOT NULL) AND ${exactCode ? Prisma.sql`FALSE` : commentMatch}`,
       );
     return Prisma.join(branches, ' UNION ALL ');
+  }
+  private fullTextSearchSql(
+    actor: Actor,
+    tid: string,
+    input: SearchQuery,
+    exactCode: boolean,
+    cursor: SearchPosition | null,
+    includeTotal: boolean,
+  ): Prisma.Sql {
+    const matches = this.fullTextMatchesSql(actor, tid, input, exactCode);
+    const position = cursor
+      ? Prisma.sql`WHERE updatedAt<${cursor.at} OR(updatedAt=${cursor.at} AND id<${cursor.id}) OR(updatedAt=${cursor.at} AND id=${cursor.id} AND type>${cursor.type})`
+      : Prisma.empty;
+    const totals = includeTotal
+      ? Prisma.sql`search_total AS(SELECT /*+ NO_MERGE(search_matches) */ COUNT(*) AS total FROM search_matches),`
+      : Prisma.empty;
+    const payload = includeTotal
+      ? Prisma.sql`total.total,payload.* FROM search_total total LEFT JOIN search_payload payload ON TRUE`
+      : Prisma.sql`0 AS total,payload.* FROM search_payload payload`;
+    return Prisma.sql`WITH search_matches AS(${matches}),${totals}search_page AS(SELECT /*+ NO_MERGE(search_matches) */ id,type,projectId,updatedAt FROM search_matches ${position} ORDER BY updatedAt DESC,id DESC,type LIMIT ${input.limit + 1}),search_payload AS(
+    SELECT page.id,t.code,page.type,page.projectId,p.name AS projectName,t.title,t.status,LEFT(COALESCE(t.description_md,''),600) AS excerpt,page.updatedAt,'task' AS documentType,t.id AS documentId FROM search_page page INNER JOIN tasks t ON page.type='task' AND t.id=page.id AND t.tenant_id=${tid} AND t.project_id=page.projectId INNER JOIN projects p ON p.id=page.projectId AND p.tenant_id=${tid}
+    UNION ALL SELECT page.id,r.code,page.type,page.projectId,p.name,r.title,r.status,LEFT(COALESCE(r.description_md,''),600),page.updatedAt,'requirement',r.id FROM search_page page INNER JOIN requirements r ON page.type='requirement' AND r.id=page.id AND r.tenant_id=${tid} AND r.project_id=page.projectId INNER JOIN projects p ON p.id=page.projectId AND p.tenant_id=${tid}
+    UNION ALL SELECT page.id,COALESCE(t.code,r.code),page.type,page.projectId,p.name,COALESCE(t.title,r.title),COALESCE(t.status,r.status),LEFT(c.body_md,600),page.updatedAt,c.document_type,c.document_id FROM search_page page INNER JOIN comments c ON page.type='comment' AND c.id=page.id AND c.tenant_id=${tid} AND c.project_id=page.projectId INNER JOIN projects p ON p.id=page.projectId AND p.tenant_id=${tid} LEFT JOIN tasks t ON c.document_type='task' AND t.id=c.document_id AND t.tenant_id=${tid} AND t.project_id=c.project_id LEFT JOIN requirements r ON c.document_type='requirement' AND r.id=c.document_id AND r.tenant_id=${tid} AND r.project_id=c.project_id
+  ) SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${payload} ORDER BY payload.updatedAt DESC,payload.id DESC,payload.type`;
   }
   async search(actor: Actor, tid: string, input: SearchQuery, includeTotal = true) {
     return runHeavyQuery(tid, () =>
       this.db.$transaction(async (tx) => {
         await this.access.tenant(actor, tid, { tx, protect: false });
-        const tokenSize =
-          z
-            .array(z.object({ size: n }))
-            .parse(await tx.$queryRaw`SELECT @@ngram_token_size AS size`)[0]?.size ?? 2;
+        const tokenSize = await this.tokenSize(tx);
         const exactCode = businessCodeSchema.safeParse(input.q).success;
         const fulltext = Array.from(input.q.matchAll(/[\p{L}\p{N}]+/gu)).some(
           (match) => Array.from(match[0]).length >= tokenSize,
@@ -562,19 +592,15 @@ export class WorkbenchSearchService {
         let rows: z.infer<typeof searchRow>[];
         let total: number;
         if (fulltext || exactCode) {
-          const source = this.fullTextSearchSql(actor, tid, input, exactCode);
-          rows = z
-            .array(searchRow)
+          const records = z
+            .array(z.object({ total: n, id: z.string().nullable() }).passthrough())
             .parse(
-              await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (${source}) source ${cursor ? Prisma.sql`WHERE updatedAt<${cursor.at} OR(updatedAt=${cursor.at} AND id<${cursor.id}) OR(updatedAt=${cursor.at} AND id=${cursor.id} AND type>${cursor.type})` : Prisma.empty} ORDER BY updatedAt DESC,id DESC,type LIMIT ${input.limit + 1}`,
+              await tx.$queryRaw(
+                this.fullTextSearchSql(actor, tid, input, exactCode, cursor, includeTotal),
+              ),
             );
-          total = includeTotal
-            ? (z
-                .array(z.object({ n }))
-                .parse(
-                  await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM (${source}) source`,
-                )[0]?.n ?? 0)
-            : 0;
+          total = records[0]?.total ?? 0;
+          rows = records.filter((row) => row.id !== null).map((row) => searchRow.parse(row));
         } else {
           const records = z
             .array(z.object({ total: n, id: z.string().nullable() }).passthrough())

@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { isUtf8 } from 'node:buffer';
-import { crc32, gunzip } from 'node:zlib';
-import { readFile, writeFile } from 'node:fs/promises';
+import { crc32, createGunzip } from 'node:zlib';
+import { createReadStream } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { Transform, pipeline } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
-import { promisify } from 'node:util';
 import { ArchiveSession, EncryptedArchiveError } from 'streamarchive';
 import { openPromise, type Entry } from 'yauzl';
 import { z } from 'zod';
@@ -154,37 +155,72 @@ async function readMember(archive: ArchiveSession, size: number) {
   return data.subarray(0, offset);
 }
 
+function gzipArchiveStream(path: string, signal: AbortSignal) {
+  const pending: Buffer[] = [];
+  let pendingBytes = 0,
+    magic: 'pending' | 'valid' | 'invalid' = 'pending',
+    total = 0;
+  const limiter = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      total += chunk.length;
+      if (total > PROTOTYPE_EXPANDED_BYTES + 1024 * 1024)
+        return callback(
+          new BusinessError(413, 'FILE_TOO_LARGE', '解压后文件合计不能超过 20 MiB。'),
+        );
+      if (magic === 'pending') {
+        pending.push(chunk);
+        pendingBytes += chunk.length;
+        if (pendingBytes < 262) return callback();
+        const first = Buffer.concat(pending, pendingBytes);
+        pending.length = 0;
+        magic = first.toString('ascii', 257, 262) === 'ustar' ? 'valid' : 'invalid';
+        if (magic === 'valid') return callback(null, first);
+        // Keep draining only to preserve the gzip-layer size limit before rejecting.
+        return callback();
+      }
+      if (magic === 'valid') return callback(null, chunk);
+      return callback();
+    },
+    flush(callback) {
+      if (magic !== 'valid')
+        return callback(
+          new BusinessError(400, 'INVALID_FILE_TYPE', '请上传 tar.gz 或 tgz 格式的静态包。'),
+        );
+      callback();
+    },
+  });
+  // Bound the gzip layer including tar headers and padding while streaming it into libarchive.
+  pipeline(createReadStream(path, { signal }), createGunzip(), limiter, () => undefined);
+  return limiter;
+}
+
 async function* archiveEntries(path: string, mime: string, signal: AbortSignal) {
   if (mime === 'application/zip') return yield* zipEntries(path);
-  let bytes = await readFile(path);
-  if (mime === 'application/gzip') {
-    // Bound the gzip layer including tar headers and padding before reading members.
-    bytes = await promisify(gunzip)(bytes, {
-      maxOutputLength: PROTOTYPE_EXPANDED_BYTES + 1024 * 1024,
-    });
-    if (bytes.toString('ascii', 257, 262) !== 'ustar')
-      invalid('请上传 tar.gz 或 tgz 格式的静态包。');
-  }
-  const archive = await ArchiveSession.open(bytes, { signal });
+  const stream = mime === 'application/gzip' ? gzipArchiveStream(path, signal) : null;
   try {
-    for (let entry = await archive.nextEntry(); entry; entry = await archive.nextEntry()) {
-      if (entry.isEncrypted) encrypted();
-      if (
-        (!entry.isDirectory && !entry.isFile) ||
-        entry.isSymlink ||
-        entry.hardlinkTarget !== undefined
-      )
-        invalid('压缩包不支持链接或特殊文件。');
-      const size = entry.size ?? (entry.isDirectory ? 0 : -1);
-      yield {
-        name: entry.path.replaceAll('\\', '/'),
-        directory: entry.isDirectory,
-        size,
-        read: () => readMember(archive, size),
-      };
+    const archive = await ArchiveSession.open(stream ?? path, { signal });
+    try {
+      for (let entry = await archive.nextEntry(); entry; entry = await archive.nextEntry()) {
+        if (entry.isEncrypted) encrypted();
+        if (
+          (!entry.isDirectory && !entry.isFile) ||
+          entry.isSymlink ||
+          entry.hardlinkTarget !== undefined
+        )
+          invalid('压缩包不支持链接或特殊文件。');
+        const size = entry.size ?? (entry.isDirectory ? 0 : -1);
+        yield {
+          name: entry.path.replaceAll('\\', '/'),
+          directory: entry.isDirectory,
+          size,
+          read: () => readMember(archive, size),
+        };
+      }
+    } finally {
+      await archive.close();
     }
   } finally {
-    await archive.close();
+    stream?.destroy();
   }
 }
 
@@ -274,6 +310,7 @@ export async function extractPrototypeBundle(
   } catch (error) {
     if (error instanceof BusinessError || signal.aborted) throw error;
     if (error instanceof EncryptedArchiveError) encrypted();
+    if (error instanceof Error && error.cause instanceof BusinessError) throw error.cause;
     if (error instanceof Error && /encrypt|passphrase|password/iu.test(error.message)) encrypted();
     if (error instanceof Error && 'code' in error) {
       if (error.code === 'ERR_BUFFER_TOO_LARGE')

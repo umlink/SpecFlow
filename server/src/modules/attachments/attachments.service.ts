@@ -1,6 +1,7 @@
 import { archiveExtension } from './prototype-format.js';
 import { MAX_FILE_BYTES, RESOURCE_FILE_BYTES } from './attachment-limits.js';
 import { extractPrototypeBundle, prototypeBundleSchema, bundleInfo } from './prototype-bundle.js';
+import type { PrototypeBundle } from './prototype-bundle.js';
 import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
@@ -337,11 +338,14 @@ export class AttachmentsService implements OnModuleInit {
       });
       intentId = id;
       await this.storage.upload(storageKey, path, mime, signal);
+      // Original archive is stored; release its temp file before uploading extracted members.
+      await rm(path, { force: true }).catch(() => undefined);
       for (let offset = 0; offset < bundleFiles.length; offset += BUNDLE_UPLOAD_CONCURRENCY) {
         const results = await Promise.allSettled(
-          bundleFiles
-            .slice(offset, offset + BUNDLE_UPLOAD_CONCURRENCY)
-            .map((file) => this.storage.upload(file.key, file.localPath, file.mimeType, signal)),
+          bundleFiles.slice(offset, offset + BUNDLE_UPLOAD_CONCURRENCY).map(async (file) => {
+            await this.storage.upload(file.key, file.localPath, file.mimeType, signal);
+            await rm(file.localPath, { force: true }).catch(() => undefined);
+          }),
         );
         const failed = results.find((result) => result.status === 'rejected');
         if (failed?.status === 'rejected') throw failed.reason;
@@ -536,6 +540,59 @@ export class AttachmentsService implements OnModuleInit {
     }
   }
 
+  private prototypeFile(row: Attachments, path: string | undefined, htmlOnly: boolean) {
+    if (!row.prototypeBundle) throw new BusinessError(400, 'INVALID_FILE_TYPE');
+    const bundle = prototypeBundleSchema.parse(row.prototypeBundle);
+    const entry = path ?? bundle.defaultEntry;
+    if (!entry) throw new BusinessError(400, 'FIELD_VALIDATION', '请选择压缩包内的 HTML 入口。');
+    const file = bundle.files.find((item) => item.path === entry);
+    if (!file) throw new BusinessError(404, 'NOT_FOUND');
+    if (htmlOnly && file.mimeType !== 'text/html')
+      throw new BusinessError(400, 'INVALID_FILE_TYPE');
+    return file;
+  }
+
+  /** Authorize and resolve one bundle member inside the caller's transaction. */
+  async prototypeAssetTarget(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    path: string | undefined,
+    htmlOnly = false,
+    authorizedScope?: ProjectContext,
+  ) {
+    const row = await this.readableInTransaction(
+      tx,
+      actor,
+      tenantId,
+      projectId,
+      id,
+      authorizedScope,
+    );
+    return this.prototypeFile(row, path, htmlOnly);
+  }
+
+  async prototypeStream(
+    tenantId: string,
+    file: PrototypeBundle['files'][number],
+    signal: AbortSignal,
+  ) {
+    this.available();
+    const release = this.slot('read', tenantId);
+    try {
+      const stream = await this.storage.read(file.key, signal);
+      stream.once('close', release);
+      stream.once('end', release);
+      stream.once('error', release);
+      return stream;
+    } catch (error) {
+      release();
+      throw error;
+    }
+  }
+
   async prototypeAsset(
     actor: Actor,
     tenantId: string,
@@ -546,14 +603,7 @@ export class AttachmentsService implements OnModuleInit {
     htmlOnly = false,
   ) {
     const row = await this.readable(actor, tenantId, projectId, id);
-    if (!row.prototypeBundle) throw new BusinessError(400, 'INVALID_FILE_TYPE');
-    const bundle = prototypeBundleSchema.parse(row.prototypeBundle);
-    const entry = path ?? bundle.defaultEntry;
-    if (!entry) throw new BusinessError(400, 'FIELD_VALIDATION', '请选择压缩包内的 HTML 入口。');
-    const file = bundle.files.find((item) => item.path === entry);
-    if (!file) throw new BusinessError(404, 'NOT_FOUND');
-    if (htmlOnly && file.mimeType !== 'text/html')
-      throw new BusinessError(400, 'INVALID_FILE_TYPE');
+    const file = this.prototypeFile(row, path, htmlOnly);
     this.available();
     const release = this.slot('read', tenantId);
     try {

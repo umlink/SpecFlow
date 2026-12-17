@@ -1,5 +1,9 @@
 import { expect, it } from 'vitest';
-import { bundleInfo } from './prototype-bundle.js';
+import { gzipSync } from 'node:zlib';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { bundleInfo, extractPrototypeBundle } from './prototype-bundle.js';
 
 it.each([
   { paths: ['admin.html', 'index.html'], expected: 'index.html' },
@@ -17,4 +21,22 @@ it.each([
     sha256: '0'.repeat(64),
   }));
   expect(bundleInfo({ version: 1, defaultEntry: null, files })?.defaultEntry).toBe(expected);
+});
+
+it('rejects gzip archives without tar headers and streams an output cap', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'prototype-bundle-test-'));
+  try {
+    const invalid = join(directory, 'invalid');
+    await writeFile(invalid, gzipSync(Buffer.alloc(600, 1)));
+    await expect(
+      extractPrototypeBundle(invalid, directory, AbortSignal.timeout(5000), 'application/gzip'),
+    ).rejects.toMatchObject({ status: 400, response: { code: 'INVALID_FILE_TYPE' } });
+    const oversized = join(directory, 'oversized');
+    await writeFile(oversized, gzipSync(Buffer.alloc(22 * 1024 * 1024)));
+    await expect(
+      extractPrototypeBundle(oversized, directory, AbortSignal.timeout(5000), 'application/gzip'),
+    ).rejects.toMatchObject({ status: 413, response: { code: 'FILE_TOO_LARGE' } });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

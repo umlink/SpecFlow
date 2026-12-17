@@ -709,32 +709,38 @@ export class RequirementChangesService implements OnModuleInit {
       FROM requirement_change_notification_buffers WHERE notify_after<=UTC_TIMESTAMP(3)
       ORDER BY notify_after,requirement_id LIMIT 200`,
     );
-    for (const row of rows) {
-      const key = `requirement_change:${row.requirementId}:${row.lastRevision}`;
-      const failed = await this.db.jobs.findFirst({
-        where: { dedupeKey: key, status: 'failed' },
-        select: { id: true },
-      });
-      if (failed) {
-        await this.db.requirementChangeNotificationBuffers.deleteMany({
-          where: { requirementId: row.requirementId, lastRevision: row.lastRevision },
-        });
-        continue;
-      }
+    if (!rows.length) return;
+    const due = rows.map((row) => ({
+      row,
+      key: `requirement_change:${row.requirementId}:${row.lastRevision}`,
+    }));
+    const failed = new Set(
+      (
+        await this.db.jobs.findMany({
+          where: { dedupeKey: { in: due.map((item) => item.key) }, status: 'failed' },
+          select: { dedupeKey: true },
+        })
+      ).flatMap((job) => (job.dedupeKey ? [job.dedupeKey] : [])),
+    );
+    const failedRows = due.filter((item) => failed.has(item.key)).map((item) => item.row);
+    const queued = due.filter((item) => !failed.has(item.key));
+    if (failedRows.length)
+      await this.db.$executeRaw`DELETE FROM requirement_change_notification_buffers
+        WHERE (requirement_id,last_revision) IN (${Prisma.join(
+          failedRows.map((row) => Prisma.sql`(${row.requirementId},${row.lastRevision})`),
+        )})`;
+    if (queued.length)
       await this.db.jobs.createMany({
         skipDuplicates: true,
-        data: [
-          {
-            id: newId(),
-            type: 'requirement_change_notification',
-            payloadJson: row,
-            status: 'pending',
-            runAt: new Date(),
-            dedupeKey: key,
-          },
-        ],
+        data: queued.map(({ row, key }) => ({
+          id: newId(),
+          type: 'requirement_change_notification',
+          payloadJson: row,
+          status: 'pending',
+          runAt: new Date(),
+          dedupeKey: key,
+        })),
       });
-    }
   }
 
   private async commitNotification(tx: Sql, payload: z.infer<typeof notificationPayloadSchema>) {

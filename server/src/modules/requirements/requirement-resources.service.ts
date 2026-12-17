@@ -85,6 +85,13 @@ export class RequirementResourcesService {
           projectId: scope.projectId,
           status: 'active',
         },
+        select: {
+          id: true,
+          uploaderId: true,
+          mimeType: true,
+          sizeBytes: true,
+          prototypeBundle: true,
+        },
       });
       const byId = new Map(files.map((f) => [f.id, f]));
       const editors = await tx.users.findMany({

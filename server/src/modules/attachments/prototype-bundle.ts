@@ -189,9 +189,18 @@ async function* archiveEntries(path: string, mime: string, signal: AbortSignal) 
 }
 
 function defaultEntry(files: { path: string; mimeType: string }[]) {
-  const pages = files.filter((file) => file.mimeType === 'text/html');
-  if (pages.some((page) => page.path === 'index.html')) return 'index.html';
-  return pages.length === 1 ? (pages[0]?.path ?? null) : null;
+  const pages = files.filter((file) => file.mimeType === 'text/html').map((file) => file.path);
+  if (pages.length === 1) return pages[0] ?? null;
+  const roots = pages.filter((path) => !path.includes('/'));
+  if (roots.includes('index.html')) return 'index.html';
+  if (roots.length === 1) return roots[0] ?? null;
+
+  // Multiple root pages must not silently select a nested application's home page.
+  const indexes = (roots.length ? roots : pages).filter((path) => /(^|\/)index\.html$/i.test(path));
+  if (!indexes.length) return null;
+  const depth = Math.min(...indexes.map((path) => path.split('/').length));
+  const candidates = indexes.filter((path) => path.split('/').length === depth);
+  return candidates.length === 1 ? (candidates[0] ?? null) : null;
 }
 
 function validateText(data: Buffer, mime: string, name: string) {

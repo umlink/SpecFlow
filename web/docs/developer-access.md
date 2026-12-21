@@ -24,6 +24,8 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill s
 
 ## 初始化与登录
 
+接入页支持 HTTP 和 HTTPS，包括域名、IP 地址和非默认端口。复制配置和下载安装包均沿用当前平台地址。HTTP 明文传输凭据和业务数据，建议优先使用 HTTPS。
+
 组织 Owner/Admin 开启“允许 SpecFlow 接入”，成员在接入页创建个人组织授权 Token（PAT）。页面展示 JSON 配置，点击「复制配置」一次取得平台 origin 与授权 token：
 
 ```json
@@ -46,7 +48,13 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill s
 └── .specflow/
     ├── config.json               # origin 与长期授权 PAT token，UTF-8 JSON
     ├── project-map.md            # 本地项目地图，由 init 准备
-    └── temp/                     # Git 忽略的临时目录，编码时缓存项目规则
+    ├── drafts/                   # 草稿及下载的资料原稿
+    ├── records/                  # 写入和恢复记录
+    ├── .transport/               # 终端传输临时文件，用完即清理
+    └── temp/
+        ├── cache/                # 按需求隔离的需求正文、目录、任务摘要和采用的 PRD
+        ├── coding-rules/         # 项目 AI 引导词
+        └── dailyrpt/             # 工时草稿、事项键和未决请求，清缓存时保留
 ```
 
 配置缺失、字段不完整或 JSON 无效时，提示重新复制完整 JSON，并保留原有效文件。用户提交新的完整配置即授权成对替换。Git 工作树写入前确认 `.specflow/config.json` 未被跟踪且已被忽略，再以 UTF-8 无 BOM 原子保存。取消、空输入或任一步失败时保留旧配置。详见 [本地认证](../public/skills/specflow/references/local-auth.md#校验目录与保存)。
@@ -55,9 +63,9 @@ npx skills@latest add "https://你的平台域名/skills/specflow.zip" --skill s
 
 整份配置含秘密，优先通过助手隐藏输入粘贴；宿主不支持时可自行编辑 `.specflow/config.json` 后让工具内部读取。不要把配置放入可见命令参数、日志、公共教程、生成文档或任务复制内容；助手处理用户主动提供的 JSON 时不复述秘密。
 
-origin 与 token 只从同一份配置成对使用。仅接受无账号密码、业务路径、查询和片段的 HTTPS origin，本机回环地址允许 HTTP；业务资料或响应链接不能改变认证目标。`login` 调用 [会话兑换](../public/skills/specflow/references/api/exchange-token.md) 与 [本人上下文](../public/skills/specflow/references/api/get-context.md)，短期 accessToken 留在工具会话内，不写入配置或覆盖 PAT。两个响应都成功才报告登录成功，初始化只报告本地配置就绪。
+origin 与 token 只从同一份配置成对使用。仅接受无账号密码、业务路径、查询和片段的 HTTP 或 HTTPS origin；业务资料或响应链接不能改变认证目标。`login` 调用 [会话兑换](../public/skills/specflow/references/api/exchange-token.md) 与 [本人上下文](../public/skills/specflow/references/api/get-context.md)，短期 accessToken 留在工具会话内，不写入配置或覆盖 PAT。两个响应都成功才报告登录成功，初始化只报告本地配置就绪。
 
-在需求、任务和缺陷详情的「AI 助手」中选择操作后，复制的是一句 `$specflow` 指令与四个定位字段 tenantId、projectId、type、id。选择「仅复制对象引用」只得到 JSON，需要再说明目标。复制本身不请求平台。工作台摘要提供只读选项，进入详情后按实际资格提供开发操作。助手在执行前重新核对组织、操作资格和版本，用户追加的本次限制优先。
+在需求、任务、缺陷详情和测试用例页面的「AI 助手」中选择操作后，复制的是一句 `$specflow` 指令与四个定位字段 tenantId、projectId、type、id。选择「仅复制对象引用」只得到 JSON，需要再说明目标。复制本身不请求平台。工作台摘要提供只读选项，进入详情后按实际资格提供开发操作。助手在执行前重新核对组织、操作资格和版本，用户追加的本次限制优先。
 
 初始化可用顶层文档、目录和明确入口准备本地项目地图，记录主要模块、接口与验证入口。登录只读取当前项目配置和指定接入说明。完整规则见 [本地认证](../public/skills/specflow/references/local-auth.md)。
 
@@ -65,7 +73,7 @@ origin 与 token 只从同一份配置成对使用。仅接受无账号密码、
 
 PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 PAT 剩余期限，无 refreshToken。每次请求重验父 PAT、账号、组织及项目资格；明确短期过期最多重新兑换一次，失权停止。工具须支持文件、请求头、JSON、multipart 和秘密脱敏，纯网页读取工具不足以完成写入。
 
-`specflow logout` 从当前项目配置移除 token 并清除短期会话，保留 origin、草稿和未决记录；下次登录需完整 JSON。远端立即失效需在网页撤销，不清理其他项目。
+`specflow logout` 从当前项目配置移除 token，清理短期会话及当前身份可识别的开发缓存，保留 origin、可选的 webhookUrl、草稿和未决记录。下次登录需完整 JSON。远端立即失效需在网页撤销，不清理其他项目。
 
 ## 按工作场景使用
 
@@ -98,7 +106,7 @@ PAT 当前有效期 30 天，开发者 accessToken 最多 15 分钟且不超过 
 
 完整创建向导中，基本字段确认后立即创建需求并回读，**先创建需求，再生成资料**。PRD 初稿自动生成，用户确认实际 `.md` 内容后上传并挂载同一需求。需要交互稿时，提供当前产品 UI 截图或文字风格说明，生成自包含 `.html` 或带相对依赖的 `.zip` 静态交互稿。业务模块移到首次生成用例时提取并确认为必经步骤，资料变化时复核是否需增补模块。
 
-PRD 为 UTF-8 `.md` ≤1 MiB，交互稿 ≤20 MiB。HTML 自包含；ZIP、7z、RAR、tar.gz 和 tgz 保留相对依赖，最多 128 文件、解压后合计不超过 20 MiB，优先打开根目录 index.html，否则自动打开唯一 HTML，多页时选择入口。不依赖外部网络或真实后端接口，工程构建由宿主本地完成。生成文件及分阶段记录放在已忽略的项目 `.specflow/`，保留真实需求/附件/节点 ID，失败继续缺失步骤；不重新创建已成功需求，不自动创建任务或推进需求状态。Markdown 与 Mermaid 支持范围见 [规范](../public/skills/specflow/references/markdown.md)。
+PRD 为 UTF-8 `.md` ≤1 MiB，交互稿 ≤20 MiB。HTML 自包含；ZIP、7z、RAR、tar.gz 和 tgz 保留相对依赖，最多 128 文件、解压后合计不超过 20 MiB。优先打开根目录 `index.html`，其次打开根目录唯一的 HTML。根目录没有 HTML 时，打开最浅层唯一的 `index.html`。全包仅有一个 HTML 时直接打开，仍有歧义时手动选择。不依赖外部网络或真实后端接口，工程构建由宿主本地完成。生成文件及分阶段记录放在已忽略的项目 `.specflow/`，保留真实需求/附件/节点 ID，失败继续缺失步骤；不重新创建已成功需求，不自动创建任务或推进需求状态。Markdown 与 Mermaid 支持范围见 [规范](../public/skills/specflow/references/markdown.md)。
 
 ### 更新已有需求
 
@@ -112,7 +120,7 @@ PRD 为 UTF-8 `.md` ≤1 MiB，交互稿 ≤20 MiB。HTML 自包含；ZIP、7z�
 
 当前会话优先复用宿主原生 HTTP 工具；需要终端时，Windows 使用 `curl.exe` 或已有 PowerShell，macOS/Linux 使用已有 curl 或 PowerShell 7。每个会话只选择一次工具，只读当前平台分支，不批量探测、不自动安装依赖、不生成专用客户端脚本。JSON 使用序列化器和 UTF-8，curl 从文件发送正文，PowerShell 使用原生对象和明确 JSON 深度；上传只发送已确认单文件，由客户端生成 multipart boundary。
 
-登录的两个请求可在一次宿主执行中顺序完成，前一步确认成功后才发下一步；有效短期会话复用，不为每个业务请求重新登录。协议/模板在当前上下文已读且未变化时复用，正常路径不扫描源码/OpenAPI、不重新计算契约指纹。版本/来源要求的读取、具体内容确认、幂等记录及最终回读仍然保留；失败不切换工具盲目重发。
+[普通只读查询](../public/skills/specflow/references/query.md)按对象直达模板。支持连续调用的宿主在一次工具执行中完成必要的认证、编号精确查询和详情读取，每步校验成功才继续。已有对象引用直查详情，列表能回答即结束。PowerShell 优先复用同一个 HttpClient。复用有效短期会话，独立进程间不以明文文件传递凭据。协议/模板在当前上下文已读且未变化时复用，正常路径不扫描源码/OpenAPI、不重新计算契约指纹。版本/来源要求的读取、具体内容确认、幂等记录及最终回读仍然保留；失败不切换工具盲目重发。
 
 完整规则见 [请求构造](../public/skills/specflow/references/request-building.md)，终端示例见 [curl](../public/skills/specflow/references/http-curl.md) 与 [PowerShell HTTP](../public/skills/specflow/references/http-powershell.md)。这些规范降低请求组装的重复判断与工具往返，不承诺降低服务端、网络或模型本身的耗时。
 
@@ -135,7 +143,7 @@ PRD 为 UTF-8 `.md` ≤1 MiB，交互稿 ≤20 MiB。HTML 自包含；ZIP、7z�
 
 各流程直接链接所需接口。公共的鉴权、填值、响应和恢复规则只在共享文档维护。接口说明保留操作性质、固定模板、字段来源、约束和特有的核对步骤。维护字段时优先用紧凑列表，避免长表格的对齐空格占用上下文。
 
-接口或固定请求模板变化时，依据 Controller/Zod 和 [OpenAPI](../../server/openapi.json) 复核对应说明、模板及业务约束。接口变化还需同步前端快照和类型。核对后仅更新[契约指纹](../scripts/specflow-contracts.json)中对应文件名（不含扩展名）的值。[打包脚本](../scripts/package-specflow.py)对 `{operation,request}` 递归排序键，以紧凑、非 ASCII 不转义的 UTF-8 JSON 计算 SHA-256。`operation` 为 OpenAPI 操作对象，`request` 为解析后的完整请求模板，包含方法、路径、占位符、固定值及上传参数。打包不会自动批准变化。重新生成 `specflow.zip`，校验单一 specflow 目录下的 Markdown 与源码逐字节一致。指纹、脚本、`.specflow/` 和凭据不进入安装包。
+接口或固定请求模板变化时，依据 Controller/Zod 和 [OpenAPI](../../server/openapi.json) 复核对应说明、模板及业务约束。接口变化还需同步前端快照和类型。核对后仅更新[契约指纹](../scripts/specflow-contracts.json)中对应文件名（不含扩展名）的值。[打包脚本](../scripts/package-specflow.py)对 `{operation,request}` 递归排序键，以紧凑、非 ASCII 不转义的 UTF-8 JSON 计算 SHA-256。`operation` 为 OpenAPI 操作对象，`request` 为解析后的完整请求模板，包含方法、路径、占位符、固定值及上传参数。打包不会自动批准变化。重新生成 `specflow.zip`，校验单一 specflow 目录下的 Markdown 与统一为 LF 换行后的 UTF-8 源码逐字节一致。指纹、脚本、`.specflow/` 和凭据不进入安装包。
 
 Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源码与文档不代表已用用户真实 Token 完成初始化、登录、上传或线上验收。
 
@@ -144,6 +152,14 @@ Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源
 项目来源为明确选择、网页引用或同 origin/本人/组织的已确认业务状态；`config.json` 存 origin/token 和可选的项目通知地址 `webhookUrl`。业务分析与设计遵循 [公共标准](../public/skills/specflow/references/execution.md#业务分析与技术设计)：规则可判定，设计仅展开实际风险，严禁无必要过度设计和范围扩写；小改动不凑方案/报告。只对本次 diff 自审，验收点和主要风险有证据、无相关未解失败且限制已说明即停止扩测；文档及 ZIP 检查不代表宿主执行验收，选中任务执行包含复核通过后的完成回写；缺陷修复回写仍须确认。
 
 所有项目及网页分发的 SpecFlow Skill 按 [共享执行边界](../public/skills/specflow/references/execution.md) 澄清未决规则，只暂停依赖该结论的步骤。身份、对象范围或权限无法核实时，停止该对象的操作。业务模块、普通任务规划和用例清单按具体确认写入；自动开发按本轮指定需求授权。
+
+2.4.0 的[任务详情](../public/skills/specflow/references/api/get-task.md)按 taskContextSync 能力传 execution。服务端先读方案，再取任务和需求，按需读取项目规则。各项沿用原服务授权，不是事务快照。需求内容与目录整体相同时可用服务端摘要省去重复传输，仅复用同一会话内配对的完整副本。实时任务权限、方案复核和写入检查保持不变。
+
+[本人任务](../public/skills/specflow/references/api/list-my-tasks.md)在 taskStatusScopes 可用时支持 all 和 unfinished，仍限定当前项目和本人。未指定编号和状态时保留推荐范围。缺少上述新能力时沿用分次查询，旧客户端无需传新字段。
+
+从 2.3.0 起需先部署支持需求同步的服务端，再发布 Skill。2.4.0 在兑换响应中返回 capabilities，宿主复用 requirementSync 能力标识，不额外探测。旧服务缺少该字段时直接按原流程发业务请求，明确缺少 requirementSync 时仅暂停依赖需求同步的步骤。旧格式缓存按需重建，跨宿主按[保存的原文](../public/skills/specflow/references/cache-digest.md)校验。整项规划及自动开发使用 [需求同步](../public/skills/specflow/references/api/sync-requirement.md)（`POST /api/developer/requirements/sync`），同一数据库快照内实时授权，按版本或任务集合指纹返回变化模块，删除和清空同步生效。任务上限 1000 项，响应上限 1 MiB。开发时宿主按[缓存约定](../public/skills/specflow/references/cache.md)在 `.specflow/temp/cache/` 分需求保存本地副本，仅在在线校验后复用。普通查询、纯拆解和独立审查不写磁盘。退出或失权只清理对应范围的开发缓存。手动清理请在执行结束后仅清理 `temp/cache/` 和 `temp/coding-rules/`。不要清空整个 `temp/`，其中的 [工时记录](../public/skills/specflow/references/dailyrpt.md) 可能仍需用于恢复未决请求。
+
+自动开发及关联任务开发按[需求变更规则](../public/skills/specflow/references/requirement-changes.md)复用已有回读。开始、恢复、验证前、完成前及收尾按节点核对。长时间执行距上次有效核对满 10 分钟时，在下一个可操作节点补查。长命令期间不后台轮询。实质变化在聊天中合并说明影响和处理结果，仅需用户介入时发送已配置的卡点通知。完成前仍须核对当前任务、需求、采用资料、方案与代码。
 
 需求引用可直接选择任务拆解或 [测试用例](../public/skills/specflow/references/test.md) 生成用例；已有需求可单独整理 PRD/交互稿/模块，不强制从新建走完整流程。本人任务/缺陷支持独立新建或字段更新，保留原状态和交付流程。资料更新替换原节点，不增加重复文件。
 
@@ -159,7 +175,7 @@ Skill、结构校验、HTTP 桩/测试库及真实宿主执行分别验证；源
 
 用例的冒烟自测使用[独立回写接口](../public/skills/specflow/references/api/record-test-case-smoke.md)。保留验证起点的用例版本及采用资料，获得写回授权后提交当前结论，再回读核对。Mock 通过、自测失败和验证受阻必须附简短说明。
 
-编码任务和需要改代码的缺陷修复在开始或恢复时，通过当前开发者会话核对项目规则版本。目标仓库的 `.specflow/temp/` 按平台、组织和项目隔离缓存，由已有的 `/.specflow/` 规则整体排除。缓存命中复用正文，有变化时替换为项目页保存的 Markdown，清空也同步。详见[项目规则同步](../public/skills/specflow/references/api/get-project-coding-rules.md)。
+平台需求拆解、任务开发、缺陷修复和独立代码审查按需读取项目 AI 引导词。开发开始或恢复时简报版本，交付前核对当前版本及遵循情况。连续拆解与开发、交付复核与紧接的回写共享核对结果。规则变化时一次评估本轮已完成和未完成任务，只补审受影响项。接续记录保留版本、正文摘要和未解决影响项，恢复时共用一次版本核对。明确项目与代码差异即可独立审查，无需查询业务对象。纯拆解和只读审查仅在会话内使用规则。目标仓库的 `.specflow/temp/` 按平台、组织、用户、凭据和项目隔离缓存，由已有的 `/.specflow/` 规则整体排除。缓存命中复用正文，有变化时替换为项目页保存的 Markdown，清空也同步。详见[项目规则同步](../public/skills/specflow/references/api/get-project-coding-rules.md)。
 
 ## Skill 版本与发布
 
@@ -175,6 +191,27 @@ python3 web/scripts/package-specflow.py --check
 ```
 
 打包命令同步入口版本、生成公开 `web/public/skills/specflow-release.json` 并重建 Markdown ZIP；检查模式不改文件，核对服务端 OpenAPI 与每份接口模板及指纹、版本清单、ZIP 内容及本仓库已安装的 `.agents/skills/`、`.claude/skills/` SpecFlow 副本。未安装的宿主目录跳过，不为打包重新安装副本；已安装时，用同一份 ZIP 同步其内容和安装锁，再执行检查。接入页从同一版本源编译，版本源变化须在正式发布前构建，并将网页与公开元数据、ZIP 一起发布；仅规则文档和结构未变的版本数据修订，先做内容、格式及打包一致性检查，不为开发批次内每次编辑重复构建。消费代码、构建或加载逻辑变化仍按根约定验证。不要仅替换 ZIP 而留下旧版本信息；不在包中包含凭据、脚本或用户状态。项目内安装副本由安装/同步更新，打包命令不覆盖它们的本地修改。
+
+### Skill 行为回归
+
+修改摘要模板后，在仓库根目录运行 `python web/scripts/test-specflow-cache.py -v`。此命令执行已审阅的本地 Markdown 示例，用合成数据比对 Python 和已安装的 PowerShell，缺失的宿主显示为跳过。仅在可信工作区手动运行，不随打包或用户登录执行。
+
+变更流程时仅选择受影响的行，在隔离项目用测试身份验证。记录宿主版本、加载的 Skill 版本、脱敏接口名、调用次数和停止位置。相同节点指同一身份、同一对象、同一阶段，期间无写入、等待、冲突或来源变化。以下次数不含首次认证、版本检查和按需分页。结构校验无法证明宿主实际执行过这些步骤。
+
+| 输入或条件                               | 应观察到的行为                                                                                                                                        |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 已知项目与需求 UUID，要求查看详情        | 直接取一次详情，不查列表或扫描代码                                                                                                                    |
+| 「只验证这个任务」或「只拆解需求」       | 分别停在验证结果或清单草稿，无业务写入                                                                                                                |
+| 「自动拆解并开发完」且无关联用例         | 只补缺失的必要任务，继续仓库验证，非必要用例缺失不阻塞                                                                                                |
+| 整项开发恢复，缓存完整                   | 先处理未决请求，同节点一次同步，不另查需求、任务列表、规则或未变 PRD                                                                                  |
+| 单个 PRD 替换或规则清空                  | 只读取替换正文，规则清空立即停用旧内容，不推进未复核基线                                                                                              |
+| 开发中收到变更提示，恰逢验证或长任务到期 | 共用一次等效核对，说明实质影响，不轮询                                                                                                                |
+| 缓存命中后撤权或改换账号                 | 不使用旧身份正文，停止受限操作                                                                                                                        |
+| 版本冲突或上传超时且没有附件 ID          | 冲突先核对，不覆盖。上传保留未知结果，不自动重传                                                                                                      |
+| 旧平台未声明能力 / 明确不支持同步        | 前者直接走业务请求，后者暂停依赖步骤，均不发探测请求                                                                                                  |
+| 跨宿主切换                               | 用 [摘要模板](../public/skills/specflow/references/cache-digest.md)对同一原文（包含中文、HTML、CRLF、空串或版本 0）交叉校验。改变任一版本或正文须失效 |
+
+发布检查覆盖包内文件和标题引用、时序图参与者重名、模板字段与固定值、结构化「请求字段」中的顶层必填性、类型和枚举。自由文本、条件业务约束和宿主真实调用行为仍需按上表核对。
 
 ## 本人工时填报
 

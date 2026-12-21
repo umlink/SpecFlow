@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import { clientErrorCodes, serverErrorCodes } from '@/lib/api/error-codes';
 import * as api from './api';
+import * as robot from './project-webhook-api';
 import { projectKeys } from './queries';
 import type { Project } from './schemas';
 import { ProjectSettingsPage } from './project-settings-page';
@@ -19,6 +20,11 @@ import {
 } from './project-fixtures.test-support';
 
 vi.mock('./api');
+vi.mock('./project-webhook-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof robot>()),
+  saveWebhook: vi.fn(),
+  testWebhook: vi.fn(),
+}));
 beforeEach(() => {
   vi.mocked(api.getProjectManagement).mockReset().mockResolvedValue(project());
   vi.mocked(api.listProjectMembers)
@@ -58,6 +64,60 @@ async function chooseAdminRole() {
 }
 
 describe('project settings page', () => {
+  it('tests a draft without saving it, clears the address on save and preserves edits on conflict', async () => {
+    vi.mocked(api.getProjectManagement).mockResolvedValue(project({ canManageWebhook: true }));
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+    const config = {
+      enabled: false,
+      version: 0,
+      available: true,
+      provider: null,
+      lastDelivery: null,
+      lastDeliveryAt: null,
+    };
+    client.setQueryData(robot.projectWebhookQuery(tenantA, projectA).queryKey, config);
+    vi.mocked(robot.testWebhook).mockResolvedValue({ result: 'accepted' });
+    vi.mocked(robot.saveWebhook)
+      .mockRejectedValueOnce(new ApiError(401, serverErrorCodes.AUTH_REQUIRED, 'Expired'))
+      .mockResolvedValueOnce({ ...config, version: 1, enabled: true, provider: 'wecom' })
+      .mockRejectedValueOnce(new ApiError(409, serverErrorCodes.VERSION_CONFLICT, 'Conflict'));
+    harness(client);
+    const section = within(await screen.findByRole('region', { name: '消息通知' }));
+    const address = section.getByLabelText('机器人 Webhook 地址');
+    const webhookUrl = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-only';
+    const save = section.getByRole('button', { name: '保存通知设置' });
+    expect(save).toBeDisabled();
+    fireEvent.change(address, { target: { value: webhookUrl } });
+    fireEvent.click(section.getByRole('button', { name: '测试通知' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('测试消息已发送');
+    expect(robot.testWebhook).toHaveBeenCalledWith(tenantA, projectA, { version: 0, webhookUrl });
+    expect(robot.saveWebhook).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    fireEvent.click(section.getByRole('checkbox'));
+    fireEvent.click(save);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('登录凭据已过期');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(robot.saveWebhook).toHaveBeenCalledTimes(1);
+    expect(address).toHaveValue(webhookUrl);
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(address).toHaveValue(''));
+    expect(robot.saveWebhook).toHaveBeenCalledWith(tenantA, projectA, {
+      enabled: true,
+      version: 0,
+      webhookUrl,
+    });
+    expect(section.getByText('企业微信 · 已启用')).toBeVisible();
+    fireEvent.change(address, { target: { value: webhookUrl + '-new' } });
+    fireEvent.click(save);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('请核对最新设置');
+    fireEvent.click(screen.getByRole('button', { name: '知道了' }));
+    expect(address).toHaveValue(webhookUrl + '-new');
+    expect(save).toBeDisabled();
+    expect(section.getByRole('button', { name: '刷新核对' })).toBeEnabled();
+  });
   it('keeps the member table headers visible while loading the page and member rows', async () => {
     let resolveProject: (value: Project) => void = () => undefined;
     let resolveMembers: (value: ReturnType<typeof memberList>) => void = () => undefined;

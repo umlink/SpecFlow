@@ -34,6 +34,7 @@ type CopyProps = {
   reference: AiWorkItemReference;
   canExecute?: boolean;
   continuing?: boolean;
+  caseGenerationOnly?: boolean;
   intent?: AiShortcut;
   label?: string;
 };
@@ -42,9 +43,16 @@ export function CopyForAiButton(props: CopyProps) {
   const { tenantId, projectId, type, id } = props.reference;
   return (
     <CopyAction
-      key={[tenantId, projectId, type, id, props.intent, props.canExecute, props.continuing].join(
-        '/',
-      )}
+      key={[
+        tenantId,
+        projectId,
+        type,
+        id,
+        props.intent,
+        props.canExecute,
+        props.continuing,
+        props.caseGenerationOnly,
+      ].join('/')}
       {...props}
     />
   );
@@ -55,12 +63,14 @@ function CopyAction({
   intent,
   canExecute = false,
   continuing = false,
+  caseGenerationOnly = false,
   label = 'AI 助手',
 }: CopyProps) {
   const [copied, setCopied] = useState(false);
   const [manualText, setManualText] = useState<string | null>(null);
   const latest = useRef(0);
   const timer = useRef<number | undefined>(undefined);
+  const actions = aiMenuActions(reference.type, canExecute, continuing, caseGenerationOnly);
   useEffect(
     () => () => {
       latest.current++;
@@ -117,7 +127,7 @@ function CopyAction({
           <DropdownMenuContent data-ai-copy="" align="end" className="w-48">
             <DropdownMenuGroup>
               <DropdownMenuLabel>复制指令到编码助手</DropdownMenuLabel>
-              {aiMenuActions(reference.type, canExecute, continuing).map((action) => (
+              {actions.map((action) => (
                 <DropdownMenuItem key={action} onClick={() => void copy(action)}>
                   {aiActionLabel(action)}
                 </DropdownMenuItem>

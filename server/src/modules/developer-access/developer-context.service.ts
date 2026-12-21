@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { schedulableIterationStatus } from '../iterations/iteration-status.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -17,7 +18,9 @@ import { CommentsService } from '../comments/comments.service.js';
 import { commentsQuery } from '../comments/dto/comments.dto.js';
 import { DefectsService } from '../defects/defects.service.js';
 import { historyQuery } from '../work-items/work-item.dto.js';
-import { taskExecutionStatusValues, taskStatus } from '../work-items/work-item-status.js';
+import { TaskTechnicalPlansService } from '../tasks/task-technical-plans.service.js';
+import { ProjectCodingRulesService } from '../projects/project-coding-rules.service.js';
+import { taskExecutionStatusValues, taskStatusValues } from '../work-items/work-item-status.js';
 
 export const projectInput = z.strictObject({ projectId: z.uuid() });
 export const documentPageInput = commentsQuery.extend({ projectId: z.uuid() });
@@ -25,7 +28,7 @@ export const myTasksInput = projectInput.extend({
   code: taskQuery.shape.code,
   iterationId: z.uuid().optional(),
   requirementId: z.uuid().optional(),
-  status: taskStatus.optional(),
+  status: z.enum([...taskStatusValues, 'all', 'unfinished']).optional(),
   limit: z.number().int().min(1).max(100).default(20),
   cursor: z.string().max(2048).optional(),
 });
@@ -51,6 +54,16 @@ export const requirementInput = projectInput
 export const taskInput = projectInput.extend({
   taskId: z.uuid(),
   includeRelatedTasks: z.boolean().optional(),
+  execution: z
+    .strictObject({
+      includePlan: z.boolean().optional(),
+      includeCodingRules: z.boolean().optional(),
+      knownRequirementHash: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
+    })
+    .optional(),
 });
 /** No arguments: the organization comes from the token, never from the caller. */
 export const tenantInput = z.strictObject({});
@@ -74,6 +87,8 @@ export class DeveloperContextService {
     private readonly tasks: TasksService,
     private readonly comments: CommentsService,
     private readonly defects: DefectsService,
+    private readonly plans: TaskTechnicalPlansService,
+    private readonly codingRules: ProjectCodingRulesService,
   ) {}
   private tenant(actor: Actor) {
     if (!actor.personalTokenId || !actor.tenantId)
@@ -323,6 +338,9 @@ export class DeveloperContextService {
         resource: 'developer-tasks',
       };
       const cursor = decodeCursor(input.cursor, binding);
+      let status: Prisma.TasksWhereInput['status'];
+      if (input.status === 'unfinished') status = { in: [...taskExecutionStatusValues] };
+      else if (input.status !== 'all') status = input.status;
       const where: Prisma.TasksWhereInput = {
         tenantId,
         projectId: input.projectId,
@@ -330,7 +348,7 @@ export class DeveloperContextService {
         ...(input.iterationId ? { iterationId: input.iterationId } : {}),
         ...(input.requirementId ? { requirementId: input.requirementId } : {}),
         ...(input.code ? { code: input.code } : {}),
-        ...(input.status ? { status: input.status } : {}),
+        ...(status && { status }),
         ...(!input.status && !input.code
           ? {
               AND: [
@@ -463,10 +481,8 @@ export class DeveloperContextService {
       input.projectId,
       input.requirementId,
     );
-    // Each list opens its own transaction. Serialize these reads so a bounded
-    // connection pool is not raced against the transaction admission budget.
-    const directory = await this.resources.list(actor, scope, 'prd');
-    const prototypes = await this.resources.list(actor, scope, 'prototype');
+    // Both directories share a tree version and must come from the same snapshot.
+    const directory = await this.resources.list(actor, scope, 'all');
     let document = null;
     if (input.resourceId) {
       const read = await this.resources.text(actor, scope, input.resourceId, 'prd', signal);
@@ -494,18 +510,30 @@ export class DeveloperContextService {
       iteration: await this.iteration(actor, input.projectId, requirement.iterationId),
       prds: {
         treeVersion: directory.treeVersion,
-        items: directory.items.map((n) => ({ ...n, contentRead: n.id === input.resourceId })),
+        items: directory.items
+          .filter((n) => n.category === 'prd')
+          .map((n) => ({ ...n, contentRead: n.id === input.resourceId })),
         document,
       },
       tasks,
       relatedTasksIncluded: input.includeRelatedTasks !== false,
-      prototypes: { items: prototypes.items.map((node) => ({ ...node, contentRead: false })) },
+      prototypes: {
+        items: directory.items
+          .filter((n) => n.category === 'prototype')
+          .map((node) => ({ ...node, contentRead: false })),
+      },
       otherAttachmentsRead: false,
       readOnly: true,
     };
   }
   async task(actor: Actor, input: z.infer<typeof taskInput>, signal: AbortSignal) {
-    const task = await this.tasks.get(actor, this.tenant(actor), input.projectId, input.taskId);
+    const tenantId = this.tenant(actor);
+    const { execution, projectId, taskId } = input;
+    // Read the plan before its sources. The caller still rechecks the fingerprint after reading.
+    const plan = execution?.includePlan
+      ? await this.plans.get(actor, tenantId, projectId, taskId)
+      : undefined;
+    const task = await this.tasks.get(actor, tenantId, projectId, taskId);
     const requirement = task.requirementId
       ? await this.requirement(
           actor,
@@ -517,7 +545,10 @@ export class DeveloperContextService {
           signal,
         )
       : null;
-    const scope = await this.access.project(actor, this.tenant(actor), input.projectId);
+    const rules = execution?.includeCodingRules
+      ? await this.codingRules.get(actor, tenantId, projectId)
+      : undefined;
+    const scope = await this.access.project(actor, tenantId, projectId);
     const writable =
       scope.project.status === 'active' &&
       task.assignee?.id === actor.userId &&
@@ -528,9 +559,18 @@ export class DeveloperContextService {
       if (task.status === 'in_progress' && requirement?.requirement.status !== 'cancelled')
         availableActions.push('complete_my_task');
     }
+    // Only omit identical source data. Always return live task state and permissions.
+    const requirementHash =
+      execution && requirement && !input.includeRelatedTasks
+        ? createHash('sha256').update(JSON.stringify(requirement)).digest('hex')
+        : undefined;
     return {
       task,
-      requirement,
+      ...(plan && { plan }),
+      ...(rules && { codingRules: { version: rules.version, contentMd: rules.contentMd } }),
+      ...(requirementHash && { requirementHash }),
+      requirement:
+        requirementHash && requirementHash === execution?.knownRequirementHash ? null : requirement,
       iteration:
         requirement?.iteration?.id === task.iterationId
           ? requirement.iteration

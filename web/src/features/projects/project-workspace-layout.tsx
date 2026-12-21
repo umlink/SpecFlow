@@ -7,7 +7,6 @@ import { z } from 'zod';
 import { ArrowLeft, ChevronLeft, FolderKanban, FolderX, Link2Off } from 'lucide-react';
 import { projectTabPath, projectTabs } from '@/app/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { StatusBadge } from '@/components/business/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Empty,
@@ -25,7 +24,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { paths } from '@/lib/paths';
-import { projectStatusLabels } from './format';
 import { ProjectError } from './project-feedback';
 import { projectPickerQuery, projectQuery } from './queries';
 import type { Project } from './schemas';
@@ -93,13 +91,14 @@ function ProjectTabNav({
               to={projectTabPath(tenantId, projectId, tab.path)}
               aria-current={activeId === tab.id ? 'page' : undefined}
               className={cn(
-                'relative inline-flex shrink-0 items-center rounded-sm px-2 py-2 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                'relative inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2 py-2 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                 'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-transparent',
                 activeId === tab.id
                   ? 'font-bold text-theme-emphasis after:bg-theme-emphasis'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
+              <tab.icon aria-hidden="true" className="size-3.5 shrink-0" />
               {tab.label}
             </Link>
           ))}
@@ -175,7 +174,7 @@ export function ProjectWorkspaceLayout() {
     <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden">
       <header aria-label="项目导航" className="shrink-0 border-b bg-background">
         <div className="flex w-full flex-col gap-1 px-4 py-2 md:px-6 lg:h-[63px] lg:flex-row lg:items-stretch lg:gap-5 lg:py-0">
-          <div className="flex min-w-0 items-center gap-2 lg:w-[calc(min(26rem,45%)-50px)] lg:shrink-0">
+          <div className="flex w-fit min-w-0 max-w-full items-center gap-2 lg:max-w-[calc(min(26rem,45%)-50px)] lg:shrink-0">
             <Tooltip>
               <TooltipTrigger
                 role="link"
@@ -194,17 +193,14 @@ export function ProjectWorkspaceLayout() {
               </TooltipTrigger>
               <TooltipContent>返回项目列表</TooltipContent>
             </Tooltip>
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <h1 className="min-w-0 flex-1">
-                <ProjectSwitcher key={tenantId} tenantId={tenantId} project={project} />
-              </h1>
-              <StatusBadge status={project.status} label={projectStatusLabels[project.status]} />
-            </div>
+            <h1 className="min-w-0">
+              <ProjectSwitcher key={tenantId} tenantId={tenantId} project={project} />
+            </h1>
           </div>
           <div
             role="separator"
             aria-orientation="vertical"
-            className="hidden w-px shrink-0 self-stretch bg-border lg:block"
+            className="hidden shrink-0 self-stretch border-l lg:block"
           />
           <ProjectTabNav
             tenantId={tenantId}

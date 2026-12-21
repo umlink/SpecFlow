@@ -1,4 +1,5 @@
 import { FeedbackDialog } from '@/components/common/error-dialog';
+import { ProjectWebhookCard } from './project-webhook-card';
 import { DatePicker } from '@/components/common/date-picker';
 import { detailSectionHeadingClassName } from '@/components/common/section-heading';
 import { detailTitleClassName, TitleInput } from '@/components/common/title-input';
@@ -524,6 +525,13 @@ export function ProjectSettingsPage() {
         </>
       )}
       <BasicInfoCard tenantId={tenantId} project={project} />
+      {project.canManageWebhook === true && (
+        <ProjectWebhookCard
+          tenantId={tenantId}
+          projectId={project.id}
+          archived={project.status === 'archived'}
+        />
+      )}
       {project.canGovern === true && <LifecycleCard tenantId={tenantId} project={project} />}
       <ProjectMembersCard
         tenantId={tenantId}

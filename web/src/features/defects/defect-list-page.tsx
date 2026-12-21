@@ -60,6 +60,7 @@ import type { DefectFilters } from './api';
 import type { DefectDetail } from './schemas';
 
 const personScopeSchema = z.enum(['assigned_to_me', 'reported_by_me', 'all', 'selected']);
+const defaultPersonScope = 'all';
 const personFieldSchema = z.enum(['assignee', 'reporter']);
 const idSchema = z.uuid();
 function parseIds(value: string | null): string[] {
@@ -77,7 +78,7 @@ export function DefectListPage() {
   const { tenantId = '', projectId = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const personScope =
-    personScopeSchema.safeParse(params.get('personScope')).data ?? 'assigned_to_me';
+    personScopeSchema.safeParse(params.get('personScope')).data ?? defaultPersonScope;
   const personField = personFieldSchema.safeParse(params.get('personField')).data;
   const peopleParam = params.get('personIds');
   const personIds = useMemo(() => parseIds(peopleParam), [peopleParam]);
@@ -166,6 +167,7 @@ export function DefectListPage() {
         id: 'code',
         header: '编码',
         accessorKey: 'code',
+        meta: { copy: true },
         size: 128,
         minSize: 112,
         enableHiding: false,
@@ -344,7 +346,7 @@ export function DefectListPage() {
             value={personScope}
             onValueChange={(value) =>
               update({
-                personScope: value === 'assigned_to_me' ? null : value,
+                personScope: value === defaultPersonScope ? null : value,
                 personIds: value === 'selected' ? params.get('personIds') : null,
                 personField: value === 'selected' ? (personField ?? 'assignee') : null,
               })

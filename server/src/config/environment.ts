@@ -59,6 +59,13 @@ export const environmentSchema = z
     QINIU_PRIVATE_DOMAIN: httpUrl.optional(),
     JWT_ACCESS_SECRET: z.string().min(32).optional(),
     CSRF_SECRET: z.string().min(32).optional(),
+    PROJECT_WEBHOOK_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .regex(/^[a-fA-F0-9]{64}$/)
+        .optional(),
+    ),
     APP_ORIGIN: origin.default('http://127.0.0.1:5173'),
     REQUIREMENT_PREVIEW_ORIGIN: z.preprocess(
       (value) => (value === '' ? undefined : value),

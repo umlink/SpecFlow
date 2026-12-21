@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"http://specflow.example.test:8080/"}
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -5,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router';
 import { ApiError } from '@/lib/api/client';
 import * as api from './api';
+import * as setup from './specflow-setup';
 import { DeveloperAccessPage } from './developer-access-page';
 
 vi.mock('@/lib/auth/session', () => ({
@@ -130,6 +132,11 @@ it('copies the complete origin/token configuration and keeps tutorial text free 
   harness();
   await createToken();
   const config = screen.getByRole('textbox', { name: 'SpecFlow 配置 JSON（开发电脑）' });
+  expect(window.location.origin).toBe('http://specflow.example.test:8080');
+  expect(screen.getByRole('link', { name: '下载完整 SpecFlow 文档包' })).toHaveAttribute(
+    'href',
+    window.location.origin + '/skills/specflow.zip',
+  );
   expect(config).toHaveAttribute('readonly');
   expect(config).toHaveValue(connectionJson);
   await user.click(screen.getByRole('button', { name: '复制配置' }));
@@ -208,4 +215,17 @@ it('keeps token and delete dialog on deletion failure', async () => {
   fireEvent.click(within(failure).getByRole('button', { name: '知道了' }));
   expect(screen.getByLabelText('SpecFlow 配置 JSON（开发电脑）')).toHaveValue(connectionJson);
   expect(screen.queryByRole('button', { name: '创建组织令牌' })).not.toBeInTheDocument();
+});
+
+it('does not fetch credentials or offer installation for invalid origins', async () => {
+  const originCheck = vi.spyOn(setup, 'isSpecflowOrigin').mockReturnValue(false);
+  try {
+    harness();
+    expect(await screen.findByText('平台地址无效')).toBeInTheDocument();
+    expect(api.listDeveloperTokens).not.toHaveBeenCalled();
+    expect(screen.queryByText('创建组织令牌')).not.toBeInTheDocument();
+    expect(screen.queryByText('下载完整 SpecFlow 文档包')).not.toBeInTheDocument();
+  } finally {
+    originCheck.mockRestore();
+  }
 });

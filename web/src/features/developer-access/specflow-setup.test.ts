@@ -1,7 +1,34 @@
 import { expect, it } from 'vitest';
-import { isLegacySpecflowGuide, specflowSetupMarkdown, specflowConfigJson } from './specflow-setup';
+import {
+  isSpecflowOrigin,
+  isLegacySpecflowGuide,
+  specflowSetupMarkdown,
+  specflowConfigJson,
+} from './specflow-setup';
 import { guideContext, renderGuideTemplate } from './guide-template';
 import release from '../../../specflow-release.json';
+
+it.each([
+  ['https://example.test:8443', true],
+  ['http://localhost:3000', true],
+  ['http://127.0.0.1', true],
+  ['http://[::1]:8080', true],
+  ['http://specflow.example.test:8080', true],
+  ['http://10.0.0.1', true],
+  ['http://203.0.113.1:9000', true],
+  ['http://[2001:db8::1]:8080', true],
+  ['http://user:pass@example.test', false],
+  ['http://example.test/api', false],
+  ['http://example.test?redirect=other', false],
+  ['http://example.test#fragment', false],
+  ['ftp://example.test', false],
+  ['file://', false],
+  ['https://user@example.test', false],
+  ['https://example.test/path', false],
+  ['null', false],
+])('checks Skill origin %s', (origin, allowed) => {
+  expect(isSpecflowOrigin(origin)).toBe(allowed);
+});
 
 it('serializes the platform and PAT together as a directly copyable JSON object', () => {
   const token = 'synthetic-"quoted"-token';

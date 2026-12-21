@@ -59,6 +59,11 @@ import {
   replaceResourceResponse,
 } from './developer-authoring.dto.js';
 import * as dto from './developer-rest.dto.js';
+import {
+  DeveloperRequirementSyncService,
+  requirementSyncInput,
+  requirementSyncResponse,
+} from './developer-requirement-sync.service.js';
 const modulesQueryInput = z.strictObject({ projectId: z.uuid(), requirementId: z.uuid() });
 const modulesBatchInput = businessModuleBatch.extend({
   projectId: z.uuid(),
@@ -108,6 +113,7 @@ export class DeveloperRestController {
   constructor(
     private readonly modules: BusinessModulesService,
     private readonly context: DeveloperContextService,
+    private readonly sync: DeveloperRequirementSyncService,
     private readonly planning: DeveloperPlanningService,
     private readonly tasks: DeveloperTasksService,
     private readonly defects: DeveloperDefectsService,
@@ -190,6 +196,21 @@ export class DeveloperRestController {
     @Body({ schema: requirementsInput }) input: z.infer<typeof requirementsInput>,
   ) {
     return this.read(actor, () => this.context.listRequirements(actor, input));
+  }
+  @Post('requirements/sync')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiEndpoint({
+    operationId: 'developerRequirementSync',
+    status: 200,
+    response: requirementSyncResponse,
+    description:
+      'Read a consistent requirement snapshot. Only changed sections are returned. Task and resource arrays replace the entire cached section.',
+  })
+  syncRequirement(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: requirementSyncInput }) input: z.infer<typeof requirementSyncInput>,
+  ) {
+    return this.read(actor, () => this.sync.read(actor, input));
   }
   @Post('requirements/context')
   @Header('Cache-Control', 'private, no-store')

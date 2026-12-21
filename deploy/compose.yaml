@@ -21,6 +21,7 @@ x-server: &server
     JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set a random secret of at least 32 characters}
     CSRF_SECRET: ${CSRF_SECRET:?set a random secret of at least 32 characters}
     APP_ORIGIN: ${APP_ORIGIN:?set the public origin}
+    PROJECT_WEBHOOK_KEY: ${PROJECT_WEBHOOK_KEY:-}
     REQUIREMENT_PREVIEW_ORIGIN: ${REQUIREMENT_PREVIEW_ORIGIN:-}
     TRUST_PROXY_CIDRS: ${TRUST_PROXY_CIDRS:?set only the dedicated nginx IP}
   expose: ["3000"]

@@ -51,8 +51,8 @@ flowchart TD
 ```mermaid
 sequenceDiagram
   actor U as 用户
-  participant S as SpecFlow
-  participant A as SpecFlow
+  participant S as AI 助手
+  participant A as SpecFlow 平台
   U->>S: 查询选定任务
   S->>A: 读取任务上下文
   A-->>S: 正文、版本与来源
@@ -92,7 +92,7 @@ $$
 - PRD 文件、技术方案等走纯 Markdown 阅读；业务正文存在版本化 `documents` JSON 时优先显示 JSON，并非同时合并 Markdown。Skill 仍按开发者 REST 的现有 Markdown 字段提交，不自行添加未定义的 JSON 字段，也不整篇替换已有复杂富文本而承诺格式无损。
 - 富文本支持基础强调、列表、任务列表、引用、分隔线、链接、表格、内部图片和代码块；Mermaid 存为 `language: mermaid` 的代码块。1～6 级标题、公式、脚注在纯 Markdown 能显示，不代表 4～6 级标题、公式节点、脚注节点能通过富文本 schema 保存。
 - 任务完成接口的 `summary`、检查结果和未验证项由服务端按字面文本转义后写入完成记录，不能塞入 Mermaid 或表格并期待按原语法渲染；需要格式化设计内容时放入技术方案正文。标题、备注等纯文本字段也不承担 Markdown 排版。
-- 技术方案 `bodyMd` 没有附件上传入口，服务端拒绝其中的 `aiflow-attachment:` 引用；本 Skill 的资料上传流程 仅上传 PRD/HTML 资料，不等于取得通用正文图片或视频上传能力。阅读能力不扩张写入权限。
+- 技术方案 `bodyMd` 没有附件上传入口，服务端拒绝其中的 `aiflow-attachment:` 引用；本 Skill 的资料上传流程仅上传 PRD/HTML 资料，不等于取得通用正文图片或视频上传能力。阅读能力不扩张写入权限。
 - 原始 HTML、脚本、iframe、内联 SVG、CSS 样式和事件不会作为任意 HTML 执行；HTML 交互稿仍走单独资料上传与隔离预览，不粘进 Markdown 充当可运行界面。
 - 未配置 YAML frontmatter 元数据解析、自动目录、定义列表、通用提示容器、`==高亮==`、上下标 Markdown 扩展或 emoji 短码转换；PlantUML、Graphviz、draw.io 等围栏按普通代码处理，不当作已安装图表渲染器。链接/HTML 也不能绕过安全过滤。
 - 交付前核对围栏配对、表格转义、公式定界符、脚注定义及 Mermaid 源码。将本节格式与目标字段的大小、版本、来源和权限约束同时满足，不以“能渲染”推导“能上传或能写入”。

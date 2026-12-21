@@ -51,6 +51,7 @@ export const candidatesSchema = z.strictObject({
 export const projectResponseSchema = z.strictObject({
   canManage: z.boolean().optional(),
   canGovern: z.boolean().optional(),
+  canManageWebhook: z.boolean().optional(),
   id: z.uuid(),
   key: z.string(),
   name: z.string(),

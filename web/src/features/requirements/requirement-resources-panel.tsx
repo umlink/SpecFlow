@@ -88,6 +88,7 @@ function ResourceIconButton({
 }
 
 function ResourceSelector({
+  portalContainer,
   scope,
   category,
   files,
@@ -103,10 +104,12 @@ function ResourceSelector({
   treeVersion: number;
   disabled: boolean;
   onSelect: (node: Pick<ResourceNode, 'id'>) => void;
+  portalContainer?: HTMLElement;
 }) {
   const label = category === 'prd' ? 'PRD' : '交互稿';
   return (
     <RemoteSearchSelect
+      portalContainer={portalContainer}
       label={category === 'prd' ? '选择 PRD' : '选择交互稿'}
       placeholder={`暂无${label}`}
       searchPlaceholder={`搜索${label}名称`}
@@ -328,18 +331,23 @@ function PrototypeReader({
   scope: ResourceScope;
   node: ResourceNode;
   available: boolean;
-  renderToolbar: (actions?: ReactNode) => ReactNode;
+  renderToolbar: (
+    entrySelector: ReactNode,
+    actions: ReactNode,
+    portalContainer?: HTMLElement,
+  ) => ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null),
     form = useRef<HTMLFormElement>(null),
     frame = useRef<HTMLIFrameElement>(null);
   const session = useSession();
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenRoot, setFullscreenRoot] = useState<HTMLElement>();
+  const fullscreen = Boolean(fullscreenRoot);
   const [fullscreenError, setFullscreenError] = useState('');
   useEffect(() => {
     const element = container.current;
     const updateFullscreen = () =>
-      setFullscreen(element !== null && document.fullscreenElement === element);
+      setFullscreenRoot(element && document.fullscreenElement === element ? element : undefined);
     document.addEventListener('fullscreenchange', updateFullscreen);
     return () => document.removeEventListener('fullscreenchange', updateFullscreen);
   }, [session.status]);
@@ -406,34 +414,34 @@ function PrototypeReader({
       ref={container}
       data-slot="prototype-reader"
       className={cn(
-        'flex min-h-[560px] flex-col gap-4 bg-background',
-        fullscreen && 'h-dvh min-h-0 overflow-hidden p-4',
+        'flex flex-col gap-4 bg-background',
+        fullscreen ? 'h-dvh min-h-0 overflow-hidden p-4' : 'grow',
       )}
     >
       {renderToolbar(
+        bundle && (
+          <Select
+            value={entryPath ?? null}
+            onValueChange={(path) => {
+              if (typeof path === 'string')
+                setEntryChoice({ id: node.id, revision: node.contentRevision, path });
+            }}
+          >
+            <SelectTrigger aria-label="预览入口" size="sm" className="max-w-[min(20rem,100%)]">
+              <SelectValue placeholder="选择 HTML 入口" />
+            </SelectTrigger>
+            <SelectContent portalContainer={fullscreenRoot}>
+              <SelectGroup>
+                {bundle.entries.map((path) => (
+                  <SelectItem key={path} value={path}>
+                    {path}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        ),
         <>
-          {bundle && (
-            <Select
-              value={entryPath ?? null}
-              onValueChange={(path) => {
-                if (typeof path === 'string')
-                  setEntryChoice({ id: node.id, revision: node.contentRevision, path });
-              }}
-            >
-              <SelectTrigger aria-label="预览入口" size="sm">
-                <SelectValue placeholder="选择 HTML 入口" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {bundle.entries.map((path) => (
-                    <SelectItem key={path} value={path}>
-                      {path}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          )}
           <Button
             variant="secondary"
             size="sm"
@@ -452,6 +460,7 @@ function PrototypeReader({
             {fullscreen ? <Minimize2 /> : <Maximize2 />}
           </ResourceIconButton>
         </>,
+        fullscreenRoot,
       )}
       {!available && (
         <p className="p-6 text-sm text-muted-foreground">尚未配置独立预览来源，可下载文件查看。</p>
@@ -474,15 +483,13 @@ function PrototypeReader({
             {entryPath && <input name="entryPath" value={entryPath} readOnly />}
           </form>
           <iframe
+            key={`${node.id}-${node.contentRevision}`}
             ref={frame}
             name={`prototype-${node.id}`}
             title={`交互稿：${node.name}`}
             sandbox="allow-scripts"
             referrerPolicy="no-referrer"
-            className={cn(
-              'w-full flex-1 border-0 bg-white',
-              fullscreen ? 'min-h-0' : 'min-h-[560px]',
-            )}
+            className={cn('w-full flex-1 border-0 bg-white', fullscreen ? 'min-h-0' : 'min-h-64')}
           />
         </>
       )}
@@ -940,11 +947,16 @@ export function RequirementResourcesPanel({
     </div>
   ) : null;
   const currentTreeVersion = query.data.treeVersion;
-  function renderToolbar(previewActions?: ReactNode) {
+  function renderToolbar(
+    entrySelector?: ReactNode,
+    previewActions?: ReactNode,
+    portalContainer?: HTMLElement,
+  ) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <ResourceSelector
+            portalContainer={portalContainer}
             scope={scope}
             category={category}
             files={files}
@@ -967,6 +979,7 @@ export function RequirementResourcesPanel({
               修订 {selected.contentRevision} · {Math.ceil((selected.sizeBytes ?? 0) / 1024)} KB
             </span>
           )}
+          {entrySelector}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button
@@ -1011,10 +1024,11 @@ export function RequirementResourcesPanel({
       </div>
     );
   }
+  const previewLayout = category === 'prototype' && 'flex grow flex-col';
   return (
     <section
       aria-label={category === 'prd' ? 'PRD 文档' : '需求交互稿'}
-      className="min-w-0 space-y-4"
+      className={cn('min-w-0 space-y-4', previewLayout)}
     >
       <FeedbackDialog
         type={unknownResult ? 'warning' : 'error'}
@@ -1090,8 +1104,8 @@ export function RequirementResourcesPanel({
           if (files.length) run(() => uploaded(files, target));
         }}
       />
-      <div className="min-h-[600px] min-w-0">
-        <div className="min-w-0">
+      <div className={cn('min-w-0', previewLayout || 'min-h-[600px]')}>
+        <div className={cn('min-w-0', previewLayout)}>
           {selected ? (
             <>
               {category === 'prd' ? (
@@ -1106,7 +1120,7 @@ export function RequirementResourcesPanel({
                 />
               ) : (
                 <PrototypeReader
-                  key={`${selected.id}-${selected.contentRevision}-${session.scopeVersion}`}
+                  key={`${scopeKey}-${session.scopeVersion}`}
                   scope={scope}
                   node={selected}
                   available={query.data.previewAvailable}

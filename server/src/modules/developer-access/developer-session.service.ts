@@ -62,6 +62,7 @@ export class DeveloperSessionService {
       userId: actor.userId,
       tenantId: parent.tenantId,
       personalTokenId: parent.id,
+      capabilities: ['requirementSync', 'taskContextSync', 'taskStatusScopes'],
     };
   }
   async authenticate(header: string | undefined): Promise<Actor> {

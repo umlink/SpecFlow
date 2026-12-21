@@ -1,5 +1,6 @@
 import {
   canGovernProject,
+  canManageWebhook,
   isProjectManager,
   projectMemberRoles,
 } from '../access/project-permissions.js';
@@ -229,6 +230,7 @@ export class ProjectsService {
       )),
       canManage: isProjectManager(actor, scope),
       canGovern: canGovernProject(actor, scope),
+      ...(management ? { canManageWebhook: canManageWebhook(actor, scope) } : {}),
     };
   }
 
@@ -320,7 +322,14 @@ export class ProjectsService {
               version: { increment: 1 },
             },
           });
-          if (operation === 'archive') await this.invalidate(tx, tenantId, projectId);
+          if (operation === 'archive') {
+            await this.invalidate(tx, tenantId, projectId);
+            // Invalidate queued deliveries even if the project is restored immediately.
+            await tx.projectWebhook.updateMany({
+              where: { tenantId, projectId },
+              data: { version: { increment: 1 } },
+            });
+          }
           await writeAudit(tx, {
             tenantId,
             actorUserId: actor.userId,

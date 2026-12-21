@@ -526,8 +526,7 @@ function ScopedDetail({
               {!readonly && query.data.state === 'active' && (
                 <CopyForAiButton
                   reference={{ tenantId, projectId, type: 'test_case', id: caseId }}
-                  intent="smoke_test"
-                  label="复制自测指令"
+                  canExecute
                 />
               )}
             </>

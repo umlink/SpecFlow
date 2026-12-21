@@ -25,6 +25,7 @@ import { ProjectsModule } from '../projects/projects.module.js';
 import { TasksModule } from '../tasks/tasks.module.js';
 import { DeveloperTokensService } from './developer-tokens.service.js';
 import { DeveloperContextService } from './developer-context.service.js';
+import { DeveloperRequirementSyncService } from './developer-requirement-sync.service.js';
 import { DeveloperTokensController } from './developer-tokens.controller.js';
 import { DefectsModule } from '../defects/defects.module.js';
 import { DeveloperDefectsService } from './developer-defects.service.js';
@@ -64,6 +65,7 @@ import {
     DeveloperRestGuard,
     DeveloperTokensService,
     DeveloperContextService,
+    DeveloperRequirementSyncService,
     DeveloperTasksService,
     DeveloperPlanningService,
     DeveloperAuthoringService,

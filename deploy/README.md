@@ -4,6 +4,8 @@ Compose 提供 MySQL 8.4、一次性迁移、两个 Nest 副本和托管 SPA 的
 
 ## 配置与启动
 
+项目群通知为可选功能。所有环境均需先执行 `20261215000100_project_webhooks` 和 `20261215000200_project_webhook_attempt` 迁移，再启动新服务。启用机器人时用 `openssl rand -hex 32` 生成独立的 `PROJECT_WEBHOOK_KEY`，通过服务端环境变量安全注入并妥善保管。所有副本必须一致，密钥丢失或更换后需重新填写各项目的地址。确认 `APP_ORIGIN` 是成员可打开的网页地址，允许服务端通过 HTTPS 访问所用的 `qyapi.weixin.qq.com` 或 `open.feishu.cn`。飞书支持关键词 `SpecFlow`，暂不支持额外签名密钥。
+
 ```sh
 cp deploy/.env.example deploy/.env
 # 编辑deploy/.env，设置独立随机凭据和实际公共origin；密码URL保留字符须编码

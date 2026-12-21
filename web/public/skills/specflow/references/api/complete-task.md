@@ -1,6 +1,6 @@
 # 完成本人任务
 
-幂等业务写入。
+幂等业务写入。**首次完成必须提交 `checks`，包含 1～20 项实际检查，全部为 `passed`。** 恢复原请求时保持原参数。
 
 ## 固定请求模板
 
@@ -35,7 +35,7 @@
 
 ## 调用前
 
-先读当前任务、关联需求和采用 PRD。仅登记既有交付时，将执行记录中的任务版本、需求版本及采用资料修订与本次读取逐项核对；版本变化时先比较差异，不能直接换用新版本提交旧结论。仅当前负责人、in_progress 任务与有效项目可写，须核实 complete_my_task 可用；expectedVersion/requirementVersion/sources 规则同 update-task-state。用户选择执行包含完成回写授权。回写前查询当前方案，核对仍为 ready、contextHash 和 revision 均与采用方案一致，并核对相关代码（含未提交改动）仍与已审基线一致。修订变化先比较正文；只有任务版本变化时核对归属、状态和变更字段。沿用仍有效的证据，对影响验收或实现的差异补审后再使用已核实版本。必要项缺证或失败时保留当前状态。回写摘要限交付结果、实际检查及影响验收的缺口。
+交付审查后用一次[任务详情](get-task.md)核对任务、关联需求和目录，按[需求缓存](../cache.md)只补缺失或变化的 PRD。同一核对节点已有完整结果且期间无等待、写入、冲突或来源变化时直接复用。完成写入后的状态回读另算。仅登记既有交付时，将执行记录中的任务版本、需求版本及采用资料修订与本次读取逐项核对；版本变化时先比较差异，不能直接换用新版本提交旧结论。仅当前负责人、in_progress 任务与有效项目可写，须核实 complete_my_task 可用；expectedVersion/requirementVersion/sources 规则同 update-task-state。用户选择执行包含完成回写授权。涉及代码交付时沿用本次[引导词交付核对](get-project-coding-rules.md#交付判定)，不以方案指纹替代规则版本。回写前查询当前方案，核对仍为 ready、contextHash 和 revision 均与采用方案一致，并核对相关代码（含未提交改动）仍与已审基线一致。修订变化先比较正文；只有任务版本变化时核对归属、状态和变更字段。沿用仍有效的证据，对影响验收或实现的差异补审后再使用已核实版本。必要项缺证或失败时保留当前状态。回写摘要限交付结果、实际检查及影响验收的缺口。
 
 ## 请求字段
 
@@ -48,7 +48,7 @@
 - `sources[].contentRevision` 必填 integer，最小 0；不含最小值
 - `idempotencyKey` 必填 string，正则 `^[\x21-\x7e]{1,64}$`
 - `summary` 必填 string，最少字符 1；最多字符 4000
-- `checks` 必填 `array<object>`，首次完成 1～20 项，全部 passed
+- `checks` 可选 `array<object>`，**首次完成必填**。仅接口结构允许省略，恢复时不得增删原检查项
 - `checks[].name` 必填 string，最少字符 1；最多字符 200
 - `checks[].command` 可选 string / null，最少字符 1；最多字符 1000；默认 `null`
 - `checks[].status` 必填 string，枚举 "passed", "failed", "not_run"

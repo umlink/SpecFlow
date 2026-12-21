@@ -8,6 +8,13 @@ import { CurrentActor } from '../identity/actor.js';
 import type { Actor } from '../identity/actor.js';
 import { ApiErrors } from '../../common/decorators/api-errors.js';
 import { ProjectsService } from './projects.service.js';
+import { ProjectWebhookService } from './project-webhook.service.js';
+import {
+  projectWebhookResponse,
+  updateProjectWebhook,
+  testProjectWebhook,
+  webhookTestResponse,
+} from './dto/project-webhook.dto.js';
 import { ProjectCodingRulesService } from './project-coding-rules.service.js';
 import {
   projectCodingRulesResponse,
@@ -39,7 +46,37 @@ export class ProjectsController {
   constructor(
     private readonly projects: ProjectsService,
     private readonly codingRules: ProjectCodingRulesService,
+    private readonly webhook: ProjectWebhookService,
   ) {}
+
+  @Get(':projectId/webhook')
+  @ApiEndpoint({ operationId: 'getProjectWebhook', status: 200, response: projectWebhookResponse })
+  getWebhook(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams }) params: z.infer<typeof projectScopeParams>,
+  ) {
+    return this.webhook.get(actor, params);
+  }
+
+  @Patch(':projectId/webhook')
+  @ApiEndpoint({ operationId: 'saveProjectWebhook', status: 200, response: projectWebhookResponse })
+  saveWebhook(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams }) params: z.infer<typeof projectScopeParams>,
+    @Body({ schema: updateProjectWebhook }) body: z.infer<typeof updateProjectWebhook>,
+  ) {
+    return this.webhook.save(actor, params, body);
+  }
+
+  @Post(':projectId/webhook/test')
+  @ApiEndpoint({ operationId: 'testProjectWebhook', status: 200, response: webhookTestResponse })
+  testWebhook(
+    @CurrentActor() actor: Actor,
+    @Param({ schema: projectScopeParams }) params: z.infer<typeof projectScopeParams>,
+    @Body({ schema: testProjectWebhook }) body: z.infer<typeof testProjectWebhook>,
+  ) {
+    return this.webhook.test(actor, params, body);
+  }
 
   @Get(':projectId/coding-rules')
   @ApiEndpoint({

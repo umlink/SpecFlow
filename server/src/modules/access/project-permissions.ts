@@ -25,3 +25,12 @@ export function canGovernProject(actor: Pick<Actor, 'userId'>, scope: Management
 export function isProjectManager(actor: Pick<Actor, 'userId'>, scope: ManagementScope): boolean {
   return canGovernProject(actor, scope) || scope.projectMember?.role === projectMemberRoles.admin;
 }
+
+// Exporting project events requires a project role, independent of organization roles.
+export function canManageWebhook(actor: Pick<Actor, 'userId'>, scope: ManagementScope): boolean {
+  return (
+    scope.projectMember?.role === projectMemberRoles.admin ||
+    (scope.projectMember?.role === projectMemberRoles.leader &&
+      scope.project.leaderId === actor.userId)
+  );
+}

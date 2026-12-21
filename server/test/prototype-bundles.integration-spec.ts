@@ -324,7 +324,24 @@ describe('private static prototype bundles, real HTTP/MySQL', () => {
     }
     expect(cloud.objects.size).toBe(before);
   });
-  it('requires an explicit HTML entry when index.html is absent; keeps existing HTML uploads usable', async () => {
+  it('opens the sole root HTML page ahead of nested application indexes', async () => {
+    const uploaded = await upload(
+      prototypeZip([
+        { path: 'B端后台原型/index.html', data: '<html>Admin</html>' },
+        { path: 'C端交互原型/detail.html', data: '<html>Detail</html>' },
+        { path: 'C端交互原型/index.html', data: '<html>Client</html>' },
+        { path: '原型预览入口.html', data: '<html>Landing</html>' },
+      ]),
+    );
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
+    const file = attachmentSchema.parse(uploaded.json<unknown>());
+    expect(file.prototypeBundle?.defaultEntry).toBe('原型预览入口.html');
+    const node = await mount(file.id);
+    const opened = await open(node);
+    expect(opened.statusCode, opened.body).toBe(303);
+    expect((await asset(String(opened.headers.location))).body).toContain('Landing');
+  });
+  it('requires an explicit HTML entry for ambiguous pages; keeps existing HTML uploads usable', async () => {
     const uploaded = await upload(
       prototypeZip([
         { path: 'pages/first.html', data: '<html>First</html>' },

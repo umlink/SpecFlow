@@ -5,8 +5,8 @@
 ## 一次选择，当前会话复用
 
 1. 宿主已有 HTTP 工具，且支持 JSON/multipart、真实状态、关闭自动重试/重定向及敏感值处理：直接使用，不检查其他工具。
-2. 否则使用宿主已知可用的 curl：Windows PowerShell 明确调用 `curl.exe`；macOS/Linux 的 bash/zsh 调用 `curl`；已有 PowerShell 7 的其他系统也可调用对应本机 curl。只读 [curl 调用模板](http-curl.md) 的当前 shell 分支。
-3. Windows 没有可用 curl 时，使用已在运行的 Windows PowerShell 5.1 或 PowerShell 7，按 [PowerShell HTTP 模板](http-powershell.md) 调用。macOS/Linux 已有 PowerShell 7 也可使用同模板。
+2. Windows PowerShell 5.1 发送长篇中文 Markdown（如 PRD、技术方案）时，若已有独立 JSON 序列化能力和 curl.exe，优先生成 UTF-8 无 BOM 请求文件，按 [curl 模板](http-curl.md)发送，避免用 ConvertTo-Json 处理长正文。其他情况在 PowerShell 5.1 或 7 中按 [PowerShell HTTP 模板](http-powershell.md) 复用同一 HttpClient，连续请求不重复启动进程。
+3. 其他 shell 或上述能力不可用时，使用已有 curl 及安全 JSON 处理能力。Windows 明确调用 `curl.exe`，macOS/Linux 调用 `curl`，只读 [curl 调用模板](http-curl.md) 的当前 shell 分支。
 4. 工具未知时最多定点检查一个候选是否存在；同一会话记录结果，不循环探测、不遍历 PATH/目录、不安装依赖。现有能力不满足时说明具体缺口并停止该调用。
 
 会话复用选择的工具和已读协议、接口模板；上下文中已有且未发生工具错误或用户切换时，不做版本探测、不读契约指纹、OpenAPI 或无关接口。上下文丢失时只重读当前需要的说明，不以“已读缓存”为由省略接口调用前的业务条件。
@@ -27,7 +27,7 @@
 - **projectId** 用户明确选择/网页引用，或同 origin、本人及组织的已确认业务状态；不在认证 config.json 中读写。缺失才查候选，不扫描代码猜测。
 - **requirementId / taskId / defectId / caseId / moduleId** 已选对象的真实 ID 或前一步成功创建响应；编码不能直接当 UUID。
 - **idempotencyKey** 当前已确认操作在发送前生成并保存的一把稳定键；结果未知重放时读取原键，参数也逐项复用。
-- **limit** 模板给定的默认页大小或本次已确认页大小；续页保持不变。
+- **limit** 优先按用户指定的合法页大小，否则用接口模板标明的浏览或全量值；同一游标链保持不变。
 - **cursor** 当前列表上一页的 `data.pageInfo.nextCursor`，首页省略；需求关联任务另取 `data.tasks.pageInfo.nextCursor`。
 - **筛选字段** 用户明确给定、且本接口字段说明允许的本次过滤值；未指定省略，续页保持原样。
 - **业务正文、清单、检查** 当前阶段已确认内容和实际证据；使用本接口约定的原生数组/对象，不把 JSON 再编码成字符串。

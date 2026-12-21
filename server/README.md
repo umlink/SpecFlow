@@ -32,6 +32,8 @@ pnpm start:dev
 
 ## 初始化与数据库
 
+启动新版本前依次应用 `20261215000100_project_webhooks` 和 `20261215000200_project_webhook_attempt` 迁移。需求变更和项目归档都会访问机器人表，未启用通知的环境也需要迁移。启用前在服务端设置独立的 `PROJECT_WEBHOOK_KEY`（32 字节随机值，64 位十六进制），所有副本共用同一密钥。未配置时服务仍可启动，项目无法启用或测试机器人。生产配置见[部署说明](../deploy/README.md#配置与启动)。
+
 ```sh
 pnpm db:validate
 pnpm db:check

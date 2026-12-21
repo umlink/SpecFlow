@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { technicalPlanResponse } from '../tasks/dto/task-technical-plans.dto.js';
+import { codingRulesSnapshot } from '../projects/dto/project-coding-rules.dto.js';
 import { requirementResponse } from '../requirements/dto/requirements.dto.js';
 import { taskResponse, taskList } from '../tasks/dto/tasks.dto.js';
 import { resourceNode, resourceMarkdown } from '../requirements/dto/requirement-resources.dto.js';
@@ -13,6 +15,7 @@ export const sessionResponse = z.strictObject({
   userId: z.uuid(),
   tenantId: z.uuid(),
   personalTokenId: z.uuid(),
+  capabilities: z.array(z.string()),
 });
 export const tenantContextResponse = z.strictObject({
   tenant: z.strictObject({ id: z.uuid(), name: z.string(), status: z.string() }),
@@ -87,6 +90,12 @@ export const requirementContextResponse = z.strictObject({
 });
 export const taskContextResponse = z.strictObject({
   task: taskResponse,
+  plan: technicalPlanResponse.optional(),
+  codingRules: codingRulesSnapshot.optional(),
+  requirementHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   requirement: requirementContextResponse.nullable(),
   iteration,
   availableActions: z.array(z.string()),

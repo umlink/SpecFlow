@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import { createWriteStream } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -30,7 +31,11 @@ export async function* xlsxChunks(
       output.destroy();
       await closed;
     }
-    await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    try {
+      await rm(directory, { recursive: true, force: true, maxRetries: 2 });
+    } catch {
+      Logger.warn({ event: 'xlsx_temp_cleanup_failed' }, 'ExcelExport');
+    }
   };
   try {
     const stream = createWriteStream(path, { flags: 'wx', mode: 0o600 });
@@ -41,6 +46,9 @@ export async function* xlsxChunks(
     stream.on('error', (error) => {
       writeError = error;
     });
+    const checkWrite = () => {
+      if (writeError) throw writeError;
+    };
     const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
       stream,
       useStyles: true,
@@ -60,6 +68,7 @@ export async function* xlsxChunks(
     checkSize(bytes);
     for await (const values of rows) {
       if (cancelled()) return;
+      checkWrite();
       bytes += Buffer.byteLength(JSON.stringify(values));
       checkSize(bytes);
       // Only primitive values are accepted: strings (including formula prefixes) stay text.
@@ -70,9 +79,12 @@ export async function* xlsxChunks(
       row.commit();
     }
     if (cancelled()) return;
+    checkWrite();
     await workbook.commit();
     await closed;
-    if (writeError) throw writeError;
+    checkWrite();
+    checkSize(stream.bytesWritten);
+    if (cancelled()) return;
     const data = await readFile(path);
     checkSize(data.length);
     await cleanup();

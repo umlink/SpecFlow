@@ -100,7 +100,9 @@ $specflow 填报工时 DEMO-T-23 完成导入异常处理 1.5小时
 
 ## 快速开始
 
-已有 SpecFlow 实例时，先安装 Skill，再从手头的任务、用例或缺陷进入。需要自建实例时，可在本地启动，或按 [Docker Compose 部署指南](deploy/README.md)配置自托管环境。
+- 已有可用实例，直接[安装 Skill 并登录](#安装初始化与登录)。
+- 第一次从源码运行，按[本地环境搭建与启动指南](docs/local-development.md)建库、登录并体验演示项目，也可以交给 AI 执行。
+- 自托管环境见 [Docker Compose 部署指南](deploy/README.md)。
 
 ### 安装、初始化与登录
 
@@ -142,43 +144,9 @@ Skill 安装在编码助手的 Skills 目录中。`.specflow/` 位于**目标代
 
 ### 本地启动
 
-准备 Node.js **22.23.4**、pnpm **10.33.4** 和一个独立的 MySQL 开发数据库。命令在仓库根目录执行。
+推荐 Node.js **22.23.4**、pnpm **10.33.4** 和独立的 MySQL 8.4 开发库。首次运行请按[本地环境搭建与启动指南](docs/local-development.md)安装依赖、配置服务端、迁移数据库并初始化账号。体验现有项目时，记得初始化演示数据并使用演示账号登录。
 
-1. 安装依赖。
-
-   ```sh
-   pnpm --dir server install --frozen-lockfile
-   pnpm --dir web install --frozen-lockfile
-   ```
-
-2. 将 [server/.env.example](server/.env.example) 复制为 `server/.env`，已有配置时编辑现有文件。填入开发库的 `DATABASE_URL`，将 `APP_ORIGIN` 设为浏览器实际访问的地址（默认 `http://127.0.0.1:5173`），分别为 `JWT_ACCESS_SECRET` 和 `CSRF_SECRET` 设置独立的随机密钥。生成 Prisma 客户端并应用迁移。
-
-   ```sh
-   pnpm --dir server db:generate
-   pnpm --dir server db:migrate:deploy
-   ```
-
-3. 首次初始化时，在 `server/.env` 中设置 `PLATFORM_ADMIN_EMAIL`、`PLATFORM_ADMIN_USERNAME` 和 `PLATFORM_ADMIN_PASSWORD`，然后创建平台管理员。
-
-   ```sh
-   pnpm --dir server platform:init
-   ```
-
-4. 在两个终端分别启动服务。
-
-   ```sh
-   # 终端一
-   pnpm --dir server start:dev
-   ```
-
-   ```sh
-   # 终端二
-   pnpm --dir web dev
-   ```
-
-打开 [Web 工作区](http://127.0.0.1:5173)，使用初始化的管理员账号登录。Vite 默认将 `/api` 转发到本机 `3000` 端口。可通过[就绪探针](http://127.0.0.1:3000/api/health/ready)确认后端能访问数据库。
-
-想在独立演示组织中试用，可按后端文档运行 `seed:demo`。基础文本业务可直接使用，上传私有附件及预览交互稿需要相应的存储与预览配置。[初始化与演示数据](server/README.md#初始化与数据库) · [附件和预览配置](deploy/README.md#七牛与交互稿预览)
+已完成初始化后，先启动 MySQL，在仓库根目录打开两个终端，分别运行 `pnpm --dir server start:dev` 和 `pnpm --dir web dev`，再打开 [Web 工作区](http://127.0.0.1:5173)。
 
 ## 架构与技术栈
 
@@ -227,6 +195,7 @@ pnpm --dir web api:check
 
 | 需要了解     | 入口                                                                            |
 | ------------ | ------------------------------------------------------------------------------- |
+| 本地运行     | [本地环境搭建与启动指南](docs/local-development.md)                             |
 | 产品与权限   | [产品设计](docs/product-design.md) · [权限体系](docs/permissions.md)            |
 | 编码助手接入 | [安装、认证、场景与恢复](web/docs/developer-access.md)                          |
 | 业务 UI      | [系统 UI 风格](web/docs/ui-design.md) · [Web 开发规范](web/docs/development.md) |

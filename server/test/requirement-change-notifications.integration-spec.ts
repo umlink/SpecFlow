@@ -193,6 +193,53 @@ describe('requirement change reads and delayed notifications', () => {
     expect((await notifications(row.id)).map((entry) => entry.userId)).toEqual([f.leader.userId]);
   });
 
+  it('deduplicates a full batch of 200 due revisions across concurrent scanners', async () => {
+    const service = f.app.get(RequirementChangesService);
+    const ids = Array.from({ length: 200 }, () => newId());
+    const keys = ids.map((id) => `requirement_change:${id}:1`);
+    const dueAt = new Date('2001-01-01T00:00:00Z');
+    try {
+      await f.db.requirements.createMany({
+        data: ids.map((id, index) => ({
+          id,
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          code: `BATCH-R-${index + 1}`,
+          title: '满批通知',
+          priority: 'P2',
+          createdBy: f.member.userId,
+        })),
+      });
+      await f.db.requirementChangeNotificationBuffers.createMany({
+        data: ids.map((requirementId) => ({
+          ...scope(requirementId),
+          firstRevision: 1,
+          lastRevision: 1,
+          lastChangedAt: dueAt,
+          notifyAfter: dueAt,
+          actorIdsJson: [],
+        })),
+      });
+      await Promise.all([service.enqueueDue(), service.enqueueDue()]);
+      const jobs = await f.db.jobs.findMany({
+        where: { dedupeKey: { in: keys }, status: 'pending' },
+        select: { dedupeKey: true },
+      });
+      expect(jobs.map((row) => row.dedupeKey).sort()).toEqual([...keys].sort());
+      expect(
+        await f.db.requirementChangeNotificationBuffers.count({
+          where: { requirementId: { in: ids } },
+        }),
+      ).toBe(ids.length);
+    } finally {
+      await f.db.jobs.deleteMany({ where: { dedupeKey: { in: keys } } });
+      await f.db.requirementChangeNotificationBuffers.deleteMany({
+        where: { requirementId: { in: ids } },
+      });
+      await f.db.requirements.deleteMany({ where: { tenantId: f.tenantId, id: { in: ids } } });
+    }
+  });
+
   it('batches failed cleanup and pending enqueue without touching other due buffers', async () => {
     const service = f.app.get(RequirementChangesService);
     const seed = async () => {
@@ -260,7 +307,7 @@ describe('requirement change reads and delayed notifications', () => {
     });
     const keys = [...items, waiting].map((item) => item.key);
     try {
-      await service.enqueueDue();
+      await Promise.all([service.enqueueDue(), service.enqueueDue()]);
       expect(
         await f.db.jobs.count({
           where: { dedupeKey: { in: [failedA.key, failedB.key] }, status: 'failed' },

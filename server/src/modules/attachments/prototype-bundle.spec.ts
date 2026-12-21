@@ -40,3 +40,45 @@ it('rejects gzip archives without tar headers and streams an output cap', async 
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+function tarPage() {
+  const tar = Buffer.alloc(2048);
+  tar.write('index.html');
+  tar.write('0000644', 100);
+  tar.write('00000000001', 124);
+  tar.fill(32, 148, 156);
+  tar.write('0', 156);
+  tar.write('ustar', 257);
+  tar.write('00', 263);
+  const checksum = tar.subarray(0, 512).reduce((sum, byte) => sum + byte, 0);
+  tar.write(checksum.toString(8).padStart(6, '0') + '\0 ', 148);
+  tar.write('x', 512);
+  return tar;
+}
+
+it.each(['complete', 'bad checksum', 'oversized tail'])(
+  'checks gzip after the TAR terminator: %s',
+  async (kind) => {
+    const directory = await mkdtemp(join(tmpdir(), 'prototype-bundle-test-'));
+    try {
+      const path = join(directory, 'site.tgz');
+      const tail = Buffer.alloc(kind === 'oversized tail' ? 22 * 1024 * 1024 : 512 * 1024);
+      const data = gzipSync(Buffer.concat([tarPage(), tail]));
+      if (kind === 'bad checksum')
+        data.writeUInt32LE((data.readUInt32LE(data.length - 8) ^ 1) >>> 0, data.length - 8);
+      await writeFile(path, data);
+      const result = extractPrototypeBundle(
+        path,
+        directory,
+        AbortSignal.timeout(5000),
+        'application/gzip',
+      );
+      if (kind === 'complete')
+        await expect(result).resolves.toMatchObject({ defaultEntry: 'index.html' });
+      else
+        await expect(result).rejects.toMatchObject({ status: kind === 'bad checksum' ? 400 : 413 });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);

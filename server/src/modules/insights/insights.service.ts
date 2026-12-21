@@ -114,7 +114,10 @@ export class InsightsService {
     return heavy ? runHeavyQuery(tid, action) : action();
   }
   private async settings(tx: Prisma.TransactionClient, tenantId: string): Promise<Settings> {
-    const row = await tx.tenantSettings.findUnique({ where: { tenantId } });
+    const row = await tx.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { timezone: true },
+    });
     if (!row) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
     return settingsSchema.parse(row);
   }

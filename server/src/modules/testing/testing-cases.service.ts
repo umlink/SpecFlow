@@ -15,13 +15,7 @@ import type { Actor } from '../identity/actor.js';
 import * as dto from './dto/testing.dto.js';
 import { qualifiedAssignee } from '../work-items/work-item-policy.js';
 import { validateCaseModule } from './testing-module.js';
-
-const ACTIVE_CASES_PER_REQUIREMENT = 200;
-const CASE_KIND = 'C';
-export const testCaseCodeSchema = z
-  .string()
-  .max(32)
-  .regex(/^[A-Za-z][A-Za-z0-9_-]{0,15}-C-[1-9]\d{0,9}$/);
+import { ACTIVE_CASES_PER_REQUIREMENT, reserveTestCaseCodes } from './test-case-rules.js';
 
 const summarySelect = {
   businessModule: { select: { id: true, name: true } },
@@ -479,7 +473,8 @@ export class TestingCasesService {
             if (activeCount >= ACTIVE_CASES_PER_REQUIREMENT) {
               throw new BusinessError(409, 'TEST_CASE_LIMIT_EXCEEDED');
             }
-            const code = await nextTestCaseCode(tx, tenantId, projectId);
+            const codeAt = await reserveTestCaseCodes(tx, tenantId, projectId, 1);
+            const code = codeAt(0);
             await validateCaseModule(tx, tenantId, projectId, requirementId, body.businessModuleId);
             await qualifiedAssignee(tx, tenantId, projectId, body.assigneeId ?? actor.userId);
             const now = new Date();
@@ -808,20 +803,4 @@ export class TestingCasesService {
       { maxWait: 200, timeout: 8000 },
     );
   }
-}
-
-export async function nextTestCaseCode(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  projectId: string,
-): Promise<string> {
-  await tx.$executeRaw`INSERT INTO business_code_counters (tenant_id,project_id,kind,\`last_value\`) VALUES (${tenantId},${projectId},${CASE_KIND},1) ON DUPLICATE KEY UPDATE \`last_value\`=\`last_value\`+1`;
-  const counter = await tx.businessCodeCounters.findUniqueOrThrow({
-    where: { tenantId_projectId_kind: { tenantId, projectId, kind: CASE_KIND } },
-  });
-  const project = await tx.projects.findFirstOrThrow({
-    where: { tenantId, id: projectId },
-    select: { key: true },
-  });
-  return testCaseCodeSchema.parse(`${project.key}-C-${counter.lastValue}`);
 }

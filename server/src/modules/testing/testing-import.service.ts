@@ -15,13 +15,12 @@ import type { Actor } from '../identity/actor.js';
 import { qualifiedAssignees } from '../work-items/work-item-policy.js';
 import { xlsxChunks } from '../exports/xlsx.js';
 import { xmindFile } from '../exports/xmind.js';
-import { testCaseCodeSchema } from './testing-cases.service.js';
+import { ACTIVE_CASES_PER_REQUIREMENT, reserveTestCaseCodes } from './test-case-rules.js';
 import * as dto from './dto/testing.dto.js';
 import * as importDto from './dto/testing-import.dto.js';
 import { importExcelHeaders, parseExcelCases, parseXmindCases } from './testing-import-parser.js';
 
-const maximumBytes = 5 * 1024 * 1024;
-const activeCasesPerRequirement = 200;
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 const userRows = z.array(z.object({ userId: z.string(), displayName: z.string() }));
 const requirementRow = z.object({ id: z.string(), status: z.string(), title: z.string() });
 type ImportFormat = z.infer<typeof importDto.testCaseImportFormat>;
@@ -47,14 +46,18 @@ export class TestingImportService {
       const chunks: Buffer[] = [];
       let size = 0;
       for await (const chunk of part.file) {
-        if (!Buffer.isBuffer(chunk) || (size += chunk.length) > maximumBytes) {
+        if (!Buffer.isBuffer(chunk) || (size += chunk.length) > MAX_IMPORT_BYTES) {
           part.file.destroy();
           throw new BusinessError(413, 'FILE_TOO_LARGE');
         }
         chunks.push(chunk);
       }
       if (part.file.truncated) throw new BusinessError(413, 'FILE_TOO_LARGE');
-      result = { bytes: Buffer.concat(chunks), filename: part.filename, mimetype: part.mimetype };
+      result = {
+        bytes: chunks.length === 1 && chunks[0] ? chunks[0] : Buffer.concat(chunks, size),
+        filename: part.filename,
+        mimetype: part.mimetype,
+      };
     }
     if (!result) throw new BusinessError(400, 'INVALID_MULTIPART');
     return result;
@@ -80,7 +83,7 @@ export class TestingImportService {
     return requirement;
   }
 
-  private async parsed(format: ImportFormat, bytes: Buffer) {
+  private async parseImportFile(format: ImportFormat, bytes: Buffer) {
     return format === 'xlsx' ? parseExcelCases(bytes) : parseXmindCases(bytes);
   }
 
@@ -101,7 +104,7 @@ export class TestingImportService {
     const ext = file.filename.slice(file.filename.lastIndexOf('.') + 1).toLowerCase();
     if (ext !== format)
       throw new BusinessError(400, 'INVALID_FILE_TYPE', '文件扩展名与导入格式不一致。');
-    const rows = await this.parsed(format, file.bytes);
+    const rows = await this.parseImportFile(format, file.bytes);
     const fileHash = createHash('sha256').update(file.bytes).digest('hex');
     return dbTransaction(
       this.db,
@@ -125,7 +128,7 @@ export class TestingImportService {
           async () => {
             await this.access.project(actor, tenantId, projectId, { tx, write: true });
             await this.assertRequirement(tx, tenantId, projectId, requirementId, true);
-            const [modules, memberRows, existingCases, activeCount] = await Promise.all([
+            const [modules, memberRows, existingCases] = await Promise.all([
               tx.requirementBusinessModules.findMany({
                 where: { tenantId, projectId, requirementId },
                 select: { id: true, name: true },
@@ -133,20 +136,23 @@ export class TestingImportService {
               tx.$queryRaw`SELECT pm.user_id AS userId,u.display_name AS displayName FROM project_members pm INNER JOIN tenant_members tm ON tm.tenant_id=pm.tenant_id AND tm.user_id=pm.user_id INNER JOIN users u ON u.id=pm.user_id WHERE pm.tenant_id=${tenantId} AND pm.project_id=${projectId} AND pm.status='active' AND tm.status='active' AND u.status='active'`,
               tx.testCases.findMany({
                 where: { tenantId, projectId, requirementId },
-                select: { businessModuleId: true, title: true },
-              }),
-              tx.testCases.count({
-                where: { tenantId, projectId, requirementId, state: 'active' },
+                select: { businessModuleId: true, title: true, state: true },
               }),
             ]);
             const members = userRows.parse(memberRows);
             const moduleByName = new Map(modules.map((item) => [item.name, item.id]));
             const usersByName = new Map<string, string[]>();
-            for (const member of members)
-              usersByName.set(member.displayName, [
-                ...(usersByName.get(member.displayName) ?? []),
-                member.userId,
-              ]);
+            for (const member of members) {
+              const matches = usersByName.get(member.displayName);
+              if (matches) matches.push(member.userId);
+              else usersByName.set(member.displayName, [member.userId]);
+            }
+            const defaultAssignee = members.some((member) => member.userId === actor.userId)
+              ? [actor.userId]
+              : [];
+            const createSchema = dto.testCaseCreate.extend({
+              businessModuleId: z.uuid().nullable(),
+            });
             const errors: z.infer<typeof importDto.testCaseImportError>[] = [];
             let importedCount = 0;
             let duplicateCount = 0;
@@ -159,11 +165,12 @@ export class TestingImportService {
               preconditionMd: string | null | undefined;
               stepsJson: ReturnType<typeof dto.normalizeTestCaseSteps>;
             }[] = [];
-            const existing = new Set(
-              existingCases.map(
-                (item) => `${item.businessModuleId ?? ''}\u0000${item.title.trim()}`,
-              ),
-            );
+            const existing = new Set<string>();
+            let activeCount = 0;
+            for (const item of existingCases) {
+              existing.add(`${item.businessModuleId ?? ''}\u0000${item.title.trim()}`);
+              if (item.state === 'active') activeCount++;
+            }
             for (const row of rows) {
               const invalid = (message: string) =>
                 errors.push({ row: row.row, title: row.title, reason: message.slice(0, 500) });
@@ -192,9 +199,7 @@ export class TestingImportService {
               }
               const matched = row.assigneeName
                 ? (usersByName.get(row.assigneeName) ?? [])
-                : members.some((member) => member.userId === actor.userId)
-                  ? [actor.userId]
-                  : [];
+                : defaultAssignee;
               const assigneeId = matched[0];
               if (matched.length !== 1 || !assigneeId) {
                 invalid(
@@ -202,23 +207,21 @@ export class TestingImportService {
                 );
                 continue;
               }
-              const input = dto.testCaseCreate
-                .extend({ businessModuleId: z.uuid().nullable() })
-                .safeParse({
-                  businessModuleId,
-                  assigneeId,
-                  title: row.title ?? '',
-                  priority: row.priority || 'P2',
-                  method: method(row.method || 'manual'),
-                  preconditionMd: row.preconditionMd,
-                  steps: row.steps,
-                });
+              const input = createSchema.safeParse({
+                businessModuleId,
+                assigneeId,
+                title: row.title ?? '',
+                priority: row.priority || 'P2',
+                method: method(row.method || 'manual'),
+                preconditionMd: row.preconditionMd,
+                steps: row.steps,
+              });
               if (!input.success) {
                 invalid(input.error.issues[0]?.message ?? '用例字段不合法。');
                 continue;
               }
-              if (activeCount + inserts.length >= activeCasesPerRequirement) {
-                invalid('该需求最多保留 200 条有效测试用例。');
+              if (activeCount + inserts.length >= ACTIVE_CASES_PER_REQUIREMENT) {
+                invalid(`该需求最多保留 ${ACTIVE_CASES_PER_REQUIREMENT} 条有效测试用例。`);
                 continue;
               }
               let normalizedSteps: ReturnType<typeof dto.normalizeTestCaseSteps>;
@@ -256,25 +259,14 @@ export class TestingImportService {
               inserts.map((item) => item.assigneeId),
             );
             if (inserts.length) {
-              await tx.$executeRaw`INSERT INTO business_code_counters (tenant_id,project_id,kind,\`last_value\`) VALUES (${tenantId},${projectId},'C',${inserts.length}) ON DUPLICATE KEY UPDATE \`last_value\`=\`last_value\`+${inserts.length}`;
-              const [counter, project] = await Promise.all([
-                tx.businessCodeCounters.findUniqueOrThrow({
-                  where: { tenantId_projectId_kind: { tenantId, projectId, kind: 'C' } },
-                  select: { lastValue: true },
-                }),
-                tx.projects.findFirstOrThrow({
-                  where: { tenantId, id: projectId },
-                  select: { key: true },
-                }),
-              ]);
-              const firstCode = counter.lastValue - inserts.length + 1;
+              const codeAt = await reserveTestCaseCodes(tx, tenantId, projectId, inserts.length);
               await tx.testCases.createMany({
                 data: inserts.map((item, index) => ({
                   id: newId(),
                   tenantId,
                   projectId,
                   requirementId,
-                  code: testCaseCodeSchema.parse(`${project.key}-C-${firstCode + index}`),
+                  code: codeAt(index),
                   title: item.title,
                   businessModuleId: item.businessModuleId,
                   assigneeId: item.assigneeId,
@@ -377,7 +369,7 @@ export class TestingImportService {
         [...importExcelHeaders],
         rows(),
         () => false,
-        maximumBytes,
+        MAX_IMPORT_BYTES,
       ))
         chunks.push(chunk);
       return Buffer.concat(chunks);

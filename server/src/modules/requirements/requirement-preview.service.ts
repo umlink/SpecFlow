@@ -123,16 +123,13 @@ export class RequirementPreviewService {
     const tokenHash = createHash('sha256').update(session).digest('hex');
     const target = await this.db.$transaction(async (tx) => {
       const authorized = await this.authorizeAsset(tx, tokenHash);
-      const file = await this.attachments.prototypeAssetTarget(
-        tx,
-        authorized.actor,
-        authorized.scope.tenantId,
-        authorized.scope.projectId,
-        authorized.attachmentId,
+      const file = await this.attachments.resolvePrototypeAsset(tx, authorized.actor, {
+        tenantId: authorized.scope.tenantId,
+        projectId: authorized.scope.projectId,
+        attachmentId: authorized.attachmentId,
         path,
-        false,
-        authorized.context,
-      );
+        authorizedScope: authorized.context,
+      });
       return { ...authorized, file };
     });
     const stream = await this.attachments.prototypeStream(
@@ -149,8 +146,12 @@ export class RequirementPreviewService {
           target.scope.projectId,
           target.attachmentId,
         );
-        await this.authorizeAsset(tx, tokenHash);
+        const current = await this.authorizeAsset(tx, tokenHash);
+        if (current.attachmentId !== target.attachmentId)
+          throw new BusinessError(403, 'PREVIEW_TICKET_INVALID');
       });
+      signal.throwIfAborted();
+      if (stream.destroyed) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
     } catch (error) {
       stream.destroy();
       throw error;

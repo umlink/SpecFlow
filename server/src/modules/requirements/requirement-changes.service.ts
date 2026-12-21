@@ -38,15 +38,13 @@ const notificationPayloadSchema = z.strictObject({
   requirementId: z.uuid(),
   lastRevision: z.number().int().positive(),
 });
-const dueNotificationBufferSchema = z.array(
-  z.strictObject({
-    tenantId: z.uuid(),
-    projectId: z.uuid(),
-    requirementId: z.uuid(),
-    // MySQL returns UNSIGNED INT columns as bigint through raw queries.
-    lastRevision: z.coerce.number().int().positive(),
-  }),
-);
+const dueNotificationBufferSchema = z.strictObject({
+  tenantId: z.uuid(),
+  projectId: z.uuid(),
+  requirementId: z.uuid(),
+  // MySQL returns UNSIGNED INT columns as bigint through raw queries.
+  lastRevision: z.coerce.number().int().positive(),
+});
 const lockedNotificationBufferSchema = z.array(
   z.strictObject({
     // See dueNotificationBufferSchema: normalize raw MySQL integers at the boundary.
@@ -174,55 +172,23 @@ export class RequirementChangesService implements OnModuleInit {
   }
 
   private async manifest(tx: Sql, scope: RequirementChangeScope) {
-    const resources = await tx.requirementResources.findMany({
-      where: {
-        tenantId: scope.tenantId,
-        projectId: scope.projectId,
-        requirementId: scope.requirementId,
-        nodeType: 'file',
-        category: { in: ['prd', 'prototype'] },
-      },
-      orderBy: { id: 'asc' },
-      select: {
-        id: true,
-        category: true,
-        name: true,
-        attachmentId: true,
-        contentRevision: true,
-      },
-    });
-    const attachmentIds = resources.flatMap((item) =>
-      item.attachmentId ? [item.attachmentId] : [],
-    );
-    const attachments = attachmentIds.length
-      ? await tx.attachments.findMany({
-          where: {
-            id: { in: attachmentIds },
-            tenantId: scope.tenantId,
-            projectId: scope.projectId,
-          },
-          select: { id: true, sha256: true, mimeType: true, originalName: true },
-        })
-      : [];
-    const byAttachment = new Map(attachments.map((attachment) => [attachment.id, attachment]));
-    return resources.map((resource) =>
-      sourceEntrySchema.parse({
-        resourceId: resource.id,
-        kind: resource.category,
-        name: resource.name,
-        attachmentId: resource.attachmentId,
-        contentRevision: resource.contentRevision,
-        sha256: resource.attachmentId
-          ? (byAttachment.get(resource.attachmentId)?.sha256 ?? null)
-          : null,
-        mimeType: resource.attachmentId
-          ? (byAttachment.get(resource.attachmentId)?.mimeType ?? null)
-          : null,
-        originalName: resource.attachmentId
-          ? (byAttachment.get(resource.attachmentId)?.originalName ?? null)
-          : null,
-      }),
-    );
+    // Read the post-write manifest in one snapshot, retaining nodes without a matching file.
+    return z
+      .array(
+        sourceEntrySchema.extend({
+          contentRevision: z.coerce.number().int().nonnegative(),
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`
+      SELECT r.id AS resourceId,r.category AS kind,r.name,r.attachment_id AS attachmentId,
+        r.content_revision AS contentRevision,a.sha256,a.mime_type AS mimeType,a.original_name AS originalName
+      FROM requirement_resources r
+      LEFT JOIN attachments a ON a.id=r.attachment_id AND a.tenant_id=r.tenant_id AND a.project_id=r.project_id
+      WHERE r.tenant_id=${scope.tenantId} AND r.project_id=${scope.projectId}
+        AND r.requirement_id=${scope.requirementId} AND r.node_type='file' AND r.category IN ('prd','prototype')
+      ORDER BY r.id`,
+      );
   }
 
   /** Called by the authorized requirement/resource write transaction after the effective content write. */
@@ -702,13 +668,20 @@ export class RequirementChangesService implements OnModuleInit {
   }
 
   async enqueueDue() {
-    const rows = dueNotificationBufferSchema.parse(
-      await this.db.$queryRaw<
-        unknown[]
-      >`SELECT tenant_id AS tenantId,project_id AS projectId,requirement_id AS requirementId,last_revision AS lastRevision
+    const candidates = await this.db.$queryRaw<
+      unknown[]
+    >`SELECT tenant_id AS tenantId,project_id AS projectId,requirement_id AS requirementId,last_revision AS lastRevision
       FROM requirement_change_notification_buffers WHERE notify_after<=UTC_TIMESTAMP(3)
-      ORDER BY notify_after,requirement_id LIMIT 200`,
-    );
+      ORDER BY notify_after,requirement_id LIMIT 200`;
+    const rows = candidates.flatMap((candidate) => {
+      const parsed = dueNotificationBufferSchema.safeParse(candidate);
+      return parsed.success ? [parsed.data] : [];
+    });
+    if (rows.length !== candidates.length)
+      this.logger.warn({
+        event: 'requirement_change_notification_invalid_buffers',
+        count: candidates.length - rows.length,
+      });
     if (!rows.length) return;
     const due = rows.map((row) => ({
       row,
@@ -748,7 +721,12 @@ export class RequirementChangesService implements OnModuleInit {
     // then the per-requirement buffer. This prevents send/save lock inversion.
     await tx.$queryRaw`SELECT id FROM tenants WHERE id=${payload.tenantId} FOR SHARE`;
     await tx.$queryRaw`SELECT id FROM projects WHERE id=${payload.projectId} AND tenant_id=${payload.tenantId} FOR SHARE`;
-    await tx.$queryRaw`SELECT id FROM requirements WHERE id=${payload.requirementId} AND tenant_id=${payload.tenantId} AND project_id=${payload.projectId} FOR UPDATE`;
+    const [requirement] = z
+      .array(z.object({ title: z.string() }))
+      .parse(
+        await tx.$queryRaw`SELECT title FROM requirements WHERE id=${payload.requirementId} AND tenant_id=${payload.tenantId} AND project_id=${payload.projectId} FOR UPDATE`,
+      );
+    if (!requirement) return;
     const [buffer] = lockedNotificationBufferSchema.parse(
       await tx.$queryRaw<unknown[]>`
           SELECT first_revision AS firstRevision,last_revision AS lastRevision,last_changed_at AS lastChangedAt,notify_after AS notifyAfter,actor_ids_json AS actorIdsJson
@@ -756,15 +734,6 @@ export class RequirementChangesService implements OnModuleInit {
             AND notify_after<=UTC_TIMESTAMP(3) FOR UPDATE`,
     );
     if (!buffer || buffer.lastRevision !== payload.lastRevision) return;
-    const requirement = await tx.requirements.findFirst({
-      where: {
-        id: payload.requirementId,
-        tenantId: payload.tenantId,
-        projectId: payload.projectId,
-      },
-      select: { id: true, title: true },
-    });
-    if (!requirement) return;
     const actorIds = z.array(z.uuid()).catch([]).parse(buffer.actorIdsJson);
     const recipients = z.array(z.object({ userId: z.string() })).parse(
       await tx.$queryRaw`
@@ -788,16 +757,13 @@ export class RequirementChangesService implements OnModuleInit {
       orderBy: { revision: 'asc' },
       select: { sourceKind: true, sourceName: true, changedFieldsJson: true, createdAt: true },
     });
-    const summary = changes
-      .map((change) => {
-        const label =
-          change.sourceName ??
-          (change.sourceKind === 'requirement' ? '需求正文' : change.sourceKind);
-        const fields = z.array(z.string()).catch([]).parse(change.changedFieldsJson).join('、');
-        return fields ? `${label}（${fields}）` : label;
-      })
-      .filter((value, index, array) => array.indexOf(value) === index)
-      .join('；');
+    const labels = changes.map((change) => {
+      const label =
+        change.sourceName ?? (change.sourceKind === 'requirement' ? '需求正文' : change.sourceKind);
+      const fields = z.array(z.string()).catch([]).parse(change.changedFieldsJson).join('、');
+      return fields ? `${label}（${fields}）` : label;
+    });
+    const summary = [...new Set(labels)].join('；');
     const timezone =
       (
         await tx.tenantSettings.findUnique({

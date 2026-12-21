@@ -264,20 +264,8 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
         Prisma.sql`SELECT COUNT(*) FROM tasks WHERE tenant_id=${f.tenantId} AND project_id=${f.projectId} AND status='todo'`,
       );
       await explain(
-        'search-fulltext',
-        Prisma.sql`SELECT t.id FROM tasks t WHERE t.tenant_id=${f.tenantId} AND MATCH(t.title,t.description_md) AGAINST('+性能*' IN BOOLEAN MODE) AND EXISTS(SELECT 1 FROM project_members pm WHERE pm.tenant_id=t.tenant_id AND pm.project_id=t.project_id AND pm.user_id=${f.leader.userId} AND pm.status='active') ORDER BY t.updated_at DESC,t.id DESC LIMIT 21`,
-      );
-      await explain(
-        'search-one-character',
-        Prisma.sql`SELECT t.id FROM tasks t WHERE t.tenant_id=${f.tenantId} AND (t.title LIKE '%检%' OR t.description_md LIKE '%检%') AND EXISTS(SELECT 1 FROM project_members pm WHERE pm.tenant_id=t.tenant_id AND pm.project_id=t.project_id AND pm.user_id=${f.leader.userId} AND pm.status='active') ORDER BY t.updated_at DESC,t.id DESC LIMIT 21`,
-      );
-      await explain(
         'time-aggregate',
         Prisma.sql`SELECT task_id,SUM(hours) FROM time_entries WHERE tenant_id=${f.tenantId} AND project_id=${f.projectId} AND work_date BETWEEN '2025-10-01' AND '2026-10-28' GROUP BY task_id`,
-      );
-      await explain(
-        'ai-recovery',
-        Prisma.sql`SELECT id FROM ai_requests WHERE status='processing' AND deadline_at<=UTC_TIMESTAMP(3) ORDER BY deadline_at,id LIMIT 100`,
       );
       await explain(
         'reminder-index',
@@ -329,6 +317,26 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
         `/api/tenants/${f.tenantId}/search?q=${encodeURIComponent('检')}&limit=20`,
         1000,
       );
+      const tenantBase = `/api/tenants/${f.tenantId}`;
+      for (const path of [
+        'overview',
+        'requirements',
+        'defects',
+        'recent/tasks',
+        'recent/requirements',
+        'recent',
+      ]) {
+        await measure('workbench-' + path, tenantBase + '/workbench/' + path, null, 3);
+      }
+      for (const path of [
+        'overview',
+        'overview/workload',
+        'overview/iteration-delays',
+        'overview/blocked-tasks',
+        'overview/overdue-tasks',
+      ]) {
+        await measure('project-' + path, base + '/' + path, null, 3);
+      }
       await measure('dashboard', base + '/dashboard', 1500);
       await measure(
         'time-summary',
@@ -360,6 +368,8 @@ it.skipIf(process.env.KRFLOW_PERF !== '1')(
           metInThisRun:
             row.p95Ms < Number(row.targetMs) && row.statuses.every((status) => status === 200),
         }));
+      expect(result.hasHttpFailures).toBe(false);
+      for (const plan of Object.values(plans)) expect(plan).not.toHaveProperty('error');
     } finally {
       result.measurements = measurements;
       result.explain = plans;

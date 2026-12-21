@@ -53,18 +53,36 @@ export async function nextBusinessCodes(
   kind: 'R' | 'T' | 'I' | 'D',
   count: number,
 ): Promise<string[]> {
+  const { projectKey, first } = await reserveBusinessCodeRange(
+    tx,
+    tenantId,
+    projectId,
+    kind,
+    count,
+  );
+  return Array.from({ length: count }, (_, index) =>
+    businessCodeSchema.parse(`${projectKey}-${kind}-${first + index}`),
+  );
+}
+
+/** Keep allocation and the corresponding inserts in one transaction so rollbacks release the range. */
+export async function reserveBusinessCodeRange(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  kind: 'R' | 'T' | 'I' | 'D' | 'C',
+  count: number,
+) {
   if (!Number.isSafeInteger(count) || count < 1)
     throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
   await tx.$executeRaw`INSERT INTO business_code_counters (tenant_id,project_id,kind,\`last_value\`) VALUES (${tenantId},${projectId},${kind},${count}) ON DUPLICATE KEY UPDATE \`last_value\`=\`last_value\`+${count}`;
   const counter = await tx.businessCodeCounters.findUniqueOrThrow({
     where: { tenantId_projectId_kind: { tenantId, projectId, kind } },
+    select: { lastValue: true },
   });
   const project = await tx.projects.findFirstOrThrow({
     where: { tenantId, id: projectId },
     select: { key: true },
   });
-  const first = counter.lastValue - count + 1;
-  return Array.from({ length: count }, (_, index) =>
-    businessCodeSchema.parse(`${project.key}-${kind}-${first + index}`),
-  );
+  return { projectKey: project.key, first: counter.lastValue - count + 1 };
 }

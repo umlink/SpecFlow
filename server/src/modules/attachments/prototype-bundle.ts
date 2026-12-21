@@ -5,7 +5,6 @@ import { createReadStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { Transform, pipeline } from 'node:stream';
-import { buffer } from 'node:stream/consumers';
 import { ArchiveSession, EncryptedArchiveError } from 'streamarchive';
 import { openPromise, type Entry } from 'yauzl';
 import { z } from 'zod';
@@ -114,7 +113,7 @@ function zipName(entry: Entry) {
   }
 }
 
-async function* zipEntries(path: string) {
+async function* zipEntries(path: string, signal: AbortSignal) {
   const archive = await openPromise(path, {
     lazyEntries: true,
     autoClose: false,
@@ -133,7 +132,16 @@ async function* zipEntries(path: string) {
         directory,
         size: entry.uncompressedSize,
         read: async () => {
-          const data = await buffer(await archive.openReadStreamPromise(entry));
+          const data = Buffer.alloc(entry.uncompressedSize);
+          let offset = 0;
+          for await (const chunk of await archive.openReadStreamPromise(entry)) {
+            signal.throwIfAborted();
+            if (!Buffer.isBuffer(chunk) || offset + chunk.length > data.length)
+              invalid('压缩包内文件超出声明大小。');
+            data.set(chunk, offset);
+            offset += chunk.length;
+          }
+          if (offset !== data.length) invalid('压缩包内文件大小校验失败：' + name);
           if (crc32(data) !== entry.crc32) invalid('ZIP 文件校验失败，请重新打包。');
           return data;
         },
@@ -171,7 +179,8 @@ function gzipArchiveStream(path: string, signal: AbortSignal) {
         pending.push(chunk);
         pendingBytes += chunk.length;
         if (pendingBytes < 262) return callback();
-        const first = Buffer.concat(pending, pendingBytes);
+        const first =
+          pending.length === 1 && pending[0] ? pending[0] : Buffer.concat(pending, pendingBytes);
         pending.length = 0;
         magic = first.toString('ascii', 257, 262) === 'ustar' ? 'valid' : 'invalid';
         if (magic === 'valid') return callback(null, first);
@@ -195,10 +204,11 @@ function gzipArchiveStream(path: string, signal: AbortSignal) {
 }
 
 async function* archiveEntries(path: string, mime: string, signal: AbortSignal) {
-  if (mime === 'application/zip') return yield* zipEntries(path);
+  if (mime === 'application/zip') return yield* zipEntries(path, signal);
   const stream = mime === 'application/gzip' ? gzipArchiveStream(path, signal) : null;
   try {
-    const archive = await ArchiveSession.open(stream ?? path, { signal });
+    const chunks = stream?.[Symbol.asyncIterator]();
+    const archive = await ArchiveSession.open(chunks ?? path, { signal });
     try {
       for (let entry = await archive.nextEntry(); entry; entry = await archive.nextEntry()) {
         if (entry.isEncrypted) encrypted();
@@ -215,6 +225,11 @@ async function* archiveEntries(path: string, mime: string, signal: AbortSignal) 
           size,
           read: () => readMember(archive, size),
         };
+      }
+      // TAR may end before the gzip trailer. Drain through the size limiter before
+      // ArchiveSession.close() cancels its iterator, so CRC and length still matter.
+      if (chunks) {
+        while (!(await chunks.next()).done) signal.throwIfAborted();
       }
     } finally {
       await archive.close();

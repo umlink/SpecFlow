@@ -143,8 +143,10 @@ export async function overviewWorkload(
       LEFT JOIN task_load l ON l.userId<=>c.userId
       WHERE 1=1 ${ownerFilter(Prisma.sql`c.userId`)}
     ), selected AS (SELECT * FROM load_facts ORDER BY taskCount DESC,userId LIMIT ${query.limit} OFFSET ${query.offset})
-    SELECT /*+ MAX_EXECUTION_TIME(2000) */ s.*,(SELECT COUNT(*) FROM load_facts) AS total FROM selected s
-    UNION ALL SELECT NULL,'',0,0,0,0,0,COUNT(*) FROM load_facts WHERE NOT EXISTS(SELECT 1 FROM selected)`,
+    SELECT /*+ MAX_EXECUTION_TIME(2000) */ s.userId,COALESCE(s.displayName,'') AS displayName,
+      COALESCE(s.activeMember,0) AS activeMember,COALESCE(s.taskCount,0) AS taskCount,
+      COALESCE(s.inProgress,0) AS inProgress,COALESCE(s.blocked,0) AS blocked,COALESCE(s.overdue,0) AS overdue,totals.total
+    FROM (SELECT COUNT(*) AS total FROM load_facts) totals LEFT JOIN selected s ON TRUE`,
     );
   const loadTotal = Math.max(0, ...loadRows.map((row) => row.total));
   // Sentinel retains an exact count when an offset no longer has any rows.
@@ -222,9 +224,9 @@ export async function overviewIterationDelays(
       SUM(CASE WHEN ${dueCondition} AND t.status='done' AND DATE(JSON_UNQUOTE(JSON_EXTRACT(h.metadata,'$.effectiveDate'))) IS NULL THEN 1 ELSE 0 END) AS unknown
       FROM selected_tasks t LEFT JOIN latest_done d ON d.task_id=t.id LEFT JOIN task_status_history h ON h.task_id=d.task_id AND h.task_version=d.version AND h.tenant_id=${tenantId} AND h.project_id=${projectId} GROUP BY t.iteration_id
     )
-    SELECT /*+ MAX_EXECUTION_TIME(2000) */ i.id,i.name,i.status,COALESCE(f.taskCount,0) AS taskCount,COALESCE(f.done,0) AS done,COALESCE(f.due,0) AS due,COALESCE(f.late,0) AS late,COALESCE(f.unknown,0) AS unknown,(SELECT COUNT(*) FROM candidates) AS total
-      FROM selected i LEFT JOIN facts f ON f.iteration_id<=>i.id
-    UNION ALL SELECT NULL,'','',0,0,0,0,0,COUNT(*) FROM candidates WHERE NOT EXISTS(SELECT 1 FROM selected)`,
+    SELECT /*+ MAX_EXECUTION_TIME(2000) */ i.id,COALESCE(i.name,'') AS name,COALESCE(i.status,'') AS status,COALESCE(f.taskCount,0) AS taskCount,COALESCE(f.done,0) AS done,COALESCE(f.due,0) AS due,COALESCE(f.late,0) AS late,COALESCE(f.unknown,0) AS unknown,totals.total
+      FROM (SELECT COUNT(*) AS total FROM candidates) totals LEFT JOIN selected i ON TRUE
+      LEFT JOIN facts f ON f.iteration_id<=>i.id`,
     );
   const iterationsTotal = Math.max(0, ...iterationRows.map((row) => row.total));
 
@@ -284,12 +286,11 @@ export async function overviewTaskAlerts(
     await tx.$queryRaw`
       WITH matches AS (SELECT t.id,t.due_date FROM tasks t FORCE INDEX (idx_tasks_project_risk) ${taskWhere} AND ${condition}), selected AS (
         SELECT * FROM matches ORDER BY ${kind === 'blocked' ? Prisma.sql`due_date IS NULL,` : Prisma.empty} due_date,id LIMIT ${query.limit} OFFSET ${offset}
-      ) SELECT /*+ MAX_EXECUTION_TIME(2000) */ JSON_OBJECT('id',s.id,'code',s.code,'title',s.title,'status',s.status,'priority',s.priority,
+      ) SELECT /*+ MAX_EXECUTION_TIME(2000) */ IF(s.id IS NULL,NULL,JSON_OBJECT('id',s.id,'code',s.code,'title',s.title,'status',s.status,'priority',s.priority,
         'assignee',IF(u.id IS NULL,NULL,JSON_OBJECT('id',u.id,'displayName',u.display_name)),
         'iteration',IF(i.id IS NULL,NULL,JSON_OBJECT('id',i.id,'name',i.name)),
-        'dueDate',DATE_FORMAT(s.due_date,'%Y-%m-%d'),'blockedReason',s.blocked_reason) AS payload,(SELECT COUNT(*) FROM matches) AS total
-        FROM selected p INNER JOIN tasks s FORCE INDEX (PRIMARY) ON s.id=p.id AND s.tenant_id=${tenantId} AND s.project_id=${projectId} LEFT JOIN users u ON u.id=s.assignee_id LEFT JOIN iterations i ON i.id=s.iteration_id AND i.tenant_id=${tenantId} AND i.project_id=${projectId}
-      UNION ALL SELECT NULL,COUNT(*) FROM matches WHERE NOT EXISTS(SELECT 1 FROM selected)`,
+        'dueDate',DATE_FORMAT(s.due_date,'%Y-%m-%d'),'blockedReason',s.blocked_reason)) AS payload,totals.total
+        FROM (SELECT COUNT(*) AS total FROM matches) totals LEFT JOIN selected p ON TRUE LEFT JOIN tasks s FORCE INDEX (PRIMARY) ON s.id=p.id AND s.tenant_id=${tenantId} AND s.project_id=${projectId} LEFT JOIN users u ON u.id=s.assignee_id LEFT JOIN iterations i ON i.id=s.iteration_id AND i.tenant_id=${tenantId} AND i.project_id=${projectId}`,
   );
   const response = overviewTasksSchema.parse({
     items: result

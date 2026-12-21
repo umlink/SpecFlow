@@ -125,10 +125,18 @@ export class DeveloperRequirementSyncService {
         // Include all returned fields, even if an assignment changes without a version bump.
         const taskSetHash = createHash('sha256').update(JSON.stringify(tasks)).digest('hex');
 
-        const rules = await tx.projectCodingRules.findUnique({
-          where: { tenantId_projectId: { tenantId, projectId } },
-          select: { version: true, contentMd: true },
-        });
+        // Keep the version and optional Markdown on the same read view.
+        const [rules] = z
+          .array(
+            z.object({
+              version: z.coerce.number().int().nonnegative(),
+              contentMd: z.string().nullable(),
+            }),
+          )
+          .parse(
+            await tx.$queryRaw`SELECT version,IF(version=${known?.codingRulesVersion ?? null},NULL,content_md) AS contentMd
+          FROM project_coding_rules WHERE tenant_id=${tenantId} AND project_id=${projectId}`,
+          );
         const codingRulesVersion = rules?.version ?? 0;
         const changes = {
           ...(requirement && {
@@ -137,7 +145,7 @@ export class DeveloperRequirementSyncService {
           ...(resources && { resources }),
           ...(known?.taskSetHash !== taskSetHash && { tasks }),
           ...(known?.codingRulesVersion !== codingRulesVersion && {
-            codingRules: rules ?? { version: 0, contentMd: '' },
+            codingRules: { version: codingRulesVersion, contentMd: rules?.contentMd ?? '' },
           }),
         };
         return requirementSyncResponse.parse({

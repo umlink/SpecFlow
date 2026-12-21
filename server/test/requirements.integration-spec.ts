@@ -38,13 +38,17 @@ describe('requirements basic content APIs', () => {
     expect(JSON.stringify(row)).not.toMatch(/password|tokenHash/);
   });
   it('binds cursor to the same filter and returns summaries with exact totals', async () => {
+    const before = await f.db.requirements.count({
+      where: { tenantId: f.tenantId, projectId: f.projectId, priority: 'P1' },
+    });
+    await create();
     await create();
     await create();
     const r = await f.request(f.member, 'GET', '/requirements?limit=1&priority=P1');
     expect(r.statusCode, r.body).toBe(200);
     const page = dto.requirementList.parse(r.json<unknown>());
     expect(page.items).toHaveLength(1);
-    expect(page.total).toBeGreaterThanOrEqual(3);
+    expect(page.total).toBe(before + 3);
     expect(page.items[0]).not.toHaveProperty('descriptionMd');
     expect(page.pageInfo.nextCursor).not.toBeNull();
     const next = await f.request(

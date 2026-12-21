@@ -359,6 +359,25 @@ describe('workbench and search real Fastify/MySQL', () => {
     expect([...data.items, ...rest.items].every((row) => row.project.id !== hidden)).toBe(true);
     expect((await get('/search?q=other&cursor=' + data.pageInfo.nextCursor)).statusCode).toBe(400);
   });
+  it('limits exact code matches by type and rejects a cursor from another identity', async () => {
+    const task = await db.tasks.findFirstOrThrow({
+      where: { tenantId, projectId: p1 },
+      select: { code: true, id: true },
+    });
+    const path = '/search?q=' + encodeURIComponent(task.code);
+    const exact = searchResponseSchema.parse((await get(path + '&type=task')).json<unknown>());
+    expect(exact).toMatchObject({ mode: 'code', total: 1, items: [{ id: task.id }] });
+    expect(
+      searchResponseSchema.parse((await get(path + '&type=comment')).json<unknown>()),
+    ).toMatchObject({ mode: 'code', total: 0, items: [] });
+    const search = '/search?q=' + encodeURIComponent('敏捷') + '&limit=1';
+    const first = searchResponseSchema.parse((await get(search)).json<unknown>());
+    expect(first.pageInfo.nextCursor).not.toBeNull();
+    expect((await get(search + '&cursor=' + first.pageInfo.nextCursor, owner)).statusCode).toBe(
+      400,
+    );
+  });
+
   it('supports single-character LIKE fallback and escapes wildcard input literally', async () => {
     const short = searchResponseSchema.parse(
       (await get('/search?q=' + encodeURIComponent('敏'))).json<unknown>(),
@@ -493,7 +512,7 @@ it('pages the remaining assigned requirements and per-group defects', async () =
         createdBy: owner,
         reporterId: owner,
         assigneeId: userId,
-        requirementId: requirement,
+        requirementId: ids[0],
       })),
     });
     const first = workbenchRequirementsResponseSchema.parse(

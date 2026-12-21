@@ -382,20 +382,19 @@ export class WorkspaceService {
       await this.access.tenant(actor, tenantId, { tx, manage: true });
       const { offset, limit, status, role } = query;
       const where = { tenantId, ...(status ? { status } : {}), ...(role ? { role } : {}) };
-      const [rows, total] = await Promise.all([
-        tx.tenantMembers.findMany({
-          where,
-          include: {
-            userIdRelation: {
-              select: { id: true, displayName: true, email: true, username: true },
-            },
+      const rows = await tx.tenantMembers.findMany({
+        where,
+        include: {
+          userIdRelation: {
+            select: { id: true, displayName: true, email: true, username: true },
           },
-          orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
-          skip: offset,
-          take: limit,
-        }),
-        tx.tenantMembers.count({ where }),
-      ]);
+        },
+        orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
+        skip: offset,
+        take: limit,
+      });
+      const total =
+        offset === 0 && rows.length < limit ? rows.length : await tx.tenantMembers.count({ where });
       return {
         items: rows.map((row) => memberView(row, row.userIdRelation)),
         total,
@@ -459,7 +458,12 @@ export class WorkspaceService {
           const projects = ids.parse(
             await tx.$queryRaw`SELECT id FROM projects WHERE tenant_id=${tenantId} AND (leader_id=${userId} OR id IN (SELECT project_id FROM project_members WHERE tenant_id=${tenantId} AND user_id=${userId} AND status='active')) ORDER BY id FOR UPDATE`,
           );
-          if (await tx.projects.count({ where: { tenantId, leaderId: userId } }))
+          if (
+            await tx.projects.findFirst({
+              where: { tenantId, leaderId: userId },
+              select: { id: true },
+            })
+          )
             throw new BusinessError(409, 'LEADER_TRANSFER_REQUIRED');
           const taskWhere = {
             tenantId,
@@ -473,9 +477,8 @@ export class WorkspaceService {
           };
           if (
             !confirmUnassign &&
-            (await tx.tasks.count({ where: taskWhere })) +
-              (await tx.requirements.count({ where: reqWhere })) >
-              0
+            ((await tx.tasks.findFirst({ where: taskWhere, select: { id: true } })) ||
+              (await tx.requirements.findFirst({ where: reqWhere, select: { id: true } })))
           )
             throw new BusinessError(409, 'ASSIGNMENT_HANDOVER_REQUIRED');
           if (projects.length) {
@@ -503,7 +506,10 @@ export class WorkspaceService {
             where: { tenantId, userId, leftAt: null },
             data: { leftAt: now },
           });
-          const user = await tx.users.findUniqueOrThrow({ where: { id: userId } });
+          const user = await tx.users.findUniqueOrThrow({
+            where: { id: userId },
+            select: { email: true },
+          });
           await tx.invitations.updateMany({
             where: { tenantId, email: user.email, type: 'member', status: 'pending' },
             data: { status: 'revoked', revokedAt: now },

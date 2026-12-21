@@ -75,31 +75,51 @@ export class RequirementResourcesService {
     return this.db.$transaction(async (tx) => {
       const parent = await this.parent(tx, actor, scope);
       const context = parent.context;
-      const tree = await this.nodes(tx, scope);
-      const nodes = category === 'all' ? tree : tree.filter((node) => node.category === category);
-      const ids = nodes.flatMap((n) => (n.attachmentId ? [n.attachmentId] : []));
-      const files = await tx.attachments.findMany({
-        where: {
-          id: { in: ids },
-          tenantId: scope.tenantId,
-          projectId: scope.projectId,
-          status: 'active',
-        },
+      const nodes = await tx.requirementResources.findMany({
+        where: { ...scope, ...(category === 'all' ? {} : { category }) },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         select: {
           id: true,
-          uploaderId: true,
-          mimeType: true,
-          sizeBytes: true,
-          prototypeBundle: true,
+          category: true,
+          nodeType: true,
+          parentId: true,
+          name: true,
+          sortOrder: true,
+          attachmentId: true,
+          contentRevision: true,
+          version: true,
+          createdBy: true,
+          updatedBy: true,
+          updatedAt: true,
         },
       });
+      const ids = [...new Set(nodes.flatMap((n) => (n.attachmentId ? [n.attachmentId] : [])))];
+      const files = ids.length
+        ? await tx.attachments.findMany({
+            where: {
+              id: { in: ids },
+              tenantId: scope.tenantId,
+              projectId: scope.projectId,
+              status: 'active',
+            },
+            select: {
+              id: true,
+              uploaderId: true,
+              mimeType: true,
+              sizeBytes: true,
+              prototypeBundle: true,
+            },
+          })
+        : [];
       const byId = new Map(files.map((f) => [f.id, f]));
-      const editors = await tx.users.findMany({
-        where: {
-          id: { in: [...new Set(nodes.map((node) => node.updatedBy))] },
-        },
-        select: { id: true, displayName: true },
-      });
+      const editors = nodes.length
+        ? await tx.users.findMany({
+            where: {
+              id: { in: [...new Set(nodes.map((node) => node.updatedBy))] },
+            },
+            select: { id: true, displayName: true },
+          })
+        : [];
       const editorsById = new Map(editors.map((user) => [user.id, user]));
       return dto.resourceTree.parse({
         canManage: isProjectManager(actor, context) || context.project.leaderId === actor.userId,

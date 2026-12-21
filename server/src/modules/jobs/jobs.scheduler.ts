@@ -7,6 +7,10 @@ import { JobsService } from './jobs.service.js';
 import { jobTypeSchema } from './job-handler.js';
 import type { JobType, RunnableJobHandler } from './job-handler.js';
 
+const POLL_INTERVAL_MS = 1_000;
+const DRAIN_BUDGET_MS = 750;
+const MAX_CLAIMS_PER_TICK = 20;
+
 @Injectable()
 export class JobsScheduler implements OnModuleDestroy {
   private readonly logger = new Logger(JobsScheduler.name);
@@ -26,7 +30,7 @@ export class JobsScheduler implements OnModuleDestroy {
     this.handlers.set(type, handler);
   }
 
-  @Interval('mysql-job-poll', 1000)
+  @Interval('mysql-job-poll', POLL_INTERVAL_MS)
   async tick(): Promise<void> {
     // Test fixtures explicitly drive JobsService. Never let a background timer
     // recover or claim their rows while assertions are in progress.
@@ -36,8 +40,12 @@ export class JobsScheduler implements OnModuleDestroy {
       await this.jobs.recoverExpired();
       // Drain a bounded burst sequentially: one fast DB job per one-second tick
       // would cap two replicas below a 200k-task daily reminder window.
-      const deadline = Date.now() + 750;
-      for (let claimed = 0; claimed < 20 && !this.stopped && Date.now() < deadline; claimed++) {
+      const deadline = Date.now() + DRAIN_BUDGET_MS;
+      for (
+        let claimed = 0;
+        claimed < MAX_CLAIMS_PER_TICK && !this.stopped && Date.now() < deadline;
+        claimed++
+      ) {
         const result = await this.jobs.runOnce(this.workerId, Object.fromEntries(this.handlers));
         if (result === 'idle' || result === 'busy') break;
       }
@@ -54,7 +62,7 @@ export class JobsScheduler implements OnModuleDestroy {
     this.jobs.stop();
   }
 
-  async stopAndDrain(timeoutMs = 10000): Promise<boolean> {
+  async stopAndDrain(timeoutMs?: number): Promise<boolean> {
     this.onModuleDestroy();
     return this.jobs.drain(timeoutMs);
   }

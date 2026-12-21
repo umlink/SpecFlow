@@ -210,6 +210,50 @@ it('writes task and defect time atomically, excludes recorded sources and preser
   });
 });
 
+it('checks each project in a mixed report and rejects replay after membership loss', async () => {
+  const projectId = newId();
+  const tenantId = f.tenantId;
+  await f.db.projects.create({
+    data: {
+      id: projectId,
+      tenantId,
+      key: 'SECOND',
+      name: 'Second',
+      leaderId: f.leader.userId,
+      createdBy: f.leader.userId,
+    },
+  });
+  const snapshot = await day();
+  const entries = [{ ...activity('second'), projectId }, activity('first')];
+  const payload = {
+    mode: 'daily_target',
+    targetHours: '4.00',
+    workDate: snapshot.today,
+    expectedDayVersion: snapshot.dayVersion,
+    idempotencyKey: newId(),
+    entries,
+  };
+  expect((await post('submit', payload)).statusCode).toBe(404);
+  expect(await f.db.timeEntries.count({ where: { tenantId } })).toBe(0);
+  const memberId = newId();
+  await f.db.projectMembers.create({
+    data: {
+      id: memberId,
+      tenantId,
+      projectId,
+      userId: f.member.userId,
+      role: 'member',
+      joinedAt: new Date(),
+    },
+  });
+  const saved = await post('submit', payload);
+  expect(saved.statusCode, saved.body).toBe(200);
+  expect((await post('submit', payload)).json()).toEqual(saved.json());
+  await f.db.projectMembers.update({ where: { id: memberId }, data: { status: 'removed' } });
+  expect((await post('submit', payload)).statusCode).toBe(404);
+  expect(await f.db.timeEntries.count({ where: { tenantId } })).toBe(2);
+});
+
 it('rejects stale day versions and paginated snapshots, including simultaneous submissions', async () => {
   const snapshot = await day();
   const make = () => ({

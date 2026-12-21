@@ -96,11 +96,13 @@ export class AuditService {
           await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,actor_user_id AS actorId,action,object_type AS objectType,object_id AS objectId,result,metadata,created_at AS createdAt FROM audit_logs WHERE ${where} ${cursor ? Prisma.sql`AND (created_at<${cursor.at} OR (created_at=${cursor.at} AND id<${cursor.id}))` : Prisma.empty} ORDER BY created_at DESC,id DESC LIMIT ${q.limit + 1}`,
         );
       const total =
-        z
-          .array(z.object({ n }))
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM audit_logs WHERE ${where}`,
-          )[0]?.n ?? 0;
+        !cursor && rows.length <= q.limit
+          ? rows.length
+          : (z
+              .array(z.object({ n }))
+              .parse(
+                await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM audit_logs WHERE ${where}`,
+              )[0]?.n ?? 0);
       const visible = rows.slice(0, q.limit),
         last = visible.at(-1),
         hasMore = rows.length > q.limit;
@@ -121,9 +123,13 @@ export class AuditService {
       ] as const;
       const scopeQueries = tenantId
         ? tables.flatMap(([kind, table]) => {
-            const ids = visible.flatMap((row) =>
-              row.objectType === kind && row.objectId ? [row.objectId] : [],
-            );
+            const ids = [
+              ...new Set(
+                visible.flatMap((row) =>
+                  row.objectType === kind && row.objectId ? [row.objectId] : [],
+                ),
+              ),
+            ];
             return ids.length
               ? [
                   Prisma.sql`SELECT id,project_id AS projectId,${kind} AS kind FROM ${table} WHERE tenant_id=${tenantId} AND id IN (${Prisma.join(ids)})`,

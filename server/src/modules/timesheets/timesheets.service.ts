@@ -1,3 +1,4 @@
+import { taskStatus } from '../work-items/work-item-status.js';
 import { WorkCalendarService } from './work-calendar.service.js';
 import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
@@ -68,7 +69,17 @@ const lockedEntrySchema = z.object({
   note: z.string().nullable(),
   version: integer,
 });
-const entryUser = { userIdRelation: { select: { id: true, displayName: true } } } as const;
+const MS_PER_DAY = 86_400_000;
+const entryResponseSelect = {
+  id: true,
+  projectId: true,
+  taskId: true,
+  workDate: true,
+  hours: true,
+  note: true,
+  version: true,
+  userIdRelation: { select: { id: true, displayName: true } },
+} as const;
 const zero = () => new Prisma.Decimal(0);
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -79,7 +90,11 @@ export class TimesheetsService {
     private readonly access: AccessService,
     private readonly calendar: WorkCalendarService,
   ) {}
-  private async settings(tx: Prisma.TransactionClient, tenantId: string, protect = true) {
+  private async getTimesheetSettings(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    { protect = true }: { protect?: boolean } = {},
+  ) {
     const [settings] = z
       .array(settingsSchema)
       .parse(
@@ -106,7 +121,7 @@ export class TimesheetsService {
         ? await this.access.project(actor, tenantId, projectId, { tx })
         : null;
       if (!scope) await this.access.tenant(actor, tenantId, { tx, protect: false });
-      const settings = await this.settings(tx, tenantId, false);
+      const settings = await this.getTimesheetSettings(tx, tenantId, { protect: false });
       return {
         today: todayIn(settings.timezone),
         timezone: settings.timezone,
@@ -118,7 +133,7 @@ export class TimesheetsService {
       };
     });
   }
-  private owner(
+  private assertEntryEditPermission(
     actor: Actor,
     scope: ProjectContext,
     userId: string,
@@ -129,10 +144,10 @@ export class TimesheetsService {
     if (userId !== actor.userId) throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
     const age =
       (calendarDate(todayIn(settings.timezone)).getTime() - calendarDate(date).getTime()) /
-      86400000;
+      MS_PER_DAY;
     if (age >= settings.window) throw new BusinessError(403, 'EDIT_WINDOW_EXPIRED');
   }
-  private async target(
+  private async assertActiveProjectMember(
     tx: Prisma.TransactionClient,
     tenantId: string,
     projectId: string,
@@ -150,15 +165,20 @@ export class TimesheetsService {
         'New time entries require an active project member.',
       );
   }
-  private async tasks(
+  private async lockAndValidateTasks(
     tx: Prisma.TransactionClient,
-    tenantId: string,
-    projectId: string,
-    taskIds: (string | null | undefined)[],
-    workDate: string,
-    timezone: string,
-    newTaskId: string | null,
+    input: {
+      tenantId: string;
+      projectId: string;
+      previousTaskId?: string | null;
+      newTaskId: string | null;
+      workDate: string;
+      timezone: string;
+    },
   ) {
+    const { tenantId, projectId, previousTaskId, newTaskId, workDate, timezone } = input;
+    // Moves lock both tasks in stable order. Only the destination constrains the work date.
+    const taskIds = [previousTaskId, newTaskId];
     for (const taskId of [
       ...new Set(taskIds.filter((id): id is string => typeof id === 'string')),
     ].sort()) {
@@ -168,11 +188,11 @@ export class TimesheetsService {
           await tx.$queryRaw`SELECT status FROM tasks WHERE id=${taskId} AND tenant_id=${tenantId} AND project_id=${projectId} FOR UPDATE`,
         );
       if (!task) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-      if (taskId === newTaskId && task.status === 'cancelled') {
+      if (taskId === newTaskId && task.status === taskStatus.enum.cancelled) {
         const [cancel] = z
           .array(z.object({ at: z.date() }))
           .parse(
-            await tx.$queryRaw`SELECT created_at AS at FROM task_status_history WHERE tenant_id=${tenantId} AND task_id=${taskId} AND to_status='cancelled' ORDER BY task_version DESC LIMIT 1 FOR SHARE`,
+            await tx.$queryRaw`SELECT created_at AS at FROM task_status_history WHERE tenant_id=${tenantId} AND task_id=${taskId} AND to_status=${taskStatus.enum.cancelled} ORDER BY task_version DESC LIMIT 1 FOR SHARE`,
           );
         if (!cancel)
           throw new BusinessError(
@@ -189,16 +209,16 @@ export class TimesheetsService {
       }
     }
   }
-  private async response(tx: Prisma.TransactionClient, id: string): Promise<EntryResponse> {
+  private async getEntryResponse(tx: Prisma.TransactionClient, id: string): Promise<EntryResponse> {
     const row = await tx.timeEntries.findUniqueOrThrow({
       where: { id },
-      include: entryUser,
+      select: entryResponseSelect,
     });
     return this.entryResponse(row);
   }
   private entryResponse(
     row: Prisma.TimeEntriesGetPayload<{
-      include: typeof entryUser;
+      select: typeof entryResponseSelect;
     }>,
   ): EntryResponse {
     return entryResponseSchema.parse({
@@ -235,7 +255,7 @@ export class TimesheetsService {
       WHERE tenant_id=${tenantId} AND user_id=${userId} AND work_date=${date} AND total_hours<=${maximum.minus(amount)}`;
     if (affected !== 1) throw new BusinessError(400, 'DAILY_HOURS_EXCEEDED');
   }
-  private async adjust(
+  private async adjustDailyTotals(
     tx: Prisma.TransactionClient,
     tenantId: string,
     old: { userId: string; date: string; amount: Prisma.Decimal } | null,
@@ -310,7 +330,7 @@ export class TimesheetsService {
         await tx.$queryRaw`SELECT user_id AS userId,work_date AS workDate FROM time_entries WHERE id=${result.id} AND tenant_id=${tenantId} AND project_id=${projectId} FOR SHARE`,
       );
     if (!row) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    this.owner(actor, scope, row.userId, day(row.workDate), settings);
+    this.assertEntryEditPermission(actor, scope, row.userId, day(row.workDate), settings);
     if (!isProjectManager(actor, scope) && result.user.id !== actor.userId)
       throw new BusinessError(403, commonErrorCodes.FORBIDDEN);
   }
@@ -364,7 +384,7 @@ export class TimesheetsService {
         createdBy: actor.userId,
         updatedBy: actor.userId,
       },
-      include: entryUser,
+      select: entryResponseSelect,
     });
     await writeAudit(tx, {
       tenantId,
@@ -425,7 +445,7 @@ export class TimesheetsService {
     return this.db.$transaction(
       async (tx) => {
         await this.access.tenant(actor, tenantId, { tx, protect: false });
-        const settings = await this.settings(tx, tenantId, false);
+        const settings = await this.getTimesheetSettings(tx, tenantId, { protect: false });
         const resolvedSources = await this.resolveReportReferences(
           tx,
           actor,
@@ -540,21 +560,94 @@ export class TimesheetsService {
     }
   }
 
+  private async lockReportSources(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    input: TimeReportSubmit,
+    timezone: string,
+  ) {
+    const sources = new Set<string>();
+    const defectCodes = new Map<string, string>();
+    // Match the existing entry path: lock projects and task sources before the daily total.
+    for (const entry of [...input.entries].sort((a, b) =>
+      (a.projectId + this.reportKey(a.source)).localeCompare(
+        b.projectId + this.reportKey(b.source),
+      ),
+    )) {
+      const key = entry.projectId + ':' + this.reportKey(entry.source);
+      if (sources.has(key)) throw new BusinessError(409, 'STATE_CONFLICT', '本批次包含重复事项。');
+      sources.add(key);
+      if (entry.source.type === 'task') {
+        await this.lockAndValidateTasks(tx, {
+          tenantId,
+          projectId: entry.projectId,
+          newTaskId: entry.source.taskId,
+          workDate: input.workDate,
+          timezone,
+        });
+      }
+      if (entry.source.type === 'defect') {
+        const [defect] = z.array(z.object({ code: z.string() })).parse(
+          await tx.$queryRaw`
+              SELECT code FROM defects WHERE id=${entry.source.defectId}
+              AND tenant_id=${tenantId} AND project_id=${entry.projectId} FOR SHARE`,
+        );
+        if (!defect) throw new BusinessError(404, 'NOT_FOUND');
+        defectCodes.set(key, defect.code);
+      }
+    }
+    return defectCodes;
+  }
+
+  private async assertUnreportedSources(
+    tx: Prisma.TransactionClient,
+    scope: {
+      tenantId: string;
+      userId: string;
+      workDate: Date;
+      entries: TimeReportSubmit['entries'];
+      defectCodes: ReadonlyMap<string, string>;
+    },
+  ) {
+    const { tenantId, userId, workDate, entries, defectCodes } = scope;
+    const existing = await tx.timeEntries.findMany({
+      where: { tenantId, userId, workDate },
+      select: { taskId: true, projectId: true, reportSourceKey: true, note: true },
+    });
+    for (const entry of entries) {
+      const key = this.reportKey(entry.source);
+      const defectCode = defectCodes.get(entry.projectId + ':' + key);
+      const recorded = existing.some(
+        (old) =>
+          old.projectId === entry.projectId &&
+          ((entry.source.type === 'task' && old.taskId === entry.source.taskId) ||
+            old.reportSourceKey === key ||
+            (defectCode !== undefined &&
+              new RegExp('(^|[^A-Za-z0-9_-])' + defectCode + '(?![A-Za-z0-9_-])').test(
+                old.note ?? '',
+              ))),
+      );
+      if (recorded)
+        throw new BusinessError(
+          409,
+          'STATE_CONFLICT',
+          '所选任务或事项当天已经填报，请刷新后排除。',
+        );
+    }
+  }
+
   async submitReport(actor: Actor, tenantId: string, input: TimeReportSubmit) {
     return dbTransaction(
       this.db,
       async (tx) => {
         await this.access.tenant(actor, tenantId, { tx });
-        const settings = await this.settings(tx, tenantId);
-        const scopes = new Map<string, ProjectContext>();
-        for (const projectId of [
-          ...new Set(input.entries.map((entry) => entry.projectId)),
-        ].sort()) {
-          scopes.set(
-            projectId,
-            await this.access.project(actor, tenantId, projectId, { tx, write: true }),
-          );
-        }
+        const settings = await this.getTimesheetSettings(tx, tenantId);
+        const scopes = await this.access.writeProjects(
+          tx,
+          actor,
+          tenantId,
+          input.entries.map((entry) => entry.projectId),
+        );
         return idempotent(
           tx,
           {
@@ -566,13 +659,22 @@ export class TimesheetsService {
             path: '/api/developer/timesheets/day/submit',
             body: { ...input, personalTokenId: actor.personalTokenId ?? null },
             validateReplay: async (result) => {
+              const entries = await tx.timeEntries.findMany({
+                where: { id: { in: result.entryIds }, tenantId, userId: actor.userId },
+                select: { id: true, projectId: true, workDate: true },
+              });
+              const byId = new Map(entries.map((entry) => [entry.id, entry]));
               for (const id of result.entryIds) {
-                const entry = await tx.timeEntries.findFirst({
-                  where: { id, tenantId, userId: actor.userId },
-                });
+                const entry = byId.get(id);
                 const scope = entry ? scopes.get(entry.projectId) : undefined;
                 if (!entry || !scope) throw new BusinessError(404, 'NOT_FOUND');
-                this.owner(actor, scope, actor.userId, day(entry.workDate), settings);
+                this.assertEntryEditPermission(
+                  actor,
+                  scope,
+                  actor.userId,
+                  day(entry.workDate),
+                  settings,
+                );
               }
             },
           },
@@ -595,39 +697,12 @@ export class TimesheetsService {
             const submitted = amounts.reduce((sum, value) => sum.plus(value), zero());
             if (submitted.gt(24))
               throw new BusinessError(400, 'FIELD_VALIDATION', '本次上报不能超过 24 小时。');
-            const sources = new Set<string>();
-            const defectCodes = new Map<string, string>();
-            // Match the existing entry path: lock projects and task sources before the daily total.
-            for (const entry of [...input.entries].sort((a, b) =>
-              (a.projectId + this.reportKey(a.source)).localeCompare(
-                b.projectId + this.reportKey(b.source),
-              ),
-            )) {
-              const key = entry.projectId + ':' + this.reportKey(entry.source);
-              if (sources.has(key))
-                throw new BusinessError(409, 'STATE_CONFLICT', '本批次包含重复事项。');
-              sources.add(key);
-              if (entry.source.type === 'task') {
-                await this.tasks(
-                  tx,
-                  tenantId,
-                  entry.projectId,
-                  [entry.source.taskId],
-                  input.workDate,
-                  settings.timezone,
-                  entry.source.taskId,
-                );
-              }
-              if (entry.source.type === 'defect') {
-                const [defect] = z.array(z.object({ code: z.string() })).parse(
-                  await tx.$queryRaw`
-              SELECT code FROM defects WHERE id=${entry.source.defectId}
-              AND tenant_id=${tenantId} AND project_id=${entry.projectId} FOR SHARE`,
-                );
-                if (!defect) throw new BusinessError(404, 'NOT_FOUND');
-                defectCodes.set(key, defect.code);
-              }
-            }
+            const defectCodes = await this.lockReportSources(
+              tx,
+              tenantId,
+              input,
+              settings.timezone,
+            );
             const workDate = calendarDate(input.workDate);
             await this.lockDailyTotal(tx, tenantId, actor.userId, workDate);
             const total = await tx.timeEntryDailyTotals.findUniqueOrThrow({
@@ -639,30 +714,13 @@ export class TimesheetsService {
                 'VERSION_CONFLICT',
                 '当天工时已变化，请重新核查已填事项。',
               );
-            const existing = await tx.timeEntries.findMany({
-              where: { tenantId, userId: actor.userId, workDate },
-              select: { taskId: true, projectId: true, reportSourceKey: true, note: true },
+            await this.assertUnreportedSources(tx, {
+              tenantId,
+              userId: actor.userId,
+              workDate,
+              entries: input.entries,
+              defectCodes,
             });
-            for (const entry of input.entries) {
-              const key = this.reportKey(entry.source);
-              const defectCode = defectCodes.get(entry.projectId + ':' + key);
-              const recorded = existing.some(
-                (old) =>
-                  old.projectId === entry.projectId &&
-                  ((entry.source.type === 'task' && old.taskId === entry.source.taskId) ||
-                    old.reportSourceKey === key ||
-                    (defectCode !== undefined &&
-                      new RegExp('(^|[^A-Za-z0-9_-])' + defectCode + '(?![A-Za-z0-9_-])').test(
-                        old.note ?? '',
-                      ))),
-              );
-              if (recorded)
-                throw new BusinessError(
-                  409,
-                  'STATE_CONFLICT',
-                  '所选任务或事项当天已经填报，请刷新后排除。',
-                );
-            }
             const nextTotal = total.totalHours.plus(submitted);
             if (input.mode === 'daily_target' && !nextTotal.eq(hours(input.targetHours)))
               throw new BusinessError(409, 'STATE_CONFLICT', '已填加本次工时与当天目标不一致。');
@@ -709,9 +767,9 @@ export class TimesheetsService {
   async create(actor: Actor, tenantId: string, projectId: string, input: EntryCreate, key: string) {
     return this.db.$transaction(async (tx) => {
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
-      const settings = await this.settings(tx, tenantId);
+      const settings = await this.getTimesheetSettings(tx, tenantId);
       const userId = input.userId ?? actor.userId;
-      this.owner(actor, scope, userId, input.workDate, settings);
+      this.assertEntryEditPermission(actor, scope, userId, input.workDate, settings);
       if (input.workDate > todayIn(settings.timezone))
         throw new BusinessError(
           400,
@@ -724,16 +782,15 @@ export class TimesheetsService {
         Prisma.Decimal.min(settings.maximum, '99.99').toString(),
       );
       // The write scope already locks the active actor and their organization/project memberships.
-      if (userId !== actor.userId) await this.target(tx, tenantId, projectId, userId);
-      await this.tasks(
-        tx,
+      if (userId !== actor.userId)
+        await this.assertActiveProjectMember(tx, tenantId, projectId, userId);
+      await this.lockAndValidateTasks(tx, {
         tenantId,
         projectId,
-        [input.taskId],
-        input.workDate,
-        settings.timezone,
-        input.taskId ?? null,
-      );
+        newTaskId: input.taskId ?? null,
+        workDate: input.workDate,
+        timezone: settings.timezone,
+      });
       return idempotent(
         tx,
         {
@@ -790,7 +847,7 @@ export class TimesheetsService {
   ) {
     return this.db.$transaction(async (tx) => {
       await this.access.tenant(actor, tenantId, { tx });
-      const settings = await this.settings(tx, tenantId);
+      const settings = await this.getTimesheetSettings(tx, tenantId);
       const scope = await this.access.project(actor, tenantId, projectId, { tx, write: true });
       return idempotent(
         tx,
@@ -817,13 +874,13 @@ export class TimesheetsService {
           if (!old) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
           if (old.version !== input.version)
             throw new BusinessError(409, commonErrorCodes.VERSION_CONFLICT);
-          this.owner(actor, scope, old.userId, day(old.workDate), settings);
+          this.assertEntryEditPermission(actor, scope, old.userId, day(old.workDate), settings);
           const userId = input.userId ?? old.userId,
             date = input.workDate ?? day(old.workDate),
             taskId = input.taskId === undefined ? old.taskId : input.taskId;
           let amount = old.hours;
           if (!deleting) {
-            this.owner(actor, scope, userId, date, settings);
+            this.assertEntryEditPermission(actor, scope, userId, date, settings);
             if (date > todayIn(settings.timezone))
               throw new BusinessError(400, commonErrorCodes.FIELD_VALIDATION);
             amount = validateHours(
@@ -831,18 +888,18 @@ export class TimesheetsService {
               settings.step.toString(),
               Prisma.Decimal.min(settings.maximum, '99.99').toString(),
             );
-            if (userId !== old.userId) await this.target(tx, tenantId, projectId, userId);
+            if (userId !== old.userId)
+              await this.assertActiveProjectMember(tx, tenantId, projectId, userId);
           }
-          await this.tasks(
-            tx,
+          await this.lockAndValidateTasks(tx, {
             tenantId,
             projectId,
-            [old.taskId, ...(!deleting ? [taskId] : [])],
-            date,
-            settings.timezone,
-            deleting ? null : taskId,
-          );
-          await this.adjust(
+            previousTaskId: old.taskId,
+            newTaskId: deleting ? null : taskId,
+            workDate: date,
+            timezone: settings.timezone,
+          });
+          await this.adjustDailyTotals(
             tx,
             tenantId,
             { userId: old.userId, date: day(old.workDate), amount: old.hours },
@@ -883,7 +940,7 @@ export class TimesheetsService {
             objectType: 'time_entry',
             objectId: id,
           });
-          return deleting ? {} : this.response(tx, id);
+          return deleting ? {} : this.getEntryResponse(tx, id);
         },
       );
     });
@@ -948,7 +1005,16 @@ export class TimesheetsService {
               }
             : {}),
         },
-        include: { userIdRelation: { select: { id: true, displayName: true, avatarUrl: true } } },
+        select: {
+          id: true,
+          projectId: true,
+          taskId: true,
+          workDate: true,
+          hours: true,
+          note: true,
+          version: true,
+          userIdRelation: { select: { id: true, displayName: true, avatarUrl: true } },
+        },
         orderBy: [{ workDate: 'desc' }, { id: 'desc' }],
         take: input.limit + 1,
       });
@@ -977,7 +1043,7 @@ export class TimesheetsService {
                 ).toString('base64url')
               : null,
         },
-        total: await tx.timeEntries.count({ where }),
+        total: !cursor && !hasMore ? rows.length : await tx.timeEntries.count({ where }),
       };
     });
   }
@@ -986,7 +1052,7 @@ export class TimesheetsService {
     return runHeavyQuery(tenantId, () =>
       this.db.$transaction(async (tx) => {
         const scope = await this.access.project(actor, tenantId, projectId, { tx });
-        const settings = await this.settings(tx, tenantId, false);
+        const settings = await this.getTimesheetSettings(tx, tenantId, { protect: false });
         if (
           !isProjectManager(actor, scope) &&
           ((input.userId && input.userId !== actor.userId) || input.groupBy === 'user')
@@ -1083,7 +1149,7 @@ export class TimesheetsService {
   ) {
     await this.access.tenant(actor, tenantId, { tx, protect: false });
     const range = this.range(input.startDate, input.endDate),
-      length = (range.lte.getTime() - range.gte.getTime()) / 86400000 + 1;
+      length = (range.lte.getTime() - range.gte.getTime()) / MS_PER_DAY + 1;
     if (!validPersonalRange(input.startDate, input.endDate, allowMonth))
       throw new BusinessError(
         400,
@@ -1139,14 +1205,14 @@ export class TimesheetsService {
   async myTimeSummary(actor: Actor, tenantId: string, input: MyTimeQuery) {
     return this.db.$transaction(async (tx) => {
       const { range, length, where } = await this.myTimeScope(tx, actor, tenantId, input, true);
-      const settings = await this.settings(tx, tenantId, false);
+      const settings = await this.getTimesheetSettings(tx, tenantId, { protect: false });
       const daily = z
         .array(z.object({ date: z.date(), amount: decimal }))
         .parse(
           await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ e.work_date AS date,SUM(e.hours) AS amount FROM time_entries e INNER JOIN project_members pm ON pm.project_id=e.project_id AND pm.user_id=e.user_id WHERE ${where} GROUP BY e.work_date`,
         );
       const dates = Array.from({ length }, (_, index) =>
-          day(new Date(range.gte.getTime() + index * 86400000)),
+          day(new Date(range.gte.getTime() + index * MS_PER_DAY)),
         ),
         dailyTotals = Object.fromEntries(dates.map((date) => [date, '0.00']));
       let total = zero();
@@ -1165,7 +1231,7 @@ export class TimesheetsService {
   async myTime(actor: Actor, tenantId: string, input: MyTimeQuery) {
     return this.db.$transaction(async (tx) => {
       const { range, length, where } = await this.myTimeScope(tx, actor, tenantId, input);
-      const settings = await this.settings(tx, tenantId, false);
+      const settings = await this.getTimesheetSettings(tx, tenantId, { protect: false });
       const groups = z
         .array(z.object({ projectId: z.string(), taskId: z.string().nullable(), total: decimal }))
         .parse(
@@ -1183,7 +1249,7 @@ export class TimesheetsService {
           await tx.$queryRaw`SELECT e.work_date AS date,SUM(e.hours) AS amount FROM time_entries e INNER JOIN project_members pm ON pm.project_id=e.project_id AND pm.user_id=e.user_id WHERE ${where} GROUP BY e.work_date`,
         );
       const dates = Array.from({ length }, (_, index) =>
-        day(new Date(range.gte.getTime() + index * 86400000)),
+        day(new Date(range.gte.getTime() + index * MS_PER_DAY)),
       );
       const blank = () => Object.fromEntries(dates.map((date) => [date, '0.00']));
       const dailyTotals = blank();
@@ -1299,8 +1365,8 @@ export class TimesheetsService {
         select: { id: true, title: true, code: true },
       });
       const dates = Array.from(
-        { length: (range.lte.getTime() - range.gte.getTime()) / 86400000 + 1 },
-        (_, index) => day(new Date(range.gte.getTime() + index * 86400000)),
+        { length: (range.lte.getTime() - range.gte.getTime()) / MS_PER_DAY + 1 },
+        (_, index) => day(new Date(range.gte.getTime() + index * MS_PER_DAY)),
       );
       const blank = () => Object.fromEntries(dates.map((date) => [date, '0.00']));
       return {

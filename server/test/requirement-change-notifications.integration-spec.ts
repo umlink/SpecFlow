@@ -192,4 +192,147 @@ describe('requirement change reads and delayed notifications', () => {
     await deliver(row.id, 2);
     expect((await notifications(row.id)).map((entry) => entry.userId)).toEqual([f.leader.userId]);
   });
+
+  it('deduplicates a full batch of 200 due revisions across concurrent scanners', async () => {
+    const service = f.app.get(RequirementChangesService);
+    const ids = Array.from({ length: 200 }, () => newId());
+    const keys = ids.map((id) => `requirement_change:${id}:1`);
+    const dueAt = new Date('2001-01-01T00:00:00Z');
+    try {
+      await f.db.requirements.createMany({
+        data: ids.map((id, index) => ({
+          id,
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          code: `BATCH-R-${index + 1}`,
+          title: '满批通知',
+          priority: 'P2',
+          createdBy: f.member.userId,
+        })),
+      });
+      await f.db.requirementChangeNotificationBuffers.createMany({
+        data: ids.map((requirementId) => ({
+          ...scope(requirementId),
+          firstRevision: 1,
+          lastRevision: 1,
+          lastChangedAt: dueAt,
+          notifyAfter: dueAt,
+          actorIdsJson: [],
+        })),
+      });
+      await Promise.all([service.enqueueDue(), service.enqueueDue()]);
+      const jobs = await f.db.jobs.findMany({
+        where: { dedupeKey: { in: keys }, status: 'pending' },
+        select: { dedupeKey: true },
+      });
+      expect(jobs.map((row) => row.dedupeKey).sort()).toEqual([...keys].sort());
+      expect(
+        await f.db.requirementChangeNotificationBuffers.count({
+          where: { requirementId: { in: ids } },
+        }),
+      ).toBe(ids.length);
+    } finally {
+      await f.db.jobs.deleteMany({ where: { dedupeKey: { in: keys } } });
+      await f.db.requirementChangeNotificationBuffers.deleteMany({
+        where: { requirementId: { in: ids } },
+      });
+      await f.db.requirements.deleteMany({ where: { tenantId: f.tenantId, id: { in: ids } } });
+    }
+  });
+
+  it('batches failed cleanup and pending enqueue without touching other due buffers', async () => {
+    const service = f.app.get(RequirementChangesService);
+    const seed = async () => {
+      const id = newId();
+      await f.db.requirements.create({
+        data: {
+          id,
+          tenantId: f.tenantId,
+          projectId: f.projectId,
+          code: 'R-' + id.replaceAll('-', '').slice(-12),
+          title: '批量通知验证',
+          priority: 'P2',
+          status: 'confirmed',
+          createdBy: f.member.userId,
+        },
+      });
+      return { id, key: `requirement_change:${id}:1` };
+    };
+    const failedA = await seed();
+    const failedB = await seed();
+    const pendingNew = await seed();
+    const pendingExisting = await seed();
+    const waiting = await seed();
+    const dueAt = new Date(Date.now() - 60_000);
+    const items = [failedA, failedB, pendingNew, pendingExisting];
+    await f.db.requirementChangeNotificationBuffers.createMany({
+      data: items.map((item) => ({
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        requirementId: item.id,
+        firstRevision: 1,
+        lastRevision: 1,
+        lastChangedAt: new Date(),
+        notifyAfter: dueAt,
+        actorIdsJson: [],
+      })),
+    });
+    await f.db.requirementChangeNotificationBuffers.create({
+      data: {
+        tenantId: f.tenantId,
+        projectId: f.projectId,
+        requirementId: waiting.id,
+        firstRevision: 1,
+        lastRevision: 1,
+        lastChangedAt: new Date(),
+        notifyAfter: new Date(Date.now() + 3600_000),
+        actorIdsJson: [],
+      },
+    });
+    const farFuture = new Date(Date.now() + 3600_000);
+    const job = (dedupeKey: string, status: string, runAt: Date) => ({
+      id: newId(),
+      type: 'requirement_change_notification',
+      payloadJson: {},
+      status,
+      runAt,
+      dedupeKey,
+    });
+    await f.db.jobs.createMany({
+      data: [
+        job(failedA.key, 'failed', dueAt),
+        job(failedB.key, 'failed', dueAt),
+        job(pendingExisting.key, 'pending', farFuture),
+      ],
+    });
+    const keys = [...items, waiting].map((item) => item.key);
+    try {
+      await Promise.all([service.enqueueDue(), service.enqueueDue()]);
+      expect(
+        await f.db.jobs.count({
+          where: { dedupeKey: { in: [failedA.key, failedB.key] }, status: 'failed' },
+        }),
+      ).toBe(2);
+      expect(
+        await f.db.jobs.count({ where: { dedupeKey: pendingNew.key, status: 'pending' } }),
+      ).toBe(1);
+      const existing = await f.db.jobs.findUniqueOrThrow({
+        where: { dedupeKey: pendingExisting.key },
+      });
+      expect(existing.runAt.getTime()).toBe(farFuture.getTime());
+      expect(await f.db.jobs.count({ where: { dedupeKey: waiting.key } })).toBe(0);
+      const buffers = await f.db.requirementChangeNotificationBuffers.findMany({
+        where: { requirementId: { in: items.concat(waiting).map((item) => item.id) } },
+        select: { requirementId: true },
+      });
+      expect(buffers.map((item) => item.requirementId).sort()).toEqual(
+        [pendingNew.id, pendingExisting.id, waiting.id].sort(),
+      );
+    } finally {
+      await f.db.jobs.deleteMany({ where: { dedupeKey: { in: keys } } });
+      await f.db.requirementChangeNotificationBuffers.deleteMany({
+        where: { requirementId: { in: items.concat(waiting).map((item) => item.id) } },
+      });
+    }
+  });
 });

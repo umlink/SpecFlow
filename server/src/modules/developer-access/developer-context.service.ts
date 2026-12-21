@@ -153,41 +153,40 @@ export class DeveloperContextService {
         status: input.status,
         projectMembersByProjectId: { some: { userId: actor.userId, status: 'active' } },
       };
-      const [rows, total] = await Promise.all([
-        tx.projects.findMany({
-          where: {
-            AND: [
-              where,
-              ...(cursor
-                ? [
-                    {
-                      OR: [
-                        { updatedAt: { lt: cursor.at } },
-                        { updatedAt: cursor.at, id: { lt: cursor.id } },
-                      ],
-                    },
-                  ]
-                : []),
-            ],
+      const rows = await tx.projects.findMany({
+        where: {
+          AND: [
+            where,
+            ...(cursor
+              ? [
+                  {
+                    OR: [
+                      { updatedAt: { lt: cursor.at } },
+                      { updatedAt: cursor.at, id: { lt: cursor.id } },
+                    ],
+                  },
+                ]
+              : []),
+          ],
+        },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take: input.limit + 1,
+        select: {
+          id: true,
+          key: true,
+          name: true,
+          status: true,
+          version: true,
+          updatedAt: true,
+          projectMembersByProjectId: {
+            where: { userId: actor.userId, status: 'active' },
+            select: { role: true },
+            take: 1,
           },
-          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-          take: input.limit + 1,
-          select: {
-            id: true,
-            key: true,
-            name: true,
-            status: true,
-            version: true,
-            updatedAt: true,
-            projectMembersByProjectId: {
-              where: { userId: actor.userId, status: 'active' },
-              select: { role: true },
-              take: 1,
-            },
-          },
-        }),
-        tx.projects.count({ where }),
-      ]);
+        },
+      });
+      const total =
+        !cursor && rows.length <= input.limit ? rows.length : await tx.projects.count({ where });
       const items = rows.slice(0, input.limit),
         last = items.at(-1),
         hasMore = rows.length > input.limit;
@@ -238,38 +237,37 @@ export class DeveloperContextService {
         projectId: input.projectId,
         status: { in: [...schedulableIterationStatus.options] },
       };
-      const [rows, total] = await Promise.all([
-        tx.iterations.findMany({
-          where: {
-            AND: [
-              where,
-              ...(cursor
-                ? [
-                    {
-                      OR: [
-                        { updatedAt: { lt: cursor.at } },
-                        { updatedAt: cursor.at, id: { lt: cursor.id } },
-                      ],
-                    },
-                  ]
-                : []),
-            ],
-          },
-          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-          take: input.limit + 1,
-          select: {
-            id: true,
-            code: true,
-            name: true,
-            status: true,
-            version: true,
-            plannedStartDate: true,
-            plannedEndDate: true,
-            updatedAt: true,
-          },
-        }),
-        tx.iterations.count({ where }),
-      ]);
+      const rows = await tx.iterations.findMany({
+        where: {
+          AND: [
+            where,
+            ...(cursor
+              ? [
+                  {
+                    OR: [
+                      { updatedAt: { lt: cursor.at } },
+                      { updatedAt: cursor.at, id: { lt: cursor.id } },
+                    ],
+                  },
+                ]
+              : []),
+          ],
+        },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take: input.limit + 1,
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          status: true,
+          version: true,
+          plannedStartDate: true,
+          plannedEndDate: true,
+          updatedAt: true,
+        },
+      });
+      const total =
+        !cursor && rows.length <= input.limit ? rows.length : await tx.iterations.count({ where });
       const items = rows.slice(0, input.limit);
       const last = items.at(-1);
       const hasMore = rows.length > input.limit;
@@ -373,40 +371,39 @@ export class DeveloperContextService {
             }
           : {}),
       };
-      const [rows, total] = await Promise.all([
-        tx.tasks.findMany({
-          where: {
-            AND: [
-              where,
-              ...(cursor
-                ? [
-                    {
-                      OR: [
-                        { updatedAt: { lt: cursor.at } },
-                        { updatedAt: cursor.at, id: { lt: cursor.id } },
-                      ],
-                    },
-                  ]
-                : []),
-            ],
-          },
-          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-          take: input.limit + 1,
-          select: {
-            id: true,
-            code: true,
-            title: true,
-            status: true,
-            priority: true,
-            iterationId: true,
-            requirementId: true,
-            version: true,
-            updatedAt: true,
-            requirementIdRelation: { select: { clarifications: true } },
-          },
-        }),
-        tx.tasks.count({ where }),
-      ]);
+      const rows = await tx.tasks.findMany({
+        where: {
+          AND: [
+            where,
+            ...(cursor
+              ? [
+                  {
+                    OR: [
+                      { updatedAt: { lt: cursor.at } },
+                      { updatedAt: cursor.at, id: { lt: cursor.id } },
+                    ],
+                  },
+                ]
+              : []),
+          ],
+        },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take: input.limit + 1,
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          status: true,
+          priority: true,
+          iterationId: true,
+          requirementId: true,
+          version: true,
+          updatedAt: true,
+          requirementIdRelation: { select: { clarifications: true } },
+        },
+      });
+      const total =
+        !cursor && rows.length <= input.limit ? rows.length : await tx.tasks.count({ where });
       const items = rows.slice(0, input.limit),
         last = items.at(-1),
         hasMore = rows.length > input.limit;

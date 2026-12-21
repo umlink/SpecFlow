@@ -1,20 +1,9 @@
+import { crc32 } from 'node:zlib';
 import { RootTopic, Topic, Workbook } from 'xmind-generator';
 
 const RIGHT_STRUCTURE_CLASS = 'org.xmind.ui.logic.right';
 
 type ZipEntry = { name: string; data: Buffer };
-
-const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
-  let value = index;
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
-  return value >>> 0;
-});
-
-function crc32(data: Buffer) {
-  let value = 0xffffffff;
-  for (const byte of data) value = (value >>> 8) ^ (crcTable[(value ^ byte) & 0xff] ?? 0);
-  return (value ^ 0xffffffff) >>> 0;
-}
 
 /** xmind-generator 1.0.1 emits only stored ZIP members, which lets us retain its
  * workbook construction while adding the XMind property its public builder omits. */
@@ -69,14 +58,14 @@ function storedZip(entries: readonly ZipEntry[]) {
     central.push(directory, name);
     offset += header.length + name.length + entry.data.length;
   }
-  const centralBytes = Buffer.concat(central);
+  const centralSize = central.reduce((size, part) => size + part.length, 0);
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
   end.writeUInt16LE(entries.length, 8);
   end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(centralBytes.length, 12);
+  end.writeUInt32LE(centralSize, 12);
   end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...local, centralBytes, end]);
+  return Buffer.concat([...local, ...central, end], offset + centralSize + end.length);
 }
 
 function rightStructuredArchive(bytes: Buffer) {

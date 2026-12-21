@@ -224,15 +224,14 @@ export class TasksService {
             OR: [{ updatedAt: { lt: cursor.at } }, { updatedAt: cursor.at, id: { lt: cursor.id } }],
           }
         : {};
-      const [rows, total] = await Promise.all([
-        tx.tasks.findMany({
-          where: { AND: [where, position] },
-          select: summarySelect,
-          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-          take: query.limit + 1,
-        }),
-        taskListCount(tx, where),
-      ]);
+      const rows = await tx.tasks.findMany({
+        where: { AND: [where, position] },
+        select: summarySelect,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take: query.limit + 1,
+      });
+      const total =
+        !cursor && rows.length <= query.limit ? rows.length : await taskListCount(tx, where);
       const items = rows.slice(0, query.limit),
         last = items.at(-1),
         hasMore = rows.length > query.limit;

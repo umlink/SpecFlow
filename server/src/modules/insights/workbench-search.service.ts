@@ -19,11 +19,11 @@ import { AccessService } from '../access/access.service.js';
 import type { Actor } from '../identity/actor.js';
 import { businessCodeSchema } from '../work-items/business-code.js';
 import { defectStatus } from '../defects/defect-status.js';
-import { literalSearchQuery } from './literal-search-query.js';
+import { literalSearchQuery, searchPageQuery } from './literal-search-query.js';
 import type { SearchPosition } from './literal-search-query.js';
 import { searchTypeSchema } from './dto/workbench-search.dto.js';
 import type { MyTasksQuery, SearchQuery } from './dto/workbench-search.dto.js';
-const n = z
+const nonnegativeInteger = z
   .union([z.number(), z.bigint(), z.instanceof(Prisma.Decimal)])
   .transform(Number)
   .pipe(z.number().int().nonnegative());
@@ -159,11 +159,13 @@ export class WorkbenchSearchService {
           await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ ${taskSelect} FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where} ${cursor ? Prisma.sql`AND (t.updated_at<${cursor.at} OR (t.updated_at=${cursor.at} AND t.id<${cursor.id}))` : Prisma.empty} ORDER BY t.updated_at DESC,t.id DESC LIMIT ${input.limit + 1}`,
         );
       const total =
-        z
-          .array(z.object({ n }))
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where}`,
-          )[0]?.n ?? 0;
+        !cursor && rows.length <= input.limit
+          ? rows.length
+          : (z
+              .array(z.object({ n: nonnegativeInteger }))
+              .parse(
+                await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where}`,
+              )[0]?.n ?? 0);
       const visible = rows.slice(0, input.limit),
         last = visible.at(-1),
         hasMore = rows.length > input.limit;
@@ -181,237 +183,164 @@ export class WorkbenchSearchService {
   async workbench(actor: Actor, tid: string) {
     await this.access.tenant(actor, tid);
     return this.db.$transaction(async (tx) => {
-      const settings = await tx.tenantSettings.findUnique({
-        where: { tenantId: tid },
-        select: { timezone: true },
-      });
-      if (!settings) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
-      const today = todayIn(settings.timezone),
-        todayDate = calendarDate(today),
-        last = new Date(todayDate);
-      last.setUTCDate(last.getUTCDate() + 7);
-      const where = Prisma.sql`t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND t.assignee_id=${actor.userId} AND t.status IN (${taskExecutionSql})`;
-      const groups = {
-        overdue: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
-        today: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
-        next7Days: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
-        noDueDate: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
-      };
-      const grouped = z
-        .array(
-          taskRow.extend({
-            groupName: z.enum(['overdue', 'today', 'next7Days', 'noDueDate']),
-            count: n,
-          }),
-        )
-        .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,code,projectId,projectName,title,status,priority,dueDate,updatedAt,groupName,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY dueDate,updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT ${taskSelect},CASE WHEN t.due_date IS NULL THEN 'noDueDate' WHEN t.due_date<${todayDate} THEN 'overdue' WHEN t.due_date=${todayDate} THEN 'today' ELSE 'next7Days' END AS groupName FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where} AND (t.due_date IS NULL OR t.due_date<=${last})) x) ranked WHERE rowNumber<=5 ORDER BY groupName,rowNumber`,
-        );
-      for (const row of grouped) {
-        groups[row.groupName].count = row.count;
-        groups[row.groupName].items.push(taskDto(row));
-      }
-      const allTasksTotal =
-        z
-          .array(z.object({ n }))
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where}`,
-          )[0]?.n ?? 0;
-      const requirements = z
-        .array(
-          z.object({
-            id: z.string(),
-            code: businessCodeSchema,
-            projectId: z.string(),
-            projectName: z.string(),
-            title: z.string(),
-            status: requirementStatus,
-            updatedAt: z.date(),
-            total: n,
-          }),
-        )
-        .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN (${requirementTerminalSql}) ORDER BY r.updated_at DESC,r.id DESC LIMIT 5`,
-        );
-      const recent = z
-        .array(
-          z.object({
-            type: z.enum(['task', 'requirement']),
-            id: z.string(),
-            code: businessCodeSchema,
-            projectId: z.string(),
-            projectName: z.string(),
-            title: z.string(),
-            status: z.union([taskStatus, requirementStatus]),
-            updatedAt: z.date(),
-          }),
-        )
-        .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (SELECT 'task' AS type,t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} UNION ALL SELECT 'requirement',r.id,r.code,r.project_id,p.name,r.title,r.status,r.updated_at FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)}) source ORDER BY updatedAt DESC,id DESC LIMIT 10`,
-        );
-      const defects = {
-        assigned: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
-        reported: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
-        readyForRetest: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
-        reopened: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
-      };
-      const defectRows = z
-        .array(
-          defectRow.extend({
-            groupName: z.enum(['assigned', 'reported', 'readyForRetest', 'reopened']),
-            count: n,
-          }),
-        )
-        .parse(
-          await tx.$queryRaw`SELECT id,code,projectId,projectName,title,status,severity,updatedAt,groupName,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT d.id,d.code,d.project_id AS projectId,p.name AS projectName,d.title,d.status,d.severity,d.updated_at AS updatedAt,CASE WHEN d.status='ready_for_retest' THEN 'readyForRetest' WHEN d.status='reopened' THEN 'reopened' WHEN d.assignee_id=${actor.userId} THEN 'assigned' ELSE 'reported' END AS groupName FROM defects d INNER JOIN projects p ON p.id=d.project_id WHERE d.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND (d.assignee_id=${actor.userId} OR d.reporter_id=${actor.userId}) AND d.status NOT IN ('closed')) x) ranked WHERE rowNumber<=5 ORDER BY groupName,rowNumber`,
-        );
-      for (const row of defectRows) {
-        defects[row.groupName].count = row.count;
-        defects[row.groupName].items.push(defectDto(row));
-      }
-      return {
-        today,
-        timezone: settings.timezone,
-        allTasksTotal,
-        groups,
-        requirements: {
-          selectionBasis: 'current_assignee' as const,
-          total: requirements[0]?.total ?? 0,
-          items: requirements.map((row) => ({
-            id: row.id,
-            code: row.code,
-            project: { id: row.projectId, name: row.projectName },
-            title: row.title,
-            status: row.status,
-            updatedAt: row.updatedAt.toISOString(),
-          })),
-        },
-        recent: recent.map((row) => ({
-          type: row.type,
-          id: row.id,
-          code: row.code,
-          project: { id: row.projectId, name: row.projectName },
-          title: row.title,
-          status: row.status,
-          updatedAt: row.updatedAt.toISOString(),
-        })),
-        defects,
-      };
+      const overview = await this.readTaskOverview(tx, actor, tid);
+      const requirements = await this.readAssignedRequirements(tx, actor, tid, 0);
+      const recent = await this.readRecent(tx, this.recentQuery(actor, tid));
+      const defects = await this.readDefectGroups(tx, actor, tid, 0);
+      return { ...overview, requirements, recent, defects };
     });
   }
+
   async overview(actor: Actor, tid: string) {
     await this.access.tenant(actor, tid);
-    return this.db.$transaction(async (tx) => {
-      const settings = await tx.tenantSettings.findUnique({
-        where: { tenantId: tid },
-        select: { timezone: true },
-      });
-      if (!settings) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
-      const today = todayIn(settings.timezone),
-        todayDate = calendarDate(today),
-        last = new Date(todayDate);
-      last.setUTCDate(last.getUTCDate() + 7);
-      const where = Prisma.sql`t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND t.assignee_id=${actor.userId} AND t.status IN (${taskExecutionSql})`;
-      const groups = {
-        overdue: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
-        today: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
-        next7Days: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
-        noDueDate: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
-      };
-      const grouped = z
-        .array(
-          taskRow.extend({
-            groupName: z.enum(['overdue', 'today', 'next7Days', 'noDueDate']),
-            count: n,
-          }),
-        )
-        .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,code,projectId,projectName,title,status,priority,dueDate,updatedAt,groupName,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY dueDate,updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT ${taskSelect},CASE WHEN t.due_date IS NULL THEN 'noDueDate' WHEN t.due_date<${todayDate} THEN 'overdue' WHEN t.due_date=${todayDate} THEN 'today' ELSE 'next7Days' END AS groupName FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where} AND (t.due_date IS NULL OR t.due_date<=${last})) x) ranked WHERE rowNumber<=5 ORDER BY groupName,rowNumber`,
-        );
-      for (const row of grouped) {
-        groups[row.groupName].count = row.count;
-        groups[row.groupName].items.push(taskDto(row));
-      }
-      const allTasksTotal =
-        z
-          .array(z.object({ n }))
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where}`,
-          )[0]?.n ?? 0;
-      return { today, timezone: settings.timezone, allTasksTotal, groups };
-    });
+    return this.db.$transaction((tx) => this.readTaskOverview(tx, actor, tid));
   }
+
+  private async readTaskOverview(tx: Prisma.TransactionClient, actor: Actor, tid: string) {
+    const settings = await tx.tenantSettings.findUnique({
+      where: { tenantId: tid },
+      select: { timezone: true },
+    });
+    if (!settings) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
+    const today = todayIn(settings.timezone),
+      todayDate = calendarDate(today),
+      last = new Date(todayDate);
+    last.setUTCDate(last.getUTCDate() + 7);
+    const where = Prisma.sql`t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND t.assignee_id=${actor.userId} AND t.status IN (${taskExecutionSql})`;
+    const groups = {
+      overdue: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
+      today: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
+      next7Days: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
+      noDueDate: { count: 0, items: [] as ReturnType<typeof taskDto>[] },
+    };
+    const grouped = z
+      .array(
+        taskRow.extend({
+          groupName: z.enum(['overdue', 'today', 'next7Days', 'noDueDate']),
+          count: nonnegativeInteger,
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ id,code,projectId,projectName,title,status,priority,dueDate,updatedAt,groupName,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY dueDate,updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT ${taskSelect},CASE WHEN t.due_date IS NULL THEN 'noDueDate' WHEN t.due_date<${todayDate} THEN 'overdue' WHEN t.due_date=${todayDate} THEN 'today' ELSE 'next7Days' END AS groupName FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where} AND (t.due_date IS NULL OR t.due_date<=${last})) x) ranked WHERE rowNumber<=5 ORDER BY groupName,rowNumber`,
+      );
+    for (const row of grouped) {
+      groups[row.groupName].count = row.count;
+      groups[row.groupName].items.push(taskDto(row));
+    }
+    const allTasksTotal =
+      z
+        .array(z.object({ n: nonnegativeInteger }))
+        .parse(
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE ${where}`,
+        )[0]?.n ?? 0;
+    return { today, timezone: settings.timezone, allTasksTotal, groups };
+  }
+
   async requirements(actor: Actor, tid: string, offset = 0) {
     await this.access.tenant(actor, tid);
-    return this.db.$transaction(async (tx) => {
-      const assignedRequirements = Prisma.sql`FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN (${requirementTerminalSql})`;
-      const rows = z
-        .array(
-          z.object({
-            id: z.string(),
-            code: businessCodeSchema,
-            projectId: z.string(),
-            projectName: z.string(),
-            title: z.string(),
-            status: requirementStatus,
-            updatedAt: z.date(),
-            total: n,
-          }),
-        )
-        .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total ${assignedRequirements} ORDER BY r.updated_at DESC,r.id DESC LIMIT 5 OFFSET ${offset}`,
-        );
-      let total = rows[0]?.total ?? 0;
-      if (offset > 0 && rows.length === 0) {
-        const [count] = z
-          .array(z.object({ total: n }))
-          .parse(
-            await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS total ${assignedRequirements}`,
-          );
-        total = count?.total ?? 0;
-      }
-      return {
-        selectionBasis: 'current_assignee' as const,
-        total,
-        items: rows.map((row) => ({
-          id: row.id,
-          code: row.code,
-          project: { id: row.projectId, name: row.projectName },
-          title: row.title,
-          status: row.status,
-          updatedAt: row.updatedAt.toISOString(),
-        })),
-      };
-    });
+    return this.db.$transaction((tx) => this.readAssignedRequirements(tx, actor, tid, offset));
   }
+
+  private async readAssignedRequirements(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tid: string,
+    offset: number,
+  ) {
+    const assignedRequirements = Prisma.sql`FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND r.assignee_id=${actor.userId} AND r.status NOT IN (${requirementTerminalSql})`;
+    const rows = z
+      .array(
+        z.object({
+          id: z.string(),
+          code: businessCodeSchema,
+          projectId: z.string(),
+          projectName: z.string(),
+          title: z.string(),
+          status: requirementStatus,
+          updatedAt: z.date(),
+          total: nonnegativeInteger,
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt,COUNT(*) OVER() AS total ${assignedRequirements} ORDER BY r.updated_at DESC,r.id DESC LIMIT 5 OFFSET ${offset}`,
+      );
+    let total = rows[0]?.total ?? 0;
+    if (offset > 0 && rows.length === 0) {
+      const [count] = z
+        .array(z.object({ total: nonnegativeInteger }))
+        .parse(
+          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS total ${assignedRequirements}`,
+        );
+      total = count?.total ?? 0;
+    }
+    return {
+      selectionBasis: 'current_assignee' as const,
+      total,
+      items: rows.map((row) => ({
+        id: row.id,
+        code: row.code,
+        project: { id: row.projectId, name: row.projectName },
+        title: row.title,
+        status: row.status,
+        updatedAt: row.updatedAt.toISOString(),
+      })),
+    };
+  }
+
   async defects(actor: Actor, tid: string, offset = 0) {
     await this.access.tenant(actor, tid);
-    return this.db.$transaction(async (tx) => {
-      const defects = {
-        assigned: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
-        reported: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
-        readyForRetest: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
-        reopened: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
-      };
-      const defectRows = z
-        .array(
-          defectRow.extend({
-            rowNumber: n,
-            groupName: z.enum(['assigned', 'reported', 'readyForRetest', 'reopened']),
-            count: n,
-          }),
-        )
-        .parse(
-          await tx.$queryRaw`SELECT id,code,projectId,projectName,title,status,severity,updatedAt,groupName,rowNumber,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT d.id,d.code,d.project_id AS projectId,p.name AS projectName,d.title,d.status,d.severity,d.updated_at AS updatedAt,CASE WHEN d.status='ready_for_retest' THEN 'readyForRetest' WHEN d.status='reopened' THEN 'reopened' WHEN d.assignee_id=${actor.userId} THEN 'assigned' ELSE 'reported' END AS groupName FROM defects d INNER JOIN projects p ON p.id=d.project_id WHERE d.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND (d.assignee_id=${actor.userId} OR d.reporter_id=${actor.userId}) AND d.status NOT IN ('closed')) x) ranked WHERE rowNumber=1 OR (rowNumber>${offset} AND rowNumber<=${offset + 5}) ORDER BY groupName,rowNumber`,
-        );
-      for (const row of defectRows) {
-        defects[row.groupName].count = row.count;
-        if (row.rowNumber > offset) defects[row.groupName].items.push(defectDto(row));
-      }
-      return defects;
-    });
+    return this.db.$transaction((tx) => this.readDefectGroups(tx, actor, tid, offset));
   }
-  async recent(actor: Actor, tid: string) {
+
+  private async readDefectGroups(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tid: string,
+    offset: number,
+  ) {
+    const defects = {
+      assigned: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
+      reported: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
+      readyForRetest: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
+      reopened: { count: 0, items: [] as ReturnType<typeof defectDto>[] },
+    };
+    const defectRows = z
+      .array(
+        defectRow.extend({
+          rowNumber: nonnegativeInteger,
+          groupName: z.enum(['assigned', 'reported', 'readyForRetest', 'reopened']),
+          count: nonnegativeInteger,
+        }),
+      )
+      .parse(
+        await tx.$queryRaw`SELECT id,code,projectId,projectName,title,status,severity,updatedAt,groupName,rowNumber,\`count\` FROM (SELECT x.*,ROW_NUMBER() OVER(PARTITION BY groupName ORDER BY updatedAt DESC,id DESC) AS rowNumber,COUNT(*) OVER(PARTITION BY groupName) AS \`count\` FROM (SELECT d.id,d.code,d.project_id AS projectId,p.name AS projectName,d.title,d.status,d.severity,d.updated_at AS updatedAt,CASE WHEN d.status=${defectStatus.enum.ready_for_retest} THEN 'readyForRetest' WHEN d.status=${defectStatus.enum.reopened} THEN 'reopened' WHEN d.assignee_id=${actor.userId} THEN 'assigned' ELSE 'reported' END AS groupName FROM defects d INNER JOIN projects p ON p.id=d.project_id WHERE d.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} AND (d.assignee_id=${actor.userId} OR d.reporter_id=${actor.userId}) AND d.status<>${defectStatus.enum.closed}) x) ranked WHERE rowNumber=1 OR (rowNumber>${offset} AND rowNumber<=${offset + 5}) ORDER BY groupName,rowNumber`,
+      );
+    for (const row of defectRows) {
+      defects[row.groupName].count = row.count;
+      if (row.rowNumber > offset) defects[row.groupName].items.push(defectDto(row));
+    }
+    return defects;
+  }
+
+  private recentQuery(actor: Actor, tid: string) {
+    // A row below tenth in either ordered branch cannot enter the combined top ten.
+    return Prisma.sql`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM ((SELECT 'task' AS type,t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} ORDER BY t.updated_at DESC,t.id DESC LIMIT 10)
+ UNION ALL (SELECT 'requirement',r.id,r.code,r.project_id,p.name,r.title,r.status,r.updated_at FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} ORDER BY r.updated_at DESC,r.id DESC LIMIT 10)) source ORDER BY updatedAt DESC,id DESC LIMIT 10`;
+  }
+  private async readRecent(tx: Prisma.TransactionClient, query: Prisma.Sql) {
+    const rows = z.array(recentRow).parse(await tx.$queryRaw(query));
+    return rows.map((row) => ({
+      type: row.type,
+      id: row.id,
+      code: row.code,
+      project: { id: row.projectId, name: row.projectName },
+      title: row.title,
+      status: row.status,
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  }
+
+  private async recentActivity(actor: Actor, tid: string, query: Prisma.Sql) {
     await this.access.tenant(actor, tid);
     return this.db.$transaction(async (tx) => {
       const settings = await tx.tenantSettings.findUnique({
@@ -419,80 +348,28 @@ export class WorkbenchSearchService {
         select: { timezone: true },
       });
       if (!settings) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
-      const rows = z
-        .array(recentRow)
-        .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (SELECT 'task' AS type,t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} UNION ALL SELECT 'requirement',r.id,r.code,r.project_id,p.name,r.title,r.status,r.updated_at FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)}) source ORDER BY updatedAt DESC,id DESC LIMIT 10`,
-        );
-      return {
-        timezone: settings.timezone,
-        recent: rows.map((row) => ({
-          type: row.type,
-          id: row.id,
-          code: row.code,
-          project: { id: row.projectId, name: row.projectName },
-          title: row.title,
-          status: row.status,
-          updatedAt: row.updatedAt.toISOString(),
-        })),
-      };
+      return { timezone: settings.timezone, recent: await this.readRecent(tx, query) };
     });
+  }
+
+  async recent(actor: Actor, tid: string) {
+    return this.recentActivity(actor, tid, this.recentQuery(actor, tid));
   }
   async recentTasks(actor: Actor, tid: string) {
-    await this.access.tenant(actor, tid);
-    return this.db.$transaction(async (tx) => {
-      const settings = await tx.tenantSettings.findUnique({
-        where: { tenantId: tid },
-        select: { timezone: true },
-      });
-      if (!settings) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
-      const rows = z
-        .array(recentRow)
-        .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'task' AS type,t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} ORDER BY t.updated_at DESC,t.id DESC LIMIT 10`,
-        );
-      return {
-        timezone: settings.timezone,
-        recent: rows.map((row) => ({
-          type: row.type,
-          id: row.id,
-          code: row.code,
-          project: { id: row.projectId, name: row.projectName },
-          title: row.title,
-          status: row.status,
-          updatedAt: row.updatedAt.toISOString(),
-        })),
-      };
-    });
+    return this.recentActivity(
+      actor,
+      tid,
+      Prisma.sql`SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'task' AS type,t.id,t.code,t.project_id AS projectId,p.name AS projectName,t.title,t.status,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} ORDER BY t.updated_at DESC,t.id DESC LIMIT 10`,
+    );
   }
   async recentRequirements(actor: Actor, tid: string) {
-    await this.access.tenant(actor, tid);
-    return this.db.$transaction(async (tx) => {
-      const settings = await tx.tenantSettings.findUnique({
-        where: { tenantId: tid },
-        select: { timezone: true },
-      });
-      if (!settings) throw new BusinessError(503, commonErrorCodes.DEPENDENCY_UNAVAILABLE);
-      const rows = z
-        .array(recentRow)
-        .parse(
-          await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'requirement' AS type,r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} ORDER BY r.updated_at DESC,r.id DESC LIMIT 10`,
-        );
-      return {
-        timezone: settings.timezone,
-        recent: rows.map((row) => ({
-          type: row.type,
-          id: row.id,
-          code: row.code,
-          project: { id: row.projectId, name: row.projectName },
-          title: row.title,
-          status: row.status,
-          updatedAt: row.updatedAt.toISOString(),
-        })),
-      };
-    });
+    return this.recentActivity(
+      actor,
+      tid,
+      Prisma.sql`SELECT /*+ MAX_EXECUTION_TIME(2000) */ 'requirement' AS type,r.id,r.code,r.project_id AS projectId,p.name AS projectName,r.title,r.status,r.updated_at AS updatedAt FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, true)} ORDER BY r.updated_at DESC,r.id DESC LIMIT 10`,
+    );
   }
-  private fullTextSearchSql(
+  private fullTextMatchesSql(
     actor: Actor,
     tid: string,
     input: SearchQuery,
@@ -508,128 +385,118 @@ export class WorkbenchSearchService {
     const branches: Prisma.Sql[] = [];
     if (!input.type || input.type === 'task')
       branches.push(
-        Prisma.sql`SELECT t.id,t.code,'task' AS type,t.project_id AS projectId,p.name AS projectName,t.title,t.status,LEFT(COALESCE(t.description_md,''),600) AS excerpt,t.updated_at AS updatedAt,'task' AS documentType,t.id AS documentId FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${taskMatch}`,
+        Prisma.sql`SELECT t.id,'task' AS type,t.project_id AS projectId,t.updated_at AS updatedAt FROM tasks t INNER JOIN projects p ON p.id=t.project_id WHERE t.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${taskMatch}`,
       );
     if (!input.type || input.type === 'requirement')
       branches.push(
-        Prisma.sql`SELECT r.id,r.code,'requirement' AS type,r.project_id AS projectId,p.name AS projectName,r.title,r.status,LEFT(COALESCE(r.description_md,''),600) AS excerpt,r.updated_at AS updatedAt,'requirement' AS documentType,r.id AS documentId FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${requirementMatch}`,
+        Prisma.sql`SELECT r.id,'requirement' AS type,r.project_id AS projectId,r.updated_at AS updatedAt FROM requirements r INNER JOIN projects p ON p.id=r.project_id WHERE r.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND ${requirementMatch}`,
       );
     if (!input.type || input.type === 'comment')
       branches.push(
-        Prisma.sql`SELECT c.id,COALESCE(t.code,r.code) AS code,'comment' AS type,c.project_id AS projectId,p.name AS projectName,COALESCE(t.title,r.title) AS title,COALESCE(t.status,r.status) AS status,LEFT(c.body_md,600) AS excerpt,c.updated_at AS updatedAt,c.document_type AS documentType,c.document_id AS documentId FROM comments c INNER JOIN projects p ON p.id=c.project_id LEFT JOIN tasks t ON c.document_type='task' AND t.id=c.document_id AND t.tenant_id=${tid} AND t.project_id=c.project_id LEFT JOIN requirements r ON c.document_type='requirement' AND r.id=c.document_id AND r.tenant_id=${tid} AND r.project_id=c.project_id WHERE c.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND c.deleted_at IS NULL AND (t.id IS NOT NULL OR r.id IS NOT NULL) AND ${exactCode ? Prisma.sql`FALSE` : commentMatch}`,
+        Prisma.sql`SELECT c.id,'comment' AS type,c.project_id AS projectId,c.updated_at AS updatedAt FROM comments c INNER JOIN projects p ON p.id=c.project_id LEFT JOIN tasks t ON c.document_type='task' AND t.id=c.document_id AND t.tenant_id=${tid} AND t.project_id=c.project_id LEFT JOIN requirements r ON c.document_type='requirement' AND r.id=c.document_id AND r.tenant_id=${tid} AND r.project_id=c.project_id WHERE c.tenant_id=${tid} AND ${this.currentProjects(actor, tid, false)} AND c.deleted_at IS NULL AND (t.id IS NOT NULL OR r.id IS NOT NULL) AND ${exactCode ? Prisma.sql`FALSE` : commentMatch}`,
       );
     return Prisma.join(branches, ' UNION ALL ');
   }
   async search(actor: Actor, tid: string, input: SearchQuery, includeTotal = true) {
-    return runHeavyQuery(tid, () =>
-      this.db.$transaction(async (tx) => {
-        await this.access.tenant(actor, tid, { tx, protect: false });
-        const tokenSize =
-          z
-            .array(z.object({ size: n }))
-            .parse(await tx.$queryRaw`SELECT @@ngram_token_size AS size`)[0]?.size ?? 2;
-        const exactCode = businessCodeSchema.safeParse(input.q).success;
-        const fulltext = Array.from(input.q.matchAll(/[\p{L}\p{N}]+/gu)).some(
-          (match) => Array.from(match[0]).length >= tokenSize,
-        );
-        const binding = requestHash({
-          actorId: actor.userId,
-          tenantId: tid,
-          q: input.q,
-          type: input.type ?? null,
-        });
-        let cursor: SearchPosition | null = null;
-        if (input.cursor) {
-          try {
-            const data = z
-              .object({
-                at: z.iso.datetime(),
-                id: z.uuid(),
-                type: searchTypeSchema,
-                binding: z.string(),
-              })
-              .parse(JSON.parse(Buffer.from(input.cursor, 'base64url').toString()) as unknown);
-            if (data.binding !== binding) throw new Error('Filter mismatch');
-            cursor = { ...data, at: new Date(data.at) };
-          } catch {
-            throw new BusinessError(
-              400,
-              commonErrorCodes.FIELD_VALIDATION,
-              'Invalid search cursor.',
-            );
+    return runHeavyQuery(tid, async () => {
+      const { raw, binding, exactCode, fulltext, tokenSize } = await this.db.$transaction(
+        async (tx) => {
+          await this.access.tenant(actor, tid, { tx, protect: false });
+          // A pool can reconnect to a database with a different ngram setting.
+          const tokenSize =
+            z
+              .array(z.object({ size: nonnegativeInteger }))
+              .parse(await tx.$queryRaw`SELECT @@ngram_token_size AS size`)[0]?.size ?? 2;
+          const exactCode = businessCodeSchema.safeParse(input.q).success;
+          const fulltext = Array.from(input.q.matchAll(/[\p{L}\p{N}]+/gu)).some(
+            (match) => Array.from(match[0]).length >= tokenSize,
+          );
+          const binding = requestHash({
+            actorId: actor.userId,
+            tenantId: tid,
+            q: input.q,
+            type: input.type ?? null,
+          });
+          let cursor: SearchPosition | null = null;
+          if (input.cursor) {
+            try {
+              const data = z
+                .object({
+                  at: z.iso.datetime(),
+                  id: z.uuid(),
+                  type: searchTypeSchema,
+                  binding: z.string(),
+                })
+                .parse(JSON.parse(Buffer.from(input.cursor, 'base64url').toString()) as unknown);
+              if (data.binding !== binding) throw new Error('Filter mismatch');
+              cursor = { ...data, at: new Date(data.at) };
+            } catch {
+              throw new BusinessError(
+                400,
+                commonErrorCodes.FIELD_VALIDATION,
+                'Invalid search cursor.',
+              );
+            }
           }
-        }
-        let rows: z.infer<typeof searchRow>[];
-        let total: number;
-        if (fulltext || exactCode) {
-          const source = this.fullTextSearchSql(actor, tid, input, exactCode);
-          rows = z
-            .array(searchRow)
-            .parse(
-              await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ * FROM (${source}) source ${cursor ? Prisma.sql`WHERE updatedAt<${cursor.at} OR(updatedAt=${cursor.at} AND id<${cursor.id}) OR(updatedAt=${cursor.at} AND id=${cursor.id} AND type>${cursor.type})` : Prisma.empty} ORDER BY updatedAt DESC,id DESC,type LIMIT ${input.limit + 1}`,
-            );
-          total = includeTotal
-            ? (z
-                .array(z.object({ n }))
-                .parse(
-                  await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(2000) */ COUNT(*) AS n FROM (${source}) source`,
-                )[0]?.n ?? 0)
-            : 0;
-        } else {
-          const records = z
-            .array(z.object({ total: n, id: z.string().nullable() }).passthrough())
-            .parse(
-              await tx.$queryRaw(
-                literalSearchQuery(actor.userId, tid, input, cursor, includeTotal),
-              ),
-            );
-          total = records[0]?.total ?? 0;
-          rows = records.filter((row) => row.id !== null).map((row) => searchRow.parse(row));
-        }
-        const visible = rows.slice(0, input.limit),
-          last = visible.at(-1),
-          hasMore = rows.length > input.limit;
-        return {
-          items: visible.map((row) => ({
-            id: row.id,
-            code: row.code,
-            type: row.type,
-            project: { id: row.projectId, name: row.projectName },
-            title: row.title,
-            status: row.status,
-            excerpt: row.excerpt
-              .replace(/<[^>]*>/g, '')
-              .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-              .replace(/[`#*_~]/g, '')
-              .replace(/\s+/g, ' ')
-              .slice(0, 300),
-            updatedAt: row.updatedAt.toISOString(),
-            documentType: row.documentType,
-            documentId: row.documentId,
-          })),
-          total,
-          pageInfo: {
-            hasMore,
-            nextCursor:
-              hasMore && last
-                ? Buffer.from(
-                    JSON.stringify({
-                      binding,
-                      at: last.updatedAt.toISOString(),
-                      id: last.id,
-                      type: last.type,
-                    }),
-                  ).toString('base64url')
-                : null,
-          },
-          mode: exactCode
-            ? ('code' as const)
-            : fulltext
-              ? ('fulltext' as const)
-              : ('like' as const),
-          ngramTokenSize: tokenSize,
-        };
-      }),
-    );
+          const sql =
+            fulltext || exactCode
+              ? searchPageQuery(
+                  tid,
+                  this.fullTextMatchesSql(actor, tid, input, exactCode),
+                  input.limit,
+                  cursor,
+                  includeTotal,
+                )
+              : literalSearchQuery(actor.userId, tid, input, cursor, includeTotal);
+          return { raw: await tx.$queryRaw(sql), binding, exactCode, fulltext, tokenSize };
+        },
+      );
+      // Validation and Markdown cleanup need no database connection.
+      const records = z
+        .array(z.object({ total: nonnegativeInteger, id: z.string().nullable() }).passthrough())
+        .parse(raw);
+      const textMode = fulltext ? ('fulltext' as const) : ('like' as const);
+      const total = records[0]?.total ?? 0;
+      const rows = records.filter((row) => row.id !== null).map((row) => searchRow.parse(row));
+      const visible = rows.slice(0, input.limit),
+        last = visible.at(-1),
+        hasMore = rows.length > input.limit;
+      return {
+        items: visible.map((row) => ({
+          id: row.id,
+          code: row.code,
+          type: row.type,
+          project: { id: row.projectId, name: row.projectName },
+          title: row.title,
+          status: row.status,
+          excerpt: row.excerpt
+            .replace(/<[^>]*>/g, '')
+            .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+            .replace(/[`#*_~]/g, '')
+            .replace(/\s+/g, ' ')
+            .slice(0, 300),
+          updatedAt: row.updatedAt.toISOString(),
+          documentType: row.documentType,
+          documentId: row.documentId,
+        })),
+        total,
+        pageInfo: {
+          hasMore,
+          nextCursor:
+            hasMore && last
+              ? Buffer.from(
+                  JSON.stringify({
+                    binding,
+                    at: last.updatedAt.toISOString(),
+                    id: last.id,
+                    type: last.type,
+                  }),
+                ).toString('base64url')
+              : null,
+        },
+        mode: exactCode ? ('code' as const) : textMode,
+        ngramTokenSize: tokenSize,
+      };
+    });
   }
 }

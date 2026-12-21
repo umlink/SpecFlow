@@ -6,6 +6,14 @@ import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { jobTypeSchema } from './job-handler.js';
 import type { JobType, JobCommit, RunnableJobHandler } from './job-handler.js';
 
+const DEFAULT_DRAIN_TIMEOUT_MS = 10_000;
+const MAX_DRAIN_TIMEOUT_MS = 60_000;
+const DEFAULT_LEASE_MS = 30_000;
+const MIN_LEASE_MS = 100;
+const MAX_LEASE_MS = 300_000;
+const DEFAULT_RETRY_DELAY_MS = 1_000;
+const MAX_RETRY_DELAY_MS = 3_600_000;
+
 const claimedSchema = z.object({
   id: z.string(),
   type: jobTypeSchema,
@@ -32,8 +40,8 @@ export class JobsService {
     this.notifyIdle();
   }
 
-  async drain(timeoutMs = 10000): Promise<boolean> {
-    if (!Number.isInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 60000) {
+  async drain(timeoutMs = DEFAULT_DRAIN_TIMEOUT_MS): Promise<boolean> {
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > MAX_DRAIN_TIMEOUT_MS) {
       throw new Error('Invalid job drain timeout.');
     }
     this.stop();
@@ -63,14 +71,14 @@ export class JobsService {
   async claimOne(
     workerId: string,
     types: readonly JobType[],
-    leaseMs = 30000,
+    leaseMs = DEFAULT_LEASE_MS,
   ): Promise<ClaimedJob | null> {
     if (
       !workerId ||
       workerId.length > 64 ||
       !Number.isInteger(leaseMs) ||
-      leaseMs < 100 ||
-      leaseMs > 300000
+      leaseMs < MIN_LEASE_MS ||
+      leaseMs > MAX_LEASE_MS
     ) {
       throw new Error('Invalid job worker or lease configuration.');
     }
@@ -93,7 +101,20 @@ export class JobsService {
         locked_at=UTC_TIMESTAMP(3),run_token=${token},
         lease_expires_at=TIMESTAMPADD(MICROSECOND,${leaseMs * 1000},UTC_TIMESTAMP(3)),
         attempts=attempts+1,updated_at=UTC_TIMESTAMP(3) WHERE id=${row.id}`;
-        return claimedSchema.parse(await tx.jobs.findUniqueOrThrow({ where: { id: row.id } }));
+        return claimedSchema.parse(
+          await tx.jobs.findUniqueOrThrow({
+            where: { id: row.id },
+            select: {
+              id: true,
+              type: true,
+              payloadJson: true,
+              runToken: true,
+              leaseExpiresAt: true,
+              attempts: true,
+              maxAttempts: true,
+            },
+          }),
+        );
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
     );
@@ -122,13 +143,13 @@ export class JobsService {
   async fail(
     job: Pick<ClaimedJob, 'id' | 'runToken'>,
     errorCode = 'HANDLER_FAILED',
-    retryMs = 1000,
+    retryMs = DEFAULT_RETRY_DELAY_MS,
   ): Promise<boolean> {
     if (
       !/^[A-Z_]{1,64}$/.test(errorCode) ||
       !Number.isInteger(retryMs) ||
       retryMs < 0 ||
-      retryMs > 3600000
+      retryMs > MAX_RETRY_DELAY_MS
     ) {
       throw new Error('Invalid job retry configuration.');
     }
@@ -143,6 +164,10 @@ export class JobsService {
   }
 
   async recoverExpired(): Promise<number> {
+    // The idle poll needs no transaction. Only the locking read below can authorize recovery.
+    const expired = await this.db.$queryRaw<unknown[]>`
+      SELECT 1 FROM jobs WHERE status='running' AND lease_expires_at <= UTC_TIMESTAMP(3) LIMIT 1`;
+    if (!expired.length) return 0;
     return this.db.$transaction(
       async (tx) => {
         const rows = z.array(z.object({ id: z.string() })).parse(
@@ -174,7 +199,7 @@ export class JobsService {
   async runOnce(
     workerId: string,
     handlers: Partial<Record<JobType, RunnableJobHandler>>,
-    leaseMs = 30000,
+    leaseMs = DEFAULT_LEASE_MS,
   ): Promise<'busy' | 'idle' | 'succeeded' | 'retry' | 'failed' | 'lost'> {
     if (this.busy || this.stopping) return 'busy';
     this.busy = true;

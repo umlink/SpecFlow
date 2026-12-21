@@ -199,20 +199,49 @@ export class AccessService {
     const protect = Boolean(options.write || options.exclusiveProject || options.protect);
     if (!protect) return this.readProject(actor, tenantId, projectId, options);
     const scope = await this.tenant(actor, tenantId, { tx: options.tx, protect });
+    return this.protectedProject(actor, tenantId, projectId, scope, options);
+  }
+
+  async writeProjects(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    tenantId: string,
+    projectIds: readonly string[],
+  ) {
+    const scopes = new Map<string, ProjectContext>();
+    const scope = await this.tenant(actor, tenantId, { tx });
+    for (const projectId of [...new Set(projectIds)].sort()) {
+      // Tenant, membership and developer settings are shared-locked for this transaction.
+      // Expiration still advances while waiting for earlier project locks.
+      if (scopes.size) {
+        if (actor.personalTokenId) await this.personalToken(tx, actor, Prisma.sql`FOR SHARE`);
+        else await this.account(actor, { tx });
+      }
+      scopes.set(
+        projectId,
+        await this.protectedProject(actor, tenantId, projectId, scope, { tx, write: true }),
+      );
+    }
+    return scopes;
+  }
+
+  private async protectedProject(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    scope: TenantContext,
+    options: ProjectOptions,
+  ) {
     const sql = options.tx ?? this.db;
-    const lock =
-      options.tx && protect
-        ? options.exclusiveProject
-          ? Prisma.sql`FOR UPDATE`
-          : Prisma.sql`FOR SHARE`
-        : Prisma.empty;
+    const projectLock = options.exclusiveProject ? Prisma.sql`FOR UPDATE` : Prisma.sql`FOR SHARE`;
+    const lock = options.tx ? projectLock : Prisma.empty;
     const [project] = z
       .array(projectSchema)
       .parse(
         await sql.$queryRaw`SELECT id,tenant_id AS tenantId,status,leader_id AS leaderId,version,name FROM projects WHERE id=${projectId} AND tenant_id=${tenantId} ${lock}`,
       );
     if (!project) throw new BusinessError(404, commonErrorCodes.NOT_FOUND);
-    const memberLock = options.tx && protect ? Prisma.sql`FOR SHARE` : Prisma.empty;
+    const memberLock = options.tx ? Prisma.sql`FOR SHARE` : Prisma.empty;
     const [membership] = z
       .array(memberSchema)
       .parse(

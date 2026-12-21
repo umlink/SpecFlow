@@ -21,7 +21,7 @@ const evidence = new URL('../../docs/temp/performance/', import.meta.url);
 
 // Read-only opt-in measurements against the already seeded synthetic capacity tenant.
 it.skipIf(process.env.KRFLOW_SEARCH_PERF !== '1')(
-  'measures literal LIKE search on the retained capacity fixture',
+  'measures literal, fulltext and business code search on the retained capacity fixture',
   async () => {
     const url = process.env.TEST_DATABASE_URL;
     if (!url || !/^\/krflow_test(?:_[a-z0-9]+)?$/.test(new URL(url).pathname))
@@ -96,29 +96,62 @@ it.skipIf(process.env.KRFLOW_SEARCH_PERF !== '1')(
         samplesMs: number[];
         statuses: number[];
         totals: number[];
+        nextPageSize: number | null;
         p95Ms: number;
         queries: { sql: string; params: string; durationMs: number }[];
         plans: { sql: string; rows: unknown }[];
       }[] = [];
-      for (const q of ['检', '%_']) {
+      const { code } = await db.tasks.findFirstOrThrow({
+        where: { tenantId },
+        select: { code: true },
+        orderBy: { id: 'asc' },
+      });
+      for (const q of ['检', '%_', '性能', code, '不存在的合成词条']) {
         const samplesMs: number[] = [],
           statuses: number[] = [],
           totals: number[] = [];
         let queries: Prisma.QueryEvent[] = [];
+        let firstPage: z.infer<typeof searchResponseSchema> | undefined;
+        const url = `/api/tenants/${tenantId}/search?q=${encodeURIComponent(q)}&limit=20${type ? '&type=' + type : ''}`;
         for (let index = 0; index < samples; index++) {
           events.length = 0;
           const start = performance.now();
           const response = await app.inject({
             method: 'GET',
-            url: `/api/tenants/${tenantId}/search?q=${encodeURIComponent(q)}&limit=20${type ? '&type=' + type : ''}`,
+            url,
             headers: { authorization: 'Bearer ' + token.accessToken },
           });
           samplesMs.push(performance.now() - start);
           statuses.push(response.statusCode);
-          if (response.statusCode === 200)
-            totals.push(searchResponseSchema.parse(response.json<unknown>()).total);
+          if (response.statusCode === 200) {
+            const page = searchResponseSchema.parse(response.json<unknown>());
+            totals.push(page.total);
+            firstPage ??= page;
+            expect(page.items).toEqual(firstPage.items);
+            expect(page.items).toHaveLength(Math.min(20, page.total));
+            if (type) expect(page.items.every((item) => item.type === type)).toBe(true);
+            if (q === code) {
+              expect(page.mode).toBe('code');
+              expect(page.total).toBe(!type || type === 'task' ? 1 : 0);
+            }
+          }
           if (index === samples - 1)
             queries = events.filter((event) => event.query.includes('MAX_EXECUTION_TIME'));
+        }
+        let nextPageSize: number | null = null;
+        if (firstPage?.pageInfo.nextCursor) {
+          const next = await app.inject({
+            method: 'GET',
+            url: url + '&cursor=' + encodeURIComponent(firstPage.pageInfo.nextCursor),
+            headers: { authorization: 'Bearer ' + token.accessToken },
+          });
+          expect(next.statusCode).toBe(200);
+          const page = searchResponseSchema.parse(next.json<unknown>());
+          expect(page.total).toBe(firstPage.total);
+          const seen = new Set(firstPage.items.map((item) => item.type + item.id));
+          expect(page.items.every((item) => !seen.has(item.type + item.id))).toBe(true);
+          nextPageSize = page.items.length;
+          expect(nextPageSize).toBe(Math.min(20, firstPage.total - 20));
         }
         const plans: { sql: string; rows: unknown }[] = [];
         for (const event of queries) {
@@ -145,6 +178,7 @@ it.skipIf(process.env.KRFLOW_SEARCH_PERF !== '1')(
           samplesMs,
           statuses,
           totals,
+          nextPageSize,
           p95Ms: sorted[Math.ceil(sorted.length * 0.95) - 1] ?? 0,
           queries: queries.map((event) => ({
             sql: event.query,
@@ -173,6 +207,7 @@ it.skipIf(process.env.KRFLOW_SEARCH_PERF !== '1')(
       for (const result of results) {
         expect(result.statuses).toEqual(Array(samples).fill(200));
         expect(new Set(result.totals).size).toBe(1);
+        expect(result.plans.length).toBeGreaterThan(0);
       }
       process.stdout.write(
         JSON.stringify(

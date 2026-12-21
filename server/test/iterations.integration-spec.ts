@@ -163,6 +163,10 @@ describe('iteration planned maintenance', () => {
     expect((await req({ ...leader, tenantId: newId() }, 'GET')).statusCode).toBe(403);
   });
   it('creates idempotently, returns precise bounded lists, rejects protected fields and invalid dates', async () => {
+    await create();
+    const before = await db.iterations.count({
+      where: { tenantId, projectId, status: 'not_started' },
+    });
     const key = newId();
     const responses = await Promise.all([
       req(leader, 'POST', '', input, key),
@@ -181,7 +185,7 @@ describe('iteration planned maintenance', () => {
     const data = iterationListResponse.parse(page.json<unknown>());
     expect(data.items).toHaveLength(1);
     expect(data.items[0]).not.toHaveProperty('goalMd');
-    expect(data.total).toBeGreaterThan(1);
+    expect(data.total).toBe(before + 1);
   });
   it('serializes same-version edits and validates the combined date range', async () => {
     const row = await create();

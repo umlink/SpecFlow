@@ -1,6 +1,7 @@
 import { archiveExtension } from './prototype-format.js';
 import { MAX_FILE_BYTES, RESOURCE_FILE_BYTES } from './attachment-limits.js';
 import { extractPrototypeBundle, prototypeBundleSchema, bundleInfo } from './prototype-bundle.js';
+import type { PrototypeBundle } from './prototype-bundle.js';
 import { isProjectManager } from '../access/project-permissions.js';
 import { commonErrorCodes } from '../../common/errors/error-codes.js';
 import { Injectable } from '@nestjs/common';
@@ -337,11 +338,14 @@ export class AttachmentsService implements OnModuleInit {
       });
       intentId = id;
       await this.storage.upload(storageKey, path, mime, signal);
+      // Original archive is stored; release its temp file before uploading extracted members.
+      await rm(path, { force: true }).catch(() => undefined);
       for (let offset = 0; offset < bundleFiles.length; offset += BUNDLE_UPLOAD_CONCURRENCY) {
         const results = await Promise.allSettled(
-          bundleFiles
-            .slice(offset, offset + BUNDLE_UPLOAD_CONCURRENCY)
-            .map((file) => this.storage.upload(file.key, file.localPath, file.mimeType, signal)),
+          bundleFiles.slice(offset, offset + BUNDLE_UPLOAD_CONCURRENCY).map(async (file) => {
+            await this.storage.upload(file.key, file.localPath, file.mimeType, signal);
+            await rm(file.localPath, { force: true }).catch(() => undefined);
+          }),
         );
         const failed = results.find((result) => result.status === 'rejected');
         if (failed?.status === 'rejected') throw failed.reason;
@@ -471,7 +475,9 @@ export class AttachmentsService implements OnModuleInit {
     if (
       authorizedScope?.tenant.id !== tenantId ||
       authorizedScope.project.tenantId !== tenantId ||
-      authorizedScope.project.id !== projectId
+      authorizedScope.project.id !== projectId ||
+      authorizedScope.member.userId !== actor.userId ||
+      authorizedScope.projectMember?.userId !== actor.userId
     )
       await this.access.project(actor, tenantId, projectId, { tx });
     const row = await tx.attachments.findFirst({
@@ -536,40 +542,80 @@ export class AttachmentsService implements OnModuleInit {
     }
   }
 
-  async prototypeAsset(
-    actor: Actor,
-    tenantId: string,
-    projectId: string,
-    id: string,
-    path: string | undefined,
-    signal: AbortSignal,
-    htmlOnly = false,
-  ) {
-    const row = await this.readable(actor, tenantId, projectId, id);
+  private resolvePrototypeFile(row: Attachments, path: string | undefined) {
     if (!row.prototypeBundle) throw new BusinessError(400, 'INVALID_FILE_TYPE');
     const bundle = prototypeBundleSchema.parse(row.prototypeBundle);
     const entry = path ?? bundle.defaultEntry;
     if (!entry) throw new BusinessError(400, 'FIELD_VALIDATION', '请选择压缩包内的 HTML 入口。');
     const file = bundle.files.find((item) => item.path === entry);
     if (!file) throw new BusinessError(404, 'NOT_FOUND');
-    if (htmlOnly && file.mimeType !== 'text/html')
-      throw new BusinessError(400, 'INVALID_FILE_TYPE');
+    return file;
+  }
+
+  /** Authorize and resolve one bundle member inside the caller's transaction. */
+  async resolvePrototypeAsset(
+    tx: Prisma.TransactionClient,
+    actor: Actor,
+    target: {
+      tenantId: string;
+      projectId: string;
+      attachmentId: string;
+      path: string;
+      authorizedScope: ProjectContext;
+    },
+  ) {
+    const { tenantId, projectId, attachmentId, path, authorizedScope } = target;
+    const row = await this.readableInTransaction(
+      tx,
+      actor,
+      tenantId,
+      projectId,
+      attachmentId,
+      authorizedScope,
+    );
+    return this.resolvePrototypeFile(row, path);
+  }
+
+  /** The caller consumes or destroys the stream. Its terminal events release the read slot. */
+  async prototypeStream(
+    tenantId: string,
+    file: PrototypeBundle['files'][number],
+    signal: AbortSignal,
+  ) {
     this.available();
     const release = this.slot('read', tenantId);
     try {
       const stream = await this.storage.read(file.key, signal);
-      try {
-        await this.readable(actor, tenantId, projectId, id);
-      } catch (error) {
-        stream.destroy();
-        throw error;
-      }
+      if (stream.destroyed) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
       stream.once('close', release);
       stream.once('end', release);
       stream.once('error', release);
-      return { stream, ...file };
+      return stream;
     } catch (error) {
       release();
+      throw error;
+    }
+  }
+
+  private async openPrototypeHtml(
+    actor: Actor,
+    tenantId: string,
+    projectId: string,
+    id: string,
+    path: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const row = await this.readable(actor, tenantId, projectId, id);
+    const file = this.resolvePrototypeFile(row, path);
+    if (file.mimeType !== 'text/html') throw new BusinessError(400, 'INVALID_FILE_TYPE');
+    const stream = await this.prototypeStream(tenantId, file, signal);
+    try {
+      await this.readable(actor, tenantId, projectId, id);
+      signal.throwIfAborted();
+      if (stream.destroyed) throw new BusinessError(503, 'STORAGE_UNAVAILABLE');
+      return { stream, ...file };
+    } catch (error) {
+      stream.destroy();
       throw error;
     }
   }
@@ -582,7 +628,7 @@ export class AttachmentsService implements OnModuleInit {
     path: string | undefined,
     signal: AbortSignal,
   ) {
-    const file = await this.prototypeAsset(actor, tenantId, projectId, id, path, signal, true);
+    const file = await this.openPrototypeHtml(actor, tenantId, projectId, id, path, signal);
     const chunks: Buffer[] = [];
     let size = 0;
     try {

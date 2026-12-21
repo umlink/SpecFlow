@@ -25,6 +25,9 @@ describe('Excel export', () => {
     const values = ['=SUM(1,2)', ' +1', '-1', '@danger', '\t=1+1', '中文,"备注\n下一行'];
     const sheet = await readWorkbook(values.map((value) => [value, 1.5, '001234567890123456789']));
     expect(sheet.rowCount).toBe(values.length + 1);
+    expect(sheet.views?.[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
+    expect(sheet.getRow(1).font?.bold).toBe(true);
+    expect(sheet.autoFilter).toBe('A1:C1');
     for (const [index, value] of values.entries()) {
       const cell = sheet.getCell(index + 2, 1);
       expect(cell.value).toBe(value);

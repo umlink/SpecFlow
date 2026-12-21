@@ -14,6 +14,11 @@ async function excel(rows: string[][]) {
 }
 
 describe('test case import parsers', () => {
+  it('reads only the uploaded slice of a pooled Excel buffer', async () => {
+    const file = await excel([]);
+    const pooled = Buffer.concat([Buffer.alloc(32), file, Buffer.alloc(32)]);
+    expect(await parseExcelCases(pooled.subarray(32, 32 + file.length))).toEqual([]);
+  });
   it('reads cached formula results and reports missing formula results per row', async () => {
     const book = new ExcelJS.Workbook();
     const sheet = book.addWorksheet('cases');

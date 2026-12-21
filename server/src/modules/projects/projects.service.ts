@@ -196,6 +196,7 @@ export class ProjectsService {
         where: { id: { in: rows.map((row) => row.leaderId) } },
         select: { id: true, displayName: true, avatarUrl: true },
       });
+      const leaderById = new Map(leaders.map((leader) => [leader.id, leader]));
       const items = rows.map((row) =>
         projectResponseSchema.parse({
           id: row.id,
@@ -206,12 +207,15 @@ export class ProjectsService {
           version: row.version,
           startDate: row.startDate?.toISOString().slice(0, 10) ?? null,
           endDate: row.endDate?.toISOString().slice(0, 10) ?? null,
-          leader: leaders.find((user) => user.id === row.leaderId),
+          leader: leaderById.get(row.leaderId),
         }),
       );
       return {
         items,
-        total: await tx.projects.count({ where }),
+        total:
+          input.offset === 0 && rows.length < input.limit
+            ? rows.length
+            : await tx.projects.count({ where }),
         offset: input.offset,
         limit: input.limit,
       };
@@ -771,8 +775,11 @@ export class ProjectsService {
             };
             if (
               !confirm &&
-              ((await tx.requirements.count({ where: requirementWhere })) ||
-                (await tx.tasks.count({ where: taskWhere })))
+              ((await tx.requirements.findFirst({
+                where: requirementWhere,
+                select: { id: true },
+              })) ||
+                (await tx.tasks.findFirst({ where: taskWhere, select: { id: true } })))
             )
               throw new BusinessError(
                 409,

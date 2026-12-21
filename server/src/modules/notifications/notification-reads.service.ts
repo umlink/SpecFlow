@@ -80,9 +80,12 @@ export class NotificationReadsService {
         ${cursor ? Prisma.sql`AND (n.created_at<${cursor.at} OR (n.created_at=${cursor.at} AND n.id<${cursor.id}))` : Prisma.empty}
         ORDER BY n.created_at DESC,n.id DESC LIMIT ${query.limit + 1}`,
       );
-      const [count] = countSchema.parse(
-        await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(1500) */ COUNT(*) AS count FROM notifications n WHERE ${filters}`,
-      );
+      const total =
+        !cursor && rows.length <= query.limit
+          ? rows.length
+          : (countSchema.parse(
+              await tx.$queryRaw`SELECT /*+ MAX_EXECUTION_TIME(1500) */ COUNT(*) AS count FROM notifications n WHERE ${filters}`,
+            )[0]?.count ?? 0);
       const items = rows.slice(0, query.limit),
         last = items.at(-1);
       return {
@@ -105,7 +108,7 @@ export class NotificationReadsService {
           readAt: row.readAt?.toISOString() ?? null,
           createdAt: row.createdAt.toISOString(),
         })),
-        total: count?.count ?? 0,
+        total,
         pageInfo: {
           nextCursor:
             rows.length > query.limit && last

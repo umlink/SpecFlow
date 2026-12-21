@@ -1,6 +1,5 @@
 import ExcelJS from 'exceljs';
 import { fromBufferPromise } from 'yauzl';
-import type { Entry } from 'yauzl';
 import { z } from 'zod';
 import { BusinessError } from '../../common/errors/business-error.js';
 
@@ -16,12 +15,12 @@ export type ImportedCase = {
   error?: string;
 };
 
-const maxZipEntries = 100;
-const maxZipBytes = 10 * 1024 * 1024;
-const maxRows = 500;
+const MAX_ZIP_ENTRIES = 100;
+const MAX_EXPANDED_BYTES = 10 * 1024 * 1024;
+const MAX_IMPORT_ROWS = 500;
 // 500 cases × 30 steps plus the fixed module/case/expectation branches.
-const maxTopics = 33_000;
-const maxTopicDepth = 16;
+const MAX_XMIND_TOPICS = 33_000;
+const MAX_XMIND_TOPIC_DEPTH = 16;
 type XmindTopic = { title: string; labels?: string[]; children?: { attached?: XmindTopic[] } };
 const xmindTopic: z.ZodType<XmindTopic> = z.lazy(() =>
   z.object({
@@ -60,12 +59,6 @@ function value(cell: ExcelJS.Cell) {
   return cell.text;
 }
 
-function zipBytes(bytes: Buffer) {
-  const copy = new Uint8Array(bytes.length);
-  copy.set(bytes);
-  return Buffer.from(copy.buffer);
-}
-
 function nullable(value: string) {
   return value.trim() ? value : null;
 }
@@ -100,7 +93,7 @@ function assertXmindTree(value: unknown) {
   let count = 0;
   while (stack.length) {
     const item = stack.pop();
-    if (!item || ++count > maxTopics || item.depth > maxTopicDepth)
+    if (!item || ++count > MAX_XMIND_TOPICS || item.depth > MAX_XMIND_TOPIC_DEPTH)
       throw new BusinessError(413, 'FILE_TOO_LARGE', 'XMind 节点超过导入限制。');
     const topic = record(item.topic);
     if (!topic || typeof topic.title !== 'string')
@@ -119,26 +112,26 @@ async function inspectZip(bytes: Buffer, required?: string) {
     throw new BusinessError(400, 'INVALID_FILE_TYPE', '文件不是有效的 ZIP 格式。');
   let zip;
   try {
-    zip = await fromBufferPromise(zipBytes(bytes), { lazyEntries: true, validateEntrySizes: true });
+    zip = await fromBufferPromise(bytes, { lazyEntries: true, validateEntrySizes: true });
   } catch {
     throw new BusinessError(400, 'INVALID_FILE_TYPE', '文件不是有效的 ZIP 格式。');
   }
-  const entries: Entry[] = [];
+  let found = false;
   let count = 0;
   let expandedBytes = 0;
   try {
     for await (const entry of zip.eachEntry()) {
       expandedBytes += entry.uncompressedSize;
-      if (++count > maxZipEntries || expandedBytes > maxZipBytes)
+      if (++count > MAX_ZIP_ENTRIES || expandedBytes > MAX_EXPANDED_BYTES)
         throw new BusinessError(413, 'FILE_TOO_LARGE', '压缩文件内容超过导入限制。');
       if (entry.fileName.includes('..') || entry.fileName.startsWith('/'))
         throw new BusinessError(400, 'INVALID_FILE_TYPE', '压缩文件包含非法路径。');
-      entries.push(entry);
+      if (entry.fileName === required) found = true;
     }
   } finally {
     zip.close();
   }
-  if (required && !entries.some((entry) => entry.fileName === required))
+  if (required && !found)
     throw new BusinessError(400, 'INVALID_FILE_TYPE', 'XMind 文件缺少 content.json。');
 }
 
@@ -146,15 +139,20 @@ export async function parseExcelCases(bytes: Buffer): Promise<ImportedCase[]> {
   await inspectZip(bytes);
   const workbook = new ExcelJS.Workbook();
   try {
-    const copy = new Uint8Array(bytes.length);
-    copy.set(bytes);
-    await workbook.xlsx.load(copy.buffer);
+    // A multipart buffer can be a slice of a larger pooled allocation.
+    const data =
+      bytes.buffer instanceof ArrayBuffer &&
+      bytes.byteOffset === 0 &&
+      bytes.byteLength === bytes.buffer.byteLength
+        ? bytes.buffer
+        : Uint8Array.from(bytes).buffer;
+    await workbook.xlsx.load(data);
   } catch {
     throw new BusinessError(400, 'INVALID_FILE_TYPE', 'Excel 文件无法解析。');
   }
   const sheet = workbook.worksheets[0];
   if (!sheet) throw new BusinessError(400, 'INVALID_FILE_TYPE', 'Excel 文件没有工作表。');
-  if (sheet.rowCount > maxRows + 1 || sheet.columnCount > importExcelHeaders.length)
+  if (sheet.rowCount > MAX_IMPORT_ROWS + 1 || sheet.columnCount > importExcelHeaders.length)
     throw new BusinessError(413, 'FILE_TOO_LARGE', 'Excel 行或列超过导入限制。');
   let header: string[];
   try {
@@ -215,7 +213,7 @@ export async function parseExcelCases(bytes: Buffer): Promise<ImportedCase[]> {
 
 async function xmindContentJson(bytes: Buffer) {
   await inspectZip(bytes, 'content.json');
-  const zip = await fromBufferPromise(zipBytes(bytes), {
+  const zip = await fromBufferPromise(bytes, {
     lazyEntries: true,
     validateEntrySizes: true,
   });
@@ -226,7 +224,7 @@ async function xmindContentJson(bytes: Buffer) {
       const chunks: Buffer[] = [];
       let size = 0;
       for await (const chunk of stream) {
-        if (!Buffer.isBuffer(chunk) || (size += chunk.length) > maxZipBytes)
+        if (!Buffer.isBuffer(chunk) || (size += chunk.length) > MAX_EXPANDED_BYTES)
           throw new BusinessError(413, 'FILE_TOO_LARGE', 'XMind 内容超过导入限制。');
         chunks.push(chunk);
       }
@@ -292,7 +290,7 @@ export async function parseXmindCases(bytes: Buffer): Promise<ImportedCase[]> {
           ),
           steps,
         });
-        if (rows.length > maxRows)
+        if (rows.length > MAX_IMPORT_ROWS)
           throw new BusinessError(413, 'FILE_TOO_LARGE', 'XMind 用例数超过导入限制。');
       }
     }

@@ -106,31 +106,32 @@ export class IterationsService {
           ? { OR: [{ name: { contains: query.q } }, { code: { contains: query.q } }] }
           : {}),
       };
-      const [rows, total] = await Promise.all([
-        tx.iterations.findMany({
-          where,
-          orderBy: [{ plannedStartDate: 'desc' }, { id: 'desc' }],
-          skip: query.offset,
-          take: query.limit,
-          select: {
-            id: true,
-            code: true,
-            tenantId: true,
-            projectId: true,
-            name: true,
-            status: true,
-            plannedStartDate: true,
-            plannedEndDate: true,
-            actualStartedAt: true,
-            actualEndedAt: true,
-            createdBy: true,
-            version: true,
-            createdAt: true,
-            updatedAt: true,
-          },
-        }),
-        tx.iterations.count({ where }),
-      ]);
+      const rows = await tx.iterations.findMany({
+        where,
+        orderBy: [{ plannedStartDate: 'desc' }, { id: 'desc' }],
+        skip: query.offset,
+        take: query.limit,
+        select: {
+          id: true,
+          code: true,
+          tenantId: true,
+          projectId: true,
+          name: true,
+          status: true,
+          plannedStartDate: true,
+          plannedEndDate: true,
+          actualStartedAt: true,
+          actualEndedAt: true,
+          createdBy: true,
+          version: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+      const total =
+        query.offset === 0 && rows.length < query.limit
+          ? rows.length
+          : await tx.iterations.count({ where });
       const ids = rows.map((row) => row.id);
       const [requirements, tasks] = await Promise.all([
         tx.requirements.groupBy({
